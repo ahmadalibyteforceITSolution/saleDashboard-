@@ -426,10 +426,10 @@ function performSearch(queryStr) {
   const found = dataStore.searchMachineJourney(q)
   if (found && found.serial) {
     if (!authStore.isSuperAdmin) {
-      const userBranch = (authStore.userBranch || 'Lahore').toLowerCase()
-      const sBranch = String(found.serial.allocationCity || found.serial.branch || 'Peshawar').toLowerCase()
-      if (!sBranch.includes(userBranch) && !userBranch.includes(sBranch)) {
-        searchError.value = `Access Restricted: Equipment "${q}" belongs to ${found.serial.allocationCity || found.serial.branch || 'Peshawar'} branch.`
+      const userBranch = authStore.userBranch || 'Lahore'
+      const sBranch = found.serial.allocationCity || found.serial.branch || 'Peshawar'
+      if (!dataStore.matchesBranch(sBranch, userBranch)) {
+        searchError.value = `Access Restricted: Equipment "${q}" belongs to ${sBranch} branch.`
         return
       }
     }

@@ -4274,19 +4274,11 @@ function handleInvoiceSort(key) {
 const filteredInvoices = computed(() => {
   let list = dataStore.salesInvoices || []
 
-  // Strict Branch Isolation: non-superadmin only sees own branch; unassigned defaults to Peshawar
-  if (!authStore.isSuperAdmin) {
-    const userBranch = (authStore.userBranch || 'Lahore').toLowerCase()
-    list = list.filter(i => (i.branch || 'Peshawar').toLowerCase().includes(userBranch))
-  } else {
-    const rawBranch = activeBranchFilter.value || dataStore.activeBranchFilter?.value || dataStore.activeBranchFilter || 'All'
-    const effectiveBranch = String(rawBranch).trim()
-    const isBranchFiltered = effectiveBranch &&
-      effectiveBranch !== 'All' &&
-      !effectiveBranch.includes('All')
-    if (isBranchFiltered) {
-      list = list.filter(i => (i.branch || 'Peshawar').toLowerCase().includes(effectiveBranch.toLowerCase()))
-    }
+  // Strict Branch Isolation
+  const rawBranch = activeBranchFilter.value || dataStore.currentActiveBranch
+  const effectiveBranch = String(rawBranch).trim()
+  if (effectiveBranch && effectiveBranch !== 'All' && !effectiveBranch.includes('All')) {
+    list = list.filter(i => dataStore.matchesBranch(i.branch, effectiveBranch))
   }
 
   // Payment status filter
@@ -4427,18 +4419,10 @@ const managementOverridesCount = computed(() => {
 const filteredProductWiseList = computed(() => {
   let list = dataStore.productWisePayments || []
 
-  if (!authStore.isSuperAdmin) {
-    const userBranch = (authStore.userBranch || 'Lahore').toLowerCase()
-    list = list.filter(item => (item.branch || 'Peshawar').toLowerCase().includes(userBranch))
-  } else {
-    const rawBranch = activeBranchFilter.value || dataStore.activeBranchFilter?.value || dataStore.activeBranchFilter || 'All'
-    const effectiveBranch = String(rawBranch).trim()
-    const isBranchFiltered = effectiveBranch &&
-      effectiveBranch !== 'All' &&
-      !effectiveBranch.includes('All')
-    if (isBranchFiltered) {
-      list = list.filter(item => (item.branch || 'Peshawar').toLowerCase().includes(effectiveBranch.toLowerCase()))
-    }
+  const rawBranch = activeBranchFilter.value || dataStore.currentActiveBranch
+  const effectiveBranch = String(rawBranch).trim()
+  if (effectiveBranch && effectiveBranch !== 'All' && !effectiveBranch.includes('All')) {
+    list = list.filter(item => dataStore.matchesBranch(item.branch, effectiveBranch))
   }
   if (productWiseStatusFilter.value !== 'All') {
     list = list.filter(item => item.paymentStatus === productWiseStatusFilter.value)
@@ -4910,15 +4894,10 @@ const customersPage = ref(1)
 const customersPageSize = ref(10)
 const filteredCustomersList = computed(() => {
   let list = dataStore.customers || []
-  if (!authStore.isSuperAdmin) {
-    const userBranch = (authStore.userBranch || 'Lahore').toLowerCase()
-    list = list.filter(c => (c.branch || 'Peshawar').toLowerCase().includes(userBranch))
-  } else {
-    const rawBranch = activeBranchFilter.value || dataStore.activeBranchFilter?.value || dataStore.activeBranchFilter || 'All'
-    const effectiveBranch = String(rawBranch).trim()
-    if (effectiveBranch && effectiveBranch !== 'All' && !effectiveBranch.includes('All')) {
-      list = list.filter(c => (c.branch || 'Peshawar').toLowerCase().includes(effectiveBranch.toLowerCase()))
-    }
+  const rawBranch = activeBranchFilter.value || dataStore.currentActiveBranch
+  const effectiveBranch = String(rawBranch).trim()
+  if (effectiveBranch && effectiveBranch !== 'All' && !effectiveBranch.includes('All')) {
+    list = list.filter(c => dataStore.matchesBranch(c.branch, effectiveBranch))
   }
   if (categoryFilter.value !== 'All') {
     list = list.filter(c => c.categoryCode === categoryFilter.value)

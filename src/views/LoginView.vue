@@ -349,11 +349,6 @@ async function handleRegImageUpload(event) {
   }
 }
 
-function quickFillUser(email, pass) {
-  loginEmail.value = email
-  loginPassword.value = pass
-  loginError.value = ''
-}
 
 async function handleLogin(customRole = null) {
   loginError.value = ''

@@ -840,17 +840,65 @@ const dataStore  = useDataStore()
 const uiStore    = useUiStore()
 const router     = useRouter()
 
+// ── Centralized Active Branch Resolution & Matching ─────────────
+const currentActiveBranch = computed(() => {
+  if (!authStore.isSuperAdmin) {
+    return authStore.userBranch || 'Lahore'
+  }
+  const raw = dataStore.activeBranchFilter?.value !== undefined ? dataStore.activeBranchFilter.value : dataStore.activeBranchFilter
+  const b = String(raw || 'All').trim()
+  if (!b || b.toLowerCase() === 'all' || b.toLowerCase().includes('all') || b.toLowerCase() === 'superadmin') {
+    return 'All'
+  }
+  return b
+})
+
+function matchesBranch(recordBranch, activeBranch = currentActiveBranch.value) {
+  if (!activeBranch || activeBranch === 'All' || activeBranch.toLowerCase().includes('all') || activeBranch.toLowerCase() === 'superadmin') {
+    return true
+  }
+  if (!recordBranch) return false
+  const rec = String(recordBranch).trim().toLowerCase()
+  const act = String(activeBranch).trim().toLowerCase()
+
+  if (rec === act) return true
+
+  // Handle "Peshawar Workshop" vs "Peshawar Head Office" vs "Peshawar"
+  if (act.includes('workshop')) {
+    return rec.includes('workshop')
+  }
+  if (act === 'peshawar' || act.includes('head office') || act.includes('ho')) {
+    return rec.includes('peshawar') && !rec.includes('workshop')
+  }
+
+  // Handle standard branch cities
+  if (act.includes('multan')) return rec.includes('multan')
+  if (act.includes('lahore')) return rec.includes('lahore')
+  if (act.includes('karachi')) return rec.includes('karachi')
+  if (act.includes('islamabad')) return rec.includes('islamabad')
+
+  return rec.includes(act) || act.includes(rec)
+}
+
 // ── Dashboard Dynamic Title & Subtitle ────────────────────────
 const dashboardTitle = computed(() => {
   if (authStore.isSuperAdmin) {
-    return 'Head Office (Peshawar) Executive Dashboard'
+    const b = currentActiveBranch.value
+    if (b === 'All') return 'SuperAdmin Consolidated Executive Dashboard'
+    if (b === 'Peshawar') return 'Head Office (Peshawar) Executive Dashboard'
+    if (b === 'Peshawar Workshop') return 'Peshawar Workshop & Warranty Depot Dashboard'
+    return `${b} Branch Executive Dashboard`
   }
   return `${authStore.userBranch || 'Lahore'} Branch Executive Dashboard`
 })
 
 const dashboardSubtitle = computed(() => {
   if (authStore.isSuperAdmin) {
-    return 'Central monitoring of branch sales (Peshawar HO, Multan, Lahore, Karachi, Islamabad), machine serial tracking, payment ledgers & stock transfers'
+    const b = currentActiveBranch.value
+    if (b === 'All') {
+      return 'Central monitoring of branch sales (Peshawar HO, Multan, Lahore, Karachi, Islamabad), machine serial tracking, payment ledgers & stock transfers'
+    }
+    return `Filtered operational metrics, machine serial tracking, customer/supplier ledgers & inventory for ${b}`
   }
   return `Real-time branch sales, machine serial tracking, payment ledgers & local stock inventory for ${authStore.userBranch || 'Lahore'} Depot`
 })
@@ -985,13 +1033,8 @@ function formatVyaparAmount(amount) {
 // ── Branch-isolated sale amounts ──────────────────────────────
 const vyaparRawSale = computed(() => {
   let invoices = dataStore.salesInvoices || []
-  const rawFilter = dataStore.activeBranchFilter?.value || dataStore.activeBranchFilter || ''
-  const branchFilter = String(rawFilter).trim()
-  const currentBranch = (!authStore.isSuperAdmin)
-    ? (authStore.userBranch || 'Lahore')
-    : (branchFilter && branchFilter !== 'All' && !branchFilter.includes('All') ? branchFilter : null)
-  if (currentBranch) {
-    invoices = invoices.filter(i => (i.branch || 'Peshawar').toLowerCase().includes(currentBranch.toLowerCase()))
+  if (currentActiveBranch.value !== 'All') {
+    invoices = invoices.filter(i => matchesBranch(i.branch || 'Peshawar'))
   }
   const { startDate, endDate } = getDateRangeForPeriod(vyaparSalePeriod.value)
   if (startDate && endDate) {
@@ -1007,9 +1050,8 @@ const vyaparFormattedSale = computed(() => formatVyaparAmount(vyaparRawSale.valu
 
 const vyaparRawExpenses = computed(() => {
   let expList = dataStore.expenses || []
-  const currentBranch = authStore.isSuperAdmin ? null : (authStore.userBranch || 'Lahore')
-  if (currentBranch) {
-    expList = expList.filter(e => String(e.branch || 'Lahore').toLowerCase().includes(currentBranch.toLowerCase()))
+  if (currentActiveBranch.value !== 'All') {
+    expList = expList.filter(e => matchesBranch(e.branch || 'Lahore'))
   }
 
   // Filter only approved / posted expenses
@@ -1061,15 +1103,8 @@ const allReceivablesDatabase = computed(() => {
   })
 
   // Filter receivables by global active branch filter or assigned branch
-  const rawFilter = dataStore.activeBranchFilter?.value || dataStore.activeBranchFilter || ''
-  const branchFilter = String(rawFilter).trim()
-  const currentBranch = (!authStore.isSuperAdmin)
-    ? (authStore.userBranch || 'Lahore')
-    : (branchFilter && branchFilter !== 'All' && !branchFilter.includes('All') ? branchFilter : null)
-
-  if (currentBranch) {
-    const userCity = currentBranch.trim().toLowerCase()
-    return custs.filter(p => (p.branch || 'Peshawar').trim().toLowerCase().includes(userCity))
+  if (currentActiveBranch.value !== 'All') {
+    return custs.filter(p => matchesBranch(p.branch))
   }
   return custs
 })
@@ -1157,10 +1192,9 @@ const allPayablesDatabase = computed(() => {
     status: c.status || 'In Stock'
   }))
 
-  // If user is not SuperAdmin, filter payables strictly by branch
-  if (!authStore.isSuperAdmin) {
-    const userCity = (authStore.userBranch || 'Lahore').trim().toLowerCase()
-    return containers.filter(r => (r.destinationCity || r.branch || 'Lahore').trim().toLowerCase().includes(userCity))
+  // Strict Branch Isolation for payables
+  if (currentActiveBranch.value !== 'All') {
+    return containers.filter(r => matchesBranch(r.destinationCity || r.branch))
   }
   return containers
 })
@@ -1238,9 +1272,8 @@ function exportPayablesList(format = 'csv') {
 // ── FULL PURCHASE EQUIPMENT CONSIGNMENTS DATABASE (Branch Isolated) ──
 const allPurchasesDatabase = computed(() => {
   const prods = dataStore.products || []
-  if (!authStore.isSuperAdmin) {
-    const userCity = (authStore.userBranch || 'Lahore').trim().toLowerCase()
-    return prods.filter(p => !p.allocationCity || p.allocationCity.trim().toLowerCase().includes(userCity))
+  if (currentActiveBranch.value !== 'All') {
+    return prods.filter(p => matchesBranch(p.allocationCity || p.branch || p.city))
   }
   return prods
 })
@@ -1271,9 +1304,8 @@ const totalPurchasesSum = computed(() => {
 const vyaparRawPurchases = computed(() => {
   let purchases = dataStore.purchaseOrders || []
   if (!purchases.length) purchases = dataStore.containers || []
-  const currentBranch = authStore.isSuperAdmin ? null : (authStore.userBranch || 'Lahore')
-  if (currentBranch) {
-    purchases = purchases.filter(c => (c.destinationCity || c.branch || 'Lahore').toLowerCase().includes(currentBranch.toLowerCase()))
+  if (currentActiveBranch.value !== 'All') {
+    purchases = purchases.filter(c => matchesBranch(c.destinationCity || c.branch || c.allocationCity))
   }
   const { startDate, endDate } = getDateRangeForPeriod(vyaparPurchasePeriod.value)
   if (startDate && endDate) {
@@ -1479,9 +1511,11 @@ const activeCityFilter = ref(authStore.isSuperAdmin ? 'ALL' : (authStore.userBra
 const showTransferModal = ref(false)
 const showAddModal = ref(false)
 
-watch(() => authStore.userBranch, (b) => {
-  if (!authStore.isSuperAdmin) {
-    activeCityFilter.value = b || 'Lahore'
+watch(currentActiveBranch, (newBranch) => {
+  if (newBranch === 'All') {
+    activeCityFilter.value = 'ALL'
+  } else {
+    activeCityFilter.value = newBranch
   }
 }, { immediate: true })
 
@@ -1494,15 +1528,8 @@ const salesDateFilter = ref({
 
 const salesMetrics = computed(() => {
   let invoices = dataStore.salesInvoices || []
-  const rawFilter = dataStore.activeBranchFilter?.value || dataStore.activeBranchFilter || ''
-  const branchFilter = String(rawFilter).trim()
-  const currentBranch = (!authStore.isSuperAdmin)
-    ? (authStore.userBranch || 'Lahore')
-    : (branchFilter && branchFilter !== 'All' && !branchFilter.includes('All') ? branchFilter : null)
-
-  if (currentBranch) {
-    const userCity = currentBranch.toLowerCase()
-    invoices = invoices.filter(i => (i.branch || 'Peshawar').toLowerCase().includes(userCity))
+  if (currentActiveBranch.value !== 'All') {
+    invoices = invoices.filter(i => matchesBranch(i.branch || 'Peshawar'))
   }
 
   if (salesDateFilter.value.preset === 'All Time') {
@@ -1645,42 +1672,34 @@ const cityAllocations = computed(() => {
 
 // ── Filtered & Sorted product list ─────────────────────────────
 function getAvailableSerials(productId, city = 'ALL') {
-  const targetCity = (city === 'ALL' && !authStore.isSuperAdmin) ? (authStore.userBranch || 'Lahore') : city
+  const targetCity = (city === 'ALL' && currentActiveBranch.value !== 'All') ? currentActiveBranch.value : city
   return (dataStore.serials || []).filter(s => {
     const isProdMatch = s.productId === productId || s.sku === productId
     if (!isProdMatch) return false
     if (s.status !== 'Available') return false
-    if (targetCity === 'ALL') return true
-    const sCity = String(s.allocationCity || s.currentBranch || s.branch || '').toLowerCase()
-    return sCity.includes(targetCity.toLowerCase()) || targetCity.toLowerCase().includes(sCity)
+    if (targetCity === 'ALL' || targetCity === 'All') return true
+    return matchesBranch(s.allocationCity || s.currentBranch || s.branch || '', targetCity)
   }).length
 }
 
 const filteredCityProducts = computed(() => {
-  const activeCity = authStore.isSuperAdmin ? activeCityFilter.value : (authStore.userBranch || 'Lahore')
-  if (activeCity === 'ALL') return dataStore.products || []
-  
-  const activeLower = activeCity.toLowerCase()
+  const activeCity = currentActiveBranch.value !== 'All' ? currentActiveBranch.value : activeCityFilter.value
+  if (activeCity === 'ALL' || activeCity === 'All') return dataStore.products || []
+
   return (dataStore.products || []).filter(p => {
     // 1. Check available serials in this city depot
     const availCount = getAvailableSerials(p.id, activeCity)
     if (availCount > 0) return true
 
     // 2. City allocations dictionary breakdown
-    if (p.cityQuantities && p.cityQuantities[activeCity] > 0) return true
-    if (p.cityAllocations && p.cityAllocations[activeCity] > 0) return true
+    if (p.cityQuantities && (p.cityQuantities[activeCity] > 0 || Object.entries(p.cityQuantities).some(([k, v]) => matchesBranch(k, activeCity) && v > 0))) return true
+    if (p.cityAllocations && (p.cityAllocations[activeCity] > 0 || Object.entries(p.cityAllocations).some(([k, v]) => matchesBranch(k, activeCity) && v > 0))) return true
 
     // 3. Fallback: single city allocation
-    const allocStr = String(p.allocationCity || '').toLowerCase()
-    const allocList = Array.isArray(p.allocationCities) ? p.allocationCities.map(c => String(c).toLowerCase()) : []
-    const isMatched = allocStr.includes(activeLower) || allocList.some(c => c.includes(activeLower))
-    if (isMatched && (p.stockQty || 0) > 0) {
+    if (matchesBranch(p.allocationCity || p.branch || p.city, activeCity) && (p.stockQty || 0) > 0) {
       const allProdSerials = (dataStore.serials || []).filter(s => (s.productId === p.id || s.sku === p.sku) && s.status === 'Available')
       if (allProdSerials.length === 0) return true
-      return allProdSerials.some(s => {
-        const sc = String(s.allocationCity || s.currentBranch || s.branch || '').toLowerCase()
-        return sc.includes(activeLower) || activeLower.includes(sc)
-      })
+      return allProdSerials.some(s => matchesBranch(s.allocationCity || s.currentBranch || s.branch || '', activeCity))
     }
     return false
   })

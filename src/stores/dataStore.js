@@ -219,18 +219,48 @@ export const useDataStore = defineStore('data', () => {
     }
   }, { immediate: true })
 
+  const currentActiveBranch = computed(() => {
+    if (!authStore.isSuperAdmin) {
+      return authStore.userBranch || 'Lahore'
+    }
+    const raw = activeBranchFilter.value?.value !== undefined ? activeBranchFilter.value.value : activeBranchFilter.value
+    const b = String(raw || 'All').trim()
+    if (!b || b.toLowerCase() === 'all' || b.toLowerCase().includes('all') || b.toLowerCase() === 'superadmin') {
+      return 'All'
+    }
+    return b
+  })
+
+  function matchesBranch(recordBranch, activeBranch = currentActiveBranch.value) {
+    if (!activeBranch || activeBranch === 'All' || activeBranch.toLowerCase().includes('all') || activeBranch.toLowerCase() === 'superadmin') {
+      return true
+    }
+    if (!recordBranch) return false
+    const rec = String(recordBranch).trim().toLowerCase()
+    const act = String(activeBranch).trim().toLowerCase()
+
+    if (rec === act) return true
+
+    // Handle "Peshawar Workshop" vs "Peshawar Head Office" vs "Peshawar"
+    if (act.includes('workshop')) {
+      return rec.includes('workshop')
+    }
+    if (act === 'peshawar' || act.includes('head office') || act.includes('ho')) {
+      return rec.includes('peshawar') && !rec.includes('workshop')
+    }
+
+    // Handle standard branch cities
+    if (act.includes('multan')) return rec.includes('multan')
+    if (act.includes('lahore')) return rec.includes('lahore')
+    if (act.includes('karachi')) return rec.includes('karachi')
+    if (act.includes('islamabad')) return rec.includes('islamabad')
+
+    return rec.includes(act) || act.includes(rec)
+  }
+
   // Helper to determine if a record matches the user's branch scope
   function matchesBranchScope(itemBranch) {
-    if (authStore.isSuperAdmin) {
-      const raw = activeBranchFilter.value?.value || activeBranchFilter.value || 'all'
-      const active = String(raw).trim().toLowerCase()
-      if (!active || active === 'all' || active === 'all branches') return true
-      const b = String(itemBranch || 'Peshawar').trim().toLowerCase()
-      return b.includes(active) || active.includes(b)
-    }
-    const myBranch = String(authStore.userBranch || 'Lahore').trim().toLowerCase()
-    const b = String(itemBranch || 'Peshawar').trim().toLowerCase()
-    return b.includes(myBranch) || myBranch.includes(b)
+    return matchesBranch(itemBranch, currentActiveBranch.value)
   }
 
   // Reactive downward & branch filtered collections:
@@ -240,60 +270,28 @@ export const useDataStore = defineStore('data', () => {
   })
 
   const visibleSerials = computed(() => {
-    return (serials.value || []).filter(s => {
-      if (!authStore.isSuperAdmin) {
-        const myBranch = (authStore.userBranch || 'Lahore').toLowerCase()
-        const city = String(s.allocationCity || s.branch || 'Peshawar').toLowerCase()
-        if (!city.includes(myBranch) && !myBranch.includes(city)) return false
-      }
-      return true
-    })
+    if (currentActiveBranch.value === 'All') return serials.value || []
+    return (serials.value || []).filter(s => matchesBranch(s.allocationCity || s.branch || s.currentBranch))
   })
 
   const visibleSalesInvoices = computed(() => {
-    return (salesInvoices.value || []).filter(inv => {
-      if (!authStore.isSuperAdmin) {
-        const myBranch = (authStore.userBranch || 'Lahore').toLowerCase()
-        const invBranch = String(inv.branch || 'Peshawar').toLowerCase()
-        const myName = (authStore.user?.name || '').toLowerCase()
-        const seller = String(inv.salesPerson || inv.sellerName || '').toLowerCase()
-        if (!invBranch.includes(myBranch) && !myBranch.includes(invBranch) && (!myName || !seller.includes(myName))) {
-          return false
-        }
-      }
-      return true
-    })
+    if (currentActiveBranch.value === 'All') return salesInvoices.value || []
+    return (salesInvoices.value || []).filter(inv => matchesBranch(inv.branch))
   })
 
   const visibleCustomers = computed(() => {
-    return (customers.value || []).filter(c => {
-      if (!authStore.isSuperAdmin) {
-        const myBranch = (authStore.userBranch || 'Lahore').toLowerCase()
-        const cBranch = String(c.branch || 'Peshawar').toLowerCase()
-        if (!cBranch.includes(myBranch) && !myBranch.includes(cBranch)) return false
-      }
-      return true
-    })
+    if (currentActiveBranch.value === 'All') return customers.value || []
+    return (customers.value || []).filter(c => matchesBranch(c.branch))
   })
 
   const visiblePaymentReceipts = computed(() => {
-    return (paymentReceipts.value || []).filter(r => {
-      if (!authStore.isSuperAdmin) {
-        const myBranch = (authStore.userBranch || 'Lahore').toLowerCase()
-        const rBranch = String(r.branch || 'Peshawar').toLowerCase()
-        if (!rBranch.includes(myBranch) && !myBranch.includes(rBranch)) return false
-      }
-      return true
-    })
+    if (currentActiveBranch.value === 'All') return paymentReceipts.value || []
+    return (paymentReceipts.value || []).filter(r => matchesBranch(r.branch))
   })
 
   const visibleContainers = computed(() => {
-    if (authStore.isSuperAdmin) return containers.value || []
-    return (containers.value || []).filter(c => {
-      const myBranch = (authStore.userBranch || 'Lahore').toLowerCase()
-      const dest = String(c.destinationCity || c.branch || 'Peshawar').toLowerCase()
-      return dest.includes(myBranch) || myBranch.includes(dest)
-    })
+    if (currentActiveBranch.value === 'All') return containers.value || []
+    return (containers.value || []).filter(c => matchesBranch(c.destinationCity || c.branch || c.allocationCity))
   })
 
   const visibleAuditLogs = computed(() => {
@@ -6183,6 +6181,8 @@ export const useDataStore = defineStore('data', () => {
     totalExpensesAmount,
     branches,
     activeBranchFilter,
+    currentActiveBranch,
+    matchesBranch,
     overdueInvoices,
     productWisePayments,
     blList,

@@ -5639,39 +5639,25 @@ const activeLeadEngineer = computed(() => {
 })
 
 const currentWorkshopBranchScope = computed(() => {
-  if (authStore.isSuperAdmin) {
-    const filter = dataStore.activeBranchFilter?.value || dataStore.activeBranchFilter
-    if (!filter || filter === 'All' || filter === 'All Branches (Consolidated)' || filter.includes('All')) return null
-    return String(filter).trim().toLowerCase()
-  }
-  return (authStore.userBranch || 'Lahore').trim().toLowerCase()
+  return dataStore.currentActiveBranch
 })
 
 const branchJobCards = computed(() => {
   const branch = currentWorkshopBranchScope.value
-  if (!branch) return dataStore.workshopJobCards || []
-  return (dataStore.workshopJobCards || []).filter(j => {
-    const jb = String(j.branch || 'Peshawar').trim().toLowerCase()
-    return jb === branch || jb.includes(branch) || branch.includes(jb)
-  })
+  if (!branch || branch === 'All') return dataStore.workshopJobCards || []
+  return (dataStore.workshopJobCards || []).filter(j => dataStore.matchesBranch(j.branch, branch))
 })
 
 const branchSpareParts = computed(() => {
   const branch = currentWorkshopBranchScope.value
-  if (!branch) return dataStore.workshopSpareParts || []
-  return (dataStore.workshopSpareParts || []).filter(p => {
-    const pb = String(p.branch || p.allocationCity || 'Peshawar').trim().toLowerCase()
-    return pb === branch || pb.includes(branch) || branch.includes(pb)
-  })
+  if (!branch || branch === 'All') return dataStore.workshopSpareParts || []
+  return (dataStore.workshopSpareParts || []).filter(p => dataStore.matchesBranch(p.branch || p.allocationCity, branch))
 })
 
 const branchPartsInward = computed(() => {
   const branch = currentWorkshopBranchScope.value
-  if (!branch) return dataStore.workshopPartsInward || []
-  return (dataStore.workshopPartsInward || []).filter(i => {
-    const ib = String(i.branch || i.destinationDepot || 'Peshawar').trim().toLowerCase()
-    return ib === branch || ib.includes(branch) || branch.includes(ib)
-  })
+  if (!branch || branch === 'All') return dataStore.workshopPartsInward || []
+  return (dataStore.workshopPartsInward || []).filter(i => dataStore.matchesBranch(i.branch || i.destinationDepot, branch))
 })
 
 const workshopNavTabs = computed(() => [

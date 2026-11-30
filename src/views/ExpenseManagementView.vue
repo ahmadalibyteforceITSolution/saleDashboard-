@@ -2597,16 +2597,9 @@ function resetFilters() {
 const filteredExpenses = computed(() => {
   let list = dataStore.expenses || []
 
-  // Strict Branch isolation: non-superadmin only sees own branch; unassigned defaults to Peshawar
-  if (!authStore.isSuperAdmin) {
-    const userBranch = (authStore.userBranch || 'Lahore').toLowerCase()
-    list = list.filter(e => String(e.branch || 'Peshawar').toLowerCase().includes(userBranch))
-  } else {
-    const rawBranch = dataStore.activeBranchFilter?.value || dataStore.activeBranchFilter || ''
-    const activeBranch = String(rawBranch).trim().toLowerCase()
-    if (!filters.value.branch && activeBranch && activeBranch !== 'all' && !activeBranch.includes('all')) {
-      list = list.filter(e => String(e.branch || 'Peshawar').toLowerCase().includes(activeBranch))
-    }
+  // Strict Branch isolation
+  if (!filters.value.branch && dataStore.currentActiveBranch !== 'All') {
+    list = list.filter(e => dataStore.matchesBranch(e.branch))
   }
 
   // Keyword Search
@@ -2730,17 +2723,11 @@ const allEmployeeReimbursements = computed(() => {
 
 const filteredTours = computed(() => {
   let list = dataStore.expenseTours || []
-  if (!authStore.isSuperAdmin) {
-    const userCity = (authStore.userBranch || 'Lahore').toLowerCase()
-    return list.filter(t => (t.branch || 'Peshawar').toLowerCase().includes(userCity))
-  }
-  const rawBranch = dataStore.activeBranchFilter?.value || dataStore.activeBranchFilter || ''
-  const activeBranch = String(rawBranch).trim().toLowerCase()
   if (filters.value.branch) {
-    return list.filter(t => (t.branch || 'Peshawar').toLowerCase().includes(filters.value.branch.toLowerCase()))
+    return list.filter(t => dataStore.matchesBranch(t.branch, filters.value.branch))
   }
-  if (activeBranch && activeBranch !== 'all' && !activeBranch.includes('all')) {
-    return list.filter(t => (t.branch || 'Peshawar').toLowerCase().includes(activeBranch))
+  if (dataStore.currentActiveBranch !== 'All') {
+    return list.filter(t => dataStore.matchesBranch(t.branch))
   }
   return list
 })

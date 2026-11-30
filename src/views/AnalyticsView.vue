@@ -1351,7 +1351,7 @@ function getReportHeaderBadgeClass(repId) {
 const chartDataPoints = computed(() => {
   let invoices = dataStore.salesInvoices || []
   if (reportBranchFilter.value !== 'ALL') {
-    invoices = invoices.filter(i => (i.branch || 'Peshawar') === reportBranchFilter.value)
+    invoices = invoices.filter(i => dataStore.matchesBranch(i.branch, reportBranchFilter.value))
   }
   if (reportProductFilter.value !== 'ALL') {
     invoices = invoices.filter(i => (i.items || []).some(it => it.sku === reportProductFilter.value || it.productId === reportProductFilter.value))
@@ -1391,7 +1391,7 @@ const branchMetrics = computed(() => {
 const donutSegments = computed(() => {
   let serials = dataStore.serials || []
   if (reportBranchFilter.value !== 'ALL') {
-    serials = serials.filter(s => (s.allocationCity || s.branch || 'Peshawar') === reportBranchFilter.value)
+    serials = serials.filter(s => dataStore.matchesBranch(s.allocationCity || s.branch, reportBranchFilter.value))
   }
   const total = serials.length
   const ultrasound = serials.filter(s => s.sku && s.sku.includes('US')).length
@@ -1409,21 +1409,21 @@ const donutSegments = computed(() => {
 
 const paidMachinesCount = computed(() => {
   let list = (dataStore.serials || []).filter(s => s.status === 'Sold' && s.paymentStatus === 'Paid')
-  if (reportBranchFilter.value !== 'ALL') list = list.filter(s => (s.allocationCity || s.branch || 'Peshawar') === reportBranchFilter.value)
+  if (reportBranchFilter.value !== 'ALL') list = list.filter(s => dataStore.matchesBranch(s.allocationCity || s.branch, reportBranchFilter.value))
   if (reportProductFilter.value !== 'ALL') list = list.filter(s => s.sku === reportProductFilter.value)
   return list.length
 })
 
 const pendingMachinesCount = computed(() => {
   let list = (dataStore.serials || []).filter(s => s.status === 'Sold' && s.paymentStatus !== 'Paid')
-  if (reportBranchFilter.value !== 'ALL') list = list.filter(s => (s.allocationCity || s.branch || 'Peshawar') === reportBranchFilter.value)
+  if (reportBranchFilter.value !== 'ALL') list = list.filter(s => dataStore.matchesBranch(s.allocationCity || s.branch, reportBranchFilter.value))
   if (reportProductFilter.value !== 'ALL') list = list.filter(s => s.sku === reportProductFilter.value)
   return list.length
 })
 
 const collectionPercentage = computed(() => {
   let sold = (dataStore.serials || []).filter(s => s.status === 'Sold')
-  if (reportBranchFilter.value !== 'ALL') sold = sold.filter(s => (s.allocationCity || s.branch || 'Peshawar') === reportBranchFilter.value)
+  if (reportBranchFilter.value !== 'ALL') sold = sold.filter(s => dataStore.matchesBranch(s.allocationCity || s.branch, reportBranchFilter.value))
   if (reportProductFilter.value !== 'ALL') sold = sold.filter(s => s.sku === reportProductFilter.value)
   return sold.length ? ((paidMachinesCount.value / sold.length) * 100).toFixed(1) : '0.0'
 })

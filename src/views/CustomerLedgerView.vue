@@ -1937,22 +1937,8 @@ const filteredPartiesList = computed(() => {
   let list = allPartiesList.value
 
   // Branch Isolation: filter according to global active branch filter or assigned branch
-  if (!authStore.isSuperAdmin) {
-    const userCity = (authStore.userBranch || 'Lahore').trim().toLowerCase()
-    list = list.filter(p => {
-      const b = (p.branch || 'Peshawar').trim().toLowerCase()
-      return b === userCity || b.includes(userCity) || userCity.includes(b)
-    })
-  } else {
-    const rawBranch = dataStore.activeBranchFilter?.value || dataStore.activeBranchFilter || ''
-    const activeBranch = String(rawBranch).trim()
-    if (activeBranch && activeBranch !== 'All' && !activeBranch.includes('All')) {
-      const branchCity = activeBranch.toLowerCase()
-      list = list.filter(p => {
-        const b = (p.branch || 'Peshawar').trim().toLowerCase()
-        return b === branchCity || b.includes(branchCity) || branchCity.includes(b)
-      })
-    }
+  if (dataStore.currentActiveBranch !== 'All') {
+    list = list.filter(p => dataStore.matchesBranch(p.branch))
   }
 
   // Filter by Party Kind: ALL vs SALE (Customers) vs PURCHASE (Vendors)
@@ -2293,16 +2279,10 @@ function loadLedger() {
     return
   }
   const rawLedger = dataStore.getCustomerLedger(selectedCustomerName.value)
-  const rawBranch = dataStore.activeBranchFilter?.value || dataStore.activeBranchFilter || ''
-  const activeBranch = String(rawBranch).trim()
-  const targetCity = (activeBranch && activeBranch !== 'All' && !activeBranch.includes('All'))
-    ? activeBranch.toLowerCase()
-    : (!authStore.isSuperAdmin ? (authStore.userBranch || 'Lahore').toLowerCase() : null)
-
-  if (targetCity && rawLedger) {
-    rawLedger.invoices = (rawLedger.invoices || []).filter(i => (i.branch || 'Peshawar').toLowerCase().includes(targetCity))
-    rawLedger.receipts = (rawLedger.receipts || []).filter(r => (r.branch || 'Peshawar').toLowerCase().includes(targetCity))
-    rawLedger.pendingMachines = (rawLedger.pendingMachines || []).filter(m => (m.allocationCity || 'Peshawar').toLowerCase().includes(targetCity))
+  if (dataStore.currentActiveBranch !== 'All' && rawLedger) {
+    rawLedger.invoices = (rawLedger.invoices || []).filter(i => dataStore.matchesBranch(i.branch))
+    rawLedger.receipts = (rawLedger.receipts || []).filter(r => dataStore.matchesBranch(r.branch))
+    rawLedger.pendingMachines = (rawLedger.pendingMachines || []).filter(m => dataStore.matchesBranch(m.allocationCity || m.branch))
   }
   ledger.value = rawLedger
 }
@@ -2311,7 +2291,7 @@ function openAddPartyModal() {
   newPartyForm.value = {
     name: '',
     type: 'Customer',
-    branch: authStore.userBranch || 'Lahore',
+    branch: dataStore.currentActiveBranch !== 'All' ? dataStore.currentActiveBranch : (authStore.userBranch || 'Lahore'),
     phone: '',
     email: '',
     address: '',

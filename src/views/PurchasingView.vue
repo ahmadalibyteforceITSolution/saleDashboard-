@@ -1257,7 +1257,8 @@
               <div class="flex items-center gap-1.5 bg-slate-200 dark:bg-slate-950 px-3 py-1 rounded-lg border border-slate-300 dark:border-slate-800 text-xs">
                 <span class="text-slate-600 dark:text-slate-400 font-medium">Destination Depot:</span>
                 <select v-if="authStore.isSuperAdmin" v-model="importDestinationBranch" class="bg-transparent font-bold text-teal-600 dark:text-teal-400 focus:outline-none cursor-pointer">
-                  <option value="Peshawar" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">🏢 Peshawar HO (Default)</option>
+                  <option value="Peshawar" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">🏢 Peshawar Head Office</option>
+                  <option value="Peshawar Workshop" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">🔧 Peshawar Workshop</option>
                   <option value="Lahore" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Lahore Branch</option>
                   <option value="Multan" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Multan Branch</option>
                   <option value="Karachi" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Karachi Branch</option>
@@ -1518,6 +1519,12 @@ const uploadedPurchaseFileName = ref('')
 const purchaseFileInputRef = ref(null)
 const parsedPurchaseBills = ref([])
 const importDestinationBranch = ref(authStore.isSuperAdmin ? (dataStore.activeBranchFilter?.value || 'Peshawar') : (authStore.userBranch || 'Lahore'))
+
+watch(() => dataStore.currentActiveBranch, (newBranch) => {
+  if (newBranch && newBranch !== 'All') {
+    importDestinationBranch.value = newBranch
+  }
+}, { immediate: true })
 
 function triggerPurchaseFilePicker() {
   if (purchaseFileInputRef.value) {
@@ -2110,20 +2117,40 @@ async function confirmPurchaseImport() {
   }
 }
 
+function matchesBranch(recordBranch, activeBranch) {
+  if (!activeBranch || activeBranch === 'All' || activeBranch.toLowerCase().includes('all') || activeBranch.toLowerCase() === 'superadmin') {
+    return true
+  }
+  if (!recordBranch) return false
+  const rec = String(recordBranch).trim().toLowerCase()
+  const act = String(activeBranch).trim().toLowerCase()
+
+  if (rec === act) return true
+
+  // Handle "Peshawar Workshop" vs "Peshawar Head Office" vs "Peshawar"
+  if (act.includes('workshop')) {
+    return rec.includes('workshop')
+  }
+  if (act === 'peshawar' || act.includes('head office') || act.includes('ho')) {
+    return rec.includes('peshawar') && !rec.includes('workshop')
+  }
+
+  // Handle standard branch cities
+  if (act.includes('multan')) return rec.includes('multan')
+  if (act.includes('lahore')) return rec.includes('lahore')
+  if (act.includes('karachi')) return rec.includes('karachi')
+  if (act.includes('islamabad')) return rec.includes('islamabad')
+
+  return rec.includes(act) || act.includes(rec)
+}
+
 // ── Tab 1: Comprehensive Multi-Field Search Filter for BL Consignments ───────
 const filteredBLList = computed(() => {
   let list = dataStore.blList || []
 
-  // Strict Branch Isolation: non-superadmin only sees own branch; unassigned defaults to Peshawar
-  if (!authStore.isSuperAdmin) {
-    const userCity = (authStore.userBranch || 'Lahore').toLowerCase()
-    list = list.filter(b => (b.branch || b.destinationCity || 'Peshawar').toLowerCase().includes(userCity))
-  } else {
-    const rawBranch = dataStore.activeBranchFilter?.value || dataStore.activeBranchFilter || ''
-    const activeBranch = String(rawBranch).trim().toLowerCase()
-    if (activeBranch && activeBranch !== 'all' && !activeBranch.includes('all')) {
-      list = list.filter(b => (b.branch || b.destinationCity || 'Peshawar').toLowerCase().includes(activeBranch))
-    }
+  // Strict Branch Isolation
+  if (dataStore.currentActiveBranch !== 'All') {
+    list = list.filter(b => dataStore.matchesBranch(b.branch || b.destinationCity || b.allocationCity))
   }
 
   const rawQuery = blSearchQuery.value.trim().toLowerCase()
@@ -2976,18 +3003,8 @@ const poSearchQuery = ref('')
 
 const filteredPOList = computed(() => {
   let list = dataStore.purchaseOrders || []
-  if (!authStore.isSuperAdmin) {
-    const userCity = (authStore.userBranch || 'Lahore').toLowerCase()
-    list = list.filter(po => {
-      const bBranch = (po.allocationCity || po.branch || 'Peshawar').toLowerCase()
-      return bBranch.includes(userCity) || userCity.includes(bBranch)
-    })
-  } else {
-    const rawBranch = dataStore.activeBranchFilter?.value || dataStore.activeBranchFilter || ''
-    const activeBranch = String(rawBranch).trim().toLowerCase()
-    if (activeBranch && activeBranch !== 'all' && !activeBranch.includes('all')) {
-      list = list.filter(po => (po.allocationCity || po.branch || 'Peshawar').toLowerCase().includes(activeBranch))
-    }
+  if (dataStore.currentActiveBranch !== 'All') {
+    list = list.filter(po => dataStore.matchesBranch(po.allocationCity || po.destinationCity || po.branch))
   }
   const q = poSearchQuery.value.trim().toLowerCase()
   if (q) {
@@ -3358,15 +3375,8 @@ const filteredPurchaseReturns = computed(() => {
   let list = dataStore.purchaseReturns || []
 
   // Strict Branch Isolation
-  if (!authStore.isSuperAdmin) {
-    const userCity = (authStore.userBranch || 'Lahore').toLowerCase()
-    list = list.filter(r => (r.branch || 'Peshawar').toLowerCase().includes(userCity))
-  } else {
-    const rawBranch = dataStore.activeBranchFilter?.value || dataStore.activeBranchFilter || ''
-    const activeBranch = String(rawBranch).trim().toLowerCase()
-    if (activeBranch && activeBranch !== 'all' && !activeBranch.includes('all')) {
-      list = list.filter(r => (r.branch || 'Peshawar').toLowerCase().includes(activeBranch))
-    }
+  if (dataStore.currentActiveBranch !== 'All') {
+    list = list.filter(r => dataStore.matchesBranch(r.branch || r.destinationCity || r.allocationCity))
   }
 
   const q = returnSearchQuery.value.trim().toLowerCase()
