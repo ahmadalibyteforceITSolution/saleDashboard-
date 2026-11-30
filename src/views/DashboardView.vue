@@ -239,7 +239,7 @@
 
           <button
             type="button"
-            @click="showReceivablesModal = true"
+            @click="openReceivablesModal"
             class="mt-4 pt-2 border-t border-slate-100 dark:border-slate-800/80 text-center text-xs text-slate-400 hover:text-teal-600 dark:hover:text-teal-400 transition-colors font-semibold cursor-pointer w-full flex flex-wrap items-center justify-center gap-1.5"
             title="Click to view customer ledger database"
           >
@@ -276,7 +276,7 @@
 
           <button
             type="button"
-            @click="showPayablesModal = true"
+            @click="openPayablesModal"
             class="mt-4 pt-2 border-t border-slate-100 dark:border-slate-800/80 text-center text-xs text-slate-400 hover:text-teal-600 dark:hover:text-teal-400 transition-colors font-semibold cursor-pointer w-full flex flex-wrap items-center justify-center gap-1.5"
             title="Click to view supplier and container payables database"
           >
@@ -324,7 +324,7 @@
 
           <button
             type="button"
-            @click="showPurchasesModal = true"
+            @click="openPurchasesModal"
             class="mt-4 pt-2 border-t border-slate-100 dark:border-slate-800/80 text-center text-xs text-slate-400 hover:text-teal-600 dark:hover:text-teal-400 transition-colors font-semibold cursor-pointer w-full flex flex-wrap items-center justify-center gap-1.5"
             title="Click to view purchase consignment database"
           >
@@ -375,12 +375,12 @@
             </div>
             <select v-else v-model="receivablesBranchFilter" class="text-xs py-1.5 px-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md">
               <option value="ALL">All Branches</option>
-              <option value="Lahore">Lahore</option>
-              <option value="Peshawar">Peshawar</option>
-              <option value="Multan">Multan</option>
-              <option value="Islamabad">Islamabad</option>
-              <option value="Karachi">Karachi</option>
-              <option value="Rawalpindi">Rawalpindi</option>
+              <option value="Peshawar">Peshawar Head Office</option>
+              <option value="Peshawar Workshop">Peshawar Workshop</option>
+              <option value="Multan">Multan Branch</option>
+              <option value="Lahore">Lahore Office</option>
+              <option value="Karachi">Karachi Port / Depot</option>
+              <option value="Islamabad">Islamabad Branch</option>
             </select>
             <select v-model="receivablesStatusFilter" class="text-xs py-1.5 px-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md">
               <option value="ALL">All Balances</option>
@@ -522,11 +522,12 @@
             </div>
             <select v-else v-model="payablesBranchFilter" class="text-xs py-1.5 px-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md">
               <option value="ALL">All Depots</option>
-              <option value="Lahore">Lahore</option>
-              <option value="Peshawar">Peshawar</option>
-              <option value="Multan">Multan</option>
-              <option value="Karachi">Karachi</option>
-              <option value="Islamabad">Islamabad</option>
+              <option value="Peshawar">Peshawar Head Office</option>
+              <option value="Peshawar Workshop">Peshawar Workshop</option>
+              <option value="Multan">Multan Branch</option>
+              <option value="Lahore">Lahore Office</option>
+              <option value="Karachi">Karachi Port / Depot</option>
+              <option value="Islamabad">Islamabad Branch</option>
             </select>
             <select v-model="payablesStatusFilter" class="text-xs py-1.5 px-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md">
               <option value="ALL">All Shipment Statuses</option>
@@ -666,6 +667,19 @@
                 class="w-full pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md focus:outline-none focus:border-teal-500"
               />
             </div>
+            <div v-if="!authStore.isSuperAdmin" class="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs rounded border border-slate-300 dark:border-slate-700 flex items-center gap-1.5 select-none">
+              <span>📍 {{ authStore.userBranch }} Depot</span>
+              <span class="badge badge-success text-[10px] py-0 px-1 font-mono">Assigned</span>
+            </div>
+            <select v-else v-model="purchasesBranchFilter" class="text-xs py-1.5 px-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md">
+              <option value="ALL">All Depots</option>
+              <option value="Peshawar">Peshawar Head Office</option>
+              <option value="Peshawar Workshop">Peshawar Workshop</option>
+              <option value="Multan">Multan Branch</option>
+              <option value="Lahore">Lahore Office</option>
+              <option value="Karachi">Karachi Port / Depot</option>
+              <option value="Islamabad">Islamabad Branch</option>
+            </select>
             <select v-model="purchasesCategoryFilter" class="text-xs py-1.5 px-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md">
               <option value="ALL">All Categories</option>
               <option value="Ultrasound Machines">Ultrasound Machines</option>
@@ -721,7 +735,7 @@
                   <span class="badge badge-purple text-[10px]">{{ item.category }}</span>
                 </td>
                 <td class="p-2.5 text-center font-mono font-bold text-emerald-400">
-                  {{ item.stockQty }} units
+                  {{ getProductBranchStock(item, purchasesBranchFilter) }} units
                 </td>
                 <td class="p-2.5 font-mono text-slate-400">
                   Rs {{ Number(item.costPrice || 0).toLocaleString() }}
@@ -730,7 +744,7 @@
                   Rs {{ Number(item.sellingPrice || item.salePrice || 0).toLocaleString() }}
                 </td>
                 <td class="p-2.5 text-right font-mono font-bold text-sm text-cyan-400">
-                  Rs {{ (Number(item.costPrice || 0) * Number(item.stockQty || 1)).toLocaleString() }}
+                  Rs {{ (Number(item.costPrice || 0) * (getProductBranchStock(item, purchasesBranchFilter) || 1)).toLocaleString() }}
                 </td>
                 <td class="p-2.5 text-right">
                   <div class="flex items-center justify-end gap-1.5">
@@ -915,22 +929,31 @@ const showPayablesModal = ref(false)
 const showPurchasesModal = ref(false)
 
 const receivablesSearchQuery = ref('')
-const receivablesBranchFilter = ref(authStore.isSuperAdmin ? 'ALL' : (authStore.userBranch || 'Lahore'))
+const receivablesBranchFilter = ref('ALL')
 const receivablesStatusFilter = ref('ALL')
 
 const payablesSearchQuery = ref('')
-const payablesBranchFilter = ref(authStore.isSuperAdmin ? 'ALL' : (authStore.userBranch || 'Lahore'))
+const payablesBranchFilter = ref('ALL')
 const payablesStatusFilter = ref('ALL')
 
-watch(() => authStore.userBranch, (newBranch) => {
-  if (!authStore.isSuperAdmin && newBranch) {
-    receivablesBranchFilter.value = newBranch
-    payablesBranchFilter.value = newBranch
-  }
-})
-
 const purchasesSearchQuery = ref('')
+const purchasesBranchFilter = ref('ALL')
 const purchasesCategoryFilter = ref('ALL')
+
+function openReceivablesModal() {
+  receivablesBranchFilter.value = currentActiveBranch.value === 'All' ? 'ALL' : currentActiveBranch.value
+  showReceivablesModal.value = true
+}
+
+function openPayablesModal() {
+  payablesBranchFilter.value = currentActiveBranch.value === 'All' ? 'ALL' : currentActiveBranch.value
+  showPayablesModal.value = true
+}
+
+function openPurchasesModal() {
+  purchasesBranchFilter.value = currentActiveBranch.value === 'All' ? 'ALL' : currentActiveBranch.value
+  showPurchasesModal.value = true
+}
 
 function getDateRangeForPeriod(period) {
   const now = new Date()
@@ -1112,8 +1135,12 @@ const allReceivablesDatabase = computed(() => {
 const filteredReceivablesDatabase = computed(() => {
   let list = allReceivablesDatabase.value
 
-  if (authStore.isSuperAdmin && receivablesBranchFilter.value !== 'ALL') {
-    list = list.filter(p => p.branch === receivablesBranchFilter.value)
+  const targetBranch = (!authStore.isSuperAdmin)
+    ? (authStore.userBranch || 'Lahore')
+    : (receivablesBranchFilter.value !== 'ALL' ? receivablesBranchFilter.value : currentActiveBranch.value)
+
+  if (targetBranch && targetBranch !== 'ALL' && targetBranch !== 'All') {
+    list = list.filter(p => matchesBranch(p.branch, targetBranch))
   }
 
   if (receivablesStatusFilter.value === 'DUE') {
@@ -1125,7 +1152,7 @@ const filteredReceivablesDatabase = computed(() => {
   if (receivablesSearchQuery.value.trim()) {
     const q = receivablesSearchQuery.value.toLowerCase().trim()
     list = list.filter(p =>
-      p.name.toLowerCase().includes(q) ||
+      (p.name || '').toLowerCase().includes(q) ||
       (p.phone && p.phone.includes(q)) ||
       (p.branch && p.branch.toLowerCase().includes(q))
     )
@@ -1144,7 +1171,12 @@ const vyaparRawReceivables = computed(() => {
 const vyaparFormattedReceivables = computed(() => formatVyaparAmount(vyaparRawReceivables.value))
 
 const vyaparTopReceivables = computed(() => {
-  const list = [...allReceivablesDatabase.value]
+  const activeBranch = currentActiveBranch.value
+  let list = allReceivablesDatabase.value
+  if (activeBranch !== 'All') {
+    list = list.filter(l => matchesBranch(l.branch, activeBranch))
+  }
+  return [...list]
     .filter(l => Number(l.balance || 0) > 0)
     .sort((a, b) => Number(b.balance || 0) - Number(a.balance || 0))
     .slice(0, 3)
@@ -1152,9 +1184,15 @@ const vyaparTopReceivables = computed(() => {
       name: l.name,
       amount: Number(l.balance || 0)
     }))
-  return list
 })
-const vyaparReceivablesMoreCount = computed(() => Math.max(0, allReceivablesDatabase.value.length - 3))
+const vyaparReceivablesMoreCount = computed(() => {
+  const activeBranch = currentActiveBranch.value
+  let list = allReceivablesDatabase.value
+  if (activeBranch !== 'All') {
+    list = list.filter(l => matchesBranch(l.branch, activeBranch))
+  }
+  return Math.max(0, list.length - 3)
+})
 
 function exportReceivablesList(format = 'csv') {
   const rows = filteredReceivablesDatabase.value.map(p => ({
@@ -1181,7 +1219,7 @@ function exportReceivablesList(format = 'csv') {
 
 // ── FULL SUPPLIER PAYABLES & CONTAINER DEBT DATABASE (Branch Isolated) ──
 const allPayablesDatabase = computed(() => {
-  const containers = (dataStore.containers || []).map(c => ({
+  return (dataStore.containers || []).map(c => ({
     containerNo: c.containerNo || c.id || 'BL-CON',
     supplierName: c.supplierName || c.supplier || 'Supplier',
     blNumber: c.blNumber || c.containerNo || '—',
@@ -1191,19 +1229,17 @@ const allPayablesDatabase = computed(() => {
     totalCostValue: Number(c.totalCostValue || c.purchaseCost || 0),
     status: c.status || 'In Stock'
   }))
-
-  // Strict Branch Isolation for payables
-  if (currentActiveBranch.value !== 'All') {
-    return containers.filter(r => matchesBranch(r.destinationCity || r.branch))
-  }
-  return containers
 })
 
 const filteredPayablesDatabase = computed(() => {
   let list = allPayablesDatabase.value
 
-  if (authStore.isSuperAdmin && payablesBranchFilter.value !== 'ALL') {
-    list = list.filter(r => (r.destinationCity || r.branch) === payablesBranchFilter.value)
+  const targetBranch = (!authStore.isSuperAdmin)
+    ? (authStore.userBranch || 'Lahore')
+    : (payablesBranchFilter.value !== 'ALL' ? payablesBranchFilter.value : currentActiveBranch.value)
+
+  if (targetBranch && targetBranch !== 'ALL' && targetBranch !== 'All') {
+    list = list.filter(r => matchesBranch(r.destinationCity || r.branch, targetBranch))
   }
 
   if (payablesStatusFilter.value !== 'ALL') {
@@ -1213,9 +1249,9 @@ const filteredPayablesDatabase = computed(() => {
   if (payablesSearchQuery.value.trim()) {
     const q = payablesSearchQuery.value.toLowerCase().trim()
     list = list.filter(r =>
-      r.containerNo.toLowerCase().includes(q) ||
-      r.supplierName.toLowerCase().includes(q) ||
-      r.blNumber.toLowerCase().includes(q)
+      (r.containerNo || '').toLowerCase().includes(q) ||
+      (r.supplierName || '').toLowerCase().includes(q) ||
+      (r.blNumber || '').toLowerCase().includes(q)
     )
   }
 
@@ -1232,7 +1268,12 @@ const vyaparRawPayables = computed(() => {
 const vyaparFormattedPayables = computed(() => formatVyaparAmount(vyaparRawPayables.value))
 
 const vyaparTopPayables = computed(() => {
-  const list = [...allPayablesDatabase.value]
+  const activeBranch = currentActiveBranch.value
+  let list = allPayablesDatabase.value
+  if (activeBranch !== 'All') {
+    list = list.filter(r => matchesBranch(r.destinationCity || r.branch, activeBranch))
+  }
+  return [...list]
     .filter(c => Number(c.totalCostValue || 0) > 0)
     .sort((a, b) => Number(b.totalCostValue || 0) - Number(a.totalCostValue || 0))
     .slice(0, 3)
@@ -1240,9 +1281,16 @@ const vyaparTopPayables = computed(() => {
       name: `${c.containerNo || 'CONTAINER'}, ${c.supplierName || 'SUPPLIER'}`,
       amount: Number(c.totalCostValue || 0)
     }))
-  return list
 })
-const vyaparPayablesMoreCount = computed(() => Math.max(0, allPayablesDatabase.value.length - 3))
+
+const vyaparPayablesMoreCount = computed(() => {
+  const activeBranch = currentActiveBranch.value
+  let list = allPayablesDatabase.value
+  if (activeBranch !== 'All') {
+    list = list.filter(r => matchesBranch(r.destinationCity || r.branch, activeBranch))
+  }
+  return Math.max(0, list.length - 3)
+})
 
 function exportPayablesList(format = 'csv') {
   const rows = filteredPayablesDatabase.value.map(r => ({
@@ -1270,16 +1318,77 @@ function exportPayablesList(format = 'csv') {
 }
 
 // ── FULL PURCHASE EQUIPMENT CONSIGNMENTS DATABASE (Branch Isolated) ──
-const allPurchasesDatabase = computed(() => {
-  const prods = dataStore.products || []
-  if (currentActiveBranch.value !== 'All') {
-    return prods.filter(p => matchesBranch(p.allocationCity || p.branch || p.city))
+function getProductBranchStock(p, targetBranch) {
+  if (!targetBranch || targetBranch === 'ALL' || targetBranch === 'All') {
+    return Number(p.stockQty || p.stock || 0)
   }
-  return prods
+  const serialCount = (dataStore.serials || []).filter(s => 
+    (s.productId === p.id || s.sku === p.sku) && 
+    s.status === 'Available' && 
+    matchesBranch(s.allocationCity || s.currentBranch || s.branch, targetBranch)
+  ).length
+  if (serialCount > 0) return serialCount
+
+  if (p.cityQuantities) {
+    for (const [k, v] of Object.entries(p.cityQuantities)) {
+      if (matchesBranch(k, targetBranch) && Number(v) > 0) return Number(v)
+    }
+  }
+  if (p.cityAllocations) {
+    for (const [k, v] of Object.entries(p.cityAllocations)) {
+      if (matchesBranch(k, targetBranch) && Number(v) > 0) return Number(v)
+    }
+  }
+  if (matchesBranch(p.allocationCity || p.branch || p.city, targetBranch)) {
+    return Number(p.stockQty || p.stock || 0)
+  }
+  return 0
+}
+
+const allPurchasesDatabase = computed(() => {
+  return dataStore.products || []
 })
 
 const filteredPurchasesDatabase = computed(() => {
+  const targetBranch = (!authStore.isSuperAdmin)
+    ? (authStore.userBranch || 'Lahore')
+    : (purchasesBranchFilter.value !== 'ALL' ? purchasesBranchFilter.value : currentActiveBranch.value)
+
   let list = allPurchasesDatabase.value
+
+  if (targetBranch && targetBranch !== 'ALL' && targetBranch !== 'All') {
+    list = list.filter(p => {
+      // 1. Direct branch/city match on product
+      if (matchesBranch(p.allocationCity || p.branch || p.city, targetBranch)) return true
+      if (Array.isArray(p.allocationCities) && p.allocationCities.some(c => matchesBranch(c, targetBranch))) return true
+
+      // 2. City breakdown allocations
+      if (p.cityQuantities && Object.entries(p.cityQuantities).some(([k, v]) => matchesBranch(k, targetBranch) && Number(v) > 0)) return true
+      if (p.cityAllocations && Object.entries(p.cityAllocations).some(([k, v]) => matchesBranch(k, targetBranch) && Number(v) > 0)) return true
+
+      // 3. Serials existing in this branch
+      const hasSerials = (dataStore.serials || []).some(s =>
+        (s.productId === p.id || s.sku === p.sku) &&
+        matchesBranch(s.allocationCity || s.currentBranch || s.branch, targetBranch)
+      )
+      if (hasSerials) return true
+
+      // 4. Inbound POs or Containers for this branch containing this item
+      const hasPO = (dataStore.purchaseOrders || []).some(po =>
+        matchesBranch(po.allocationCity || po.destinationCity || po.branch, targetBranch) &&
+        (po.items || []).some(it => it.productId === p.id || it.sku === p.sku || it.productName === p.name || it.name === p.name)
+      )
+      if (hasPO) return true
+
+      const hasCon = (dataStore.containers || []).some(c =>
+        matchesBranch(c.destinationCity || c.branch, targetBranch) &&
+        (c.items || []).some(it => it.productId === p.id || it.sku === p.sku || it.productName === p.name || it.name === p.name)
+      )
+      if (hasCon) return true
+
+      return false
+    })
+  }
 
   if (purchasesCategoryFilter.value !== 'ALL') {
     list = list.filter(p => p.category === purchasesCategoryFilter.value)
@@ -1288,8 +1397,8 @@ const filteredPurchasesDatabase = computed(() => {
   if (purchasesSearchQuery.value.trim()) {
     const q = purchasesSearchQuery.value.toLowerCase().trim()
     list = list.filter(p =>
-      p.name.toLowerCase().includes(q) ||
-      p.sku.toLowerCase().includes(q) ||
+      (p.name || '').toLowerCase().includes(q) ||
+      (p.sku || '').toLowerCase().includes(q) ||
       (p.category && p.category.toLowerCase().includes(q))
     )
   }
@@ -1298,7 +1407,14 @@ const filteredPurchasesDatabase = computed(() => {
 })
 
 const totalPurchasesSum = computed(() => {
-  return filteredPurchasesDatabase.value.reduce((s, p) => s + (Number(p.costPrice || 0) * Number(p.stockQty || 1)), 0)
+  const targetBranch = (!authStore.isSuperAdmin)
+    ? (authStore.userBranch || 'Lahore')
+    : (purchasesBranchFilter.value !== 'ALL' ? purchasesBranchFilter.value : currentActiveBranch.value)
+
+  return filteredPurchasesDatabase.value.reduce((s, p) => {
+    const qty = getProductBranchStock(p, targetBranch)
+    return s + (Number(p.costPrice || 0) * (qty > 0 ? qty : 1))
+  }, 0)
 })
 
 const vyaparRawPurchases = computed(() => {
@@ -1320,27 +1436,55 @@ const vyaparRawPurchases = computed(() => {
 const vyaparFormattedPurchases = computed(() => formatVyaparAmount(vyaparRawPurchases.value))
 
 const vyaparTopPurchases = computed(() => {
-  const products = allPurchasesDatabase.value
+  const activeBranch = currentActiveBranch.value
+  let products = allPurchasesDatabase.value
+  if (activeBranch !== 'All') {
+    products = products.filter(p => {
+      if (matchesBranch(p.allocationCity || p.branch || p.city, activeBranch)) return true
+      if (Array.isArray(p.allocationCities) && p.allocationCities.some(c => matchesBranch(c, activeBranch))) return true
+      if (p.cityQuantities && Object.entries(p.cityQuantities).some(([k, v]) => matchesBranch(k, activeBranch) && Number(v) > 0)) return true
+      if (p.cityAllocations && Object.entries(p.cityAllocations).some(([k, v]) => matchesBranch(k, activeBranch) && Number(v) > 0)) return true
+      if ((dataStore.serials || []).some(s => (s.productId === p.id || s.sku === p.sku) && matchesBranch(s.allocationCity || s.currentBranch || s.branch, activeBranch))) return true
+      if ((dataStore.purchaseOrders || []).some(po => matchesBranch(po.allocationCity || po.destinationCity || po.branch, activeBranch) && (po.items || []).some(it => it.productId === p.id || it.sku === p.sku || it.productName === p.name))) return true
+      return false
+    })
+  }
   if (products.length > 0) {
-    return products.slice(0, 3).map(p => ({
-      name: p.name,
-      amount: Number((p.costPrice || 0) * (p.stockQty || 1))
-    }))
+    return products.slice(0, 3).map(p => {
+      const qty = getProductBranchStock(p, activeBranch)
+      return {
+        name: p.name,
+        amount: Number((p.costPrice || 0) * (qty > 0 ? qty : 1))
+      }
+    })
   }
   return []
 })
-const vyaparPurchasesMoreCount = computed(() => Math.max(0, allPurchasesDatabase.value.length - 3))
+
+const vyaparPurchasesMoreCount = computed(() => {
+  const activeBranch = currentActiveBranch.value
+  if (activeBranch === 'All') {
+    return Math.max(0, allPurchasesDatabase.value.length - 3)
+  }
+  return Math.max(0, filteredPurchasesDatabase.value.length - 3)
+})
 
 function exportPurchasesList(format = 'csv') {
-  const rows = filteredPurchasesDatabase.value.map(p => ({
-    'SKU': p.sku,
-    'Equipment Name': p.name,
-    'Category': p.category,
-    'Stock Qty': p.stockQty,
-    'Cost Price (PKR)': p.costPrice,
-    'Selling Price (PKR)': p.sellingPrice || p.salePrice,
-    'Total Valuation (PKR)': Number(p.costPrice || 0) * Number(p.stockQty || 1)
-  }))
+  const targetBranch = (!authStore.isSuperAdmin)
+    ? (authStore.userBranch || 'Lahore')
+    : (purchasesBranchFilter.value !== 'ALL' ? purchasesBranchFilter.value : currentActiveBranch.value)
+  const rows = filteredPurchasesDatabase.value.map(p => {
+    const qty = getProductBranchStock(p, targetBranch)
+    return {
+      'SKU': p.sku,
+      'Equipment Name': p.name,
+      'Category': p.category,
+      'Stock Qty': qty,
+      'Cost Price (PKR)': p.costPrice,
+      'Selling Price (PKR)': p.sellingPrice || p.salePrice,
+      'Total Valuation (PKR)': Number(p.costPrice || 0) * (qty > 0 ? qty : 1)
+    }
+  })
   if (format === 'csv') {
     const header = Object.keys(rows[0] || {}).join(',')
     const csvContent = 'data:text/csv;charset=utf-8,' + [header, ...rows.map(r => Object.values(r).join(','))].join('\n')
@@ -1514,8 +1658,14 @@ const showAddModal = ref(false)
 watch(currentActiveBranch, (newBranch) => {
   if (newBranch === 'All') {
     activeCityFilter.value = 'ALL'
+    payablesBranchFilter.value = 'ALL'
+    receivablesBranchFilter.value = 'ALL'
+    purchasesBranchFilter.value = 'ALL'
   } else {
     activeCityFilter.value = newBranch
+    payablesBranchFilter.value = newBranch
+    receivablesBranchFilter.value = newBranch
+    purchasesBranchFilter.value = newBranch
   }
 }, { immediate: true })
 
