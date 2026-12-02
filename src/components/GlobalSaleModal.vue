@@ -112,7 +112,7 @@
               type="text"
               @focus="isPosCustomerDropdownOpen = true; isBlDropdownOpen = false"
               @click="isPosCustomerDropdownOpen = true; isBlDropdownOpen = false"
-              @input="isPosCustomerDropdownOpen = true"
+              @input="onPosCustomerInput"
               placeholder="Type or select Customer / Party Account..."
               required
               autocomplete="off"
@@ -122,7 +122,7 @@
             <button
               v-if="posForm.customer"
               type="button"
-              @mousedown.prevent="posForm.customer = ''; posForm.partyName = ''; isPosCustomerDropdownOpen = false"
+              @mousedown.prevent="clearCustomerSelection"
               class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
               title="Clear customer"
             >
@@ -283,50 +283,90 @@
         </div>
       </div>
 
-      <!-- Matched Origin BL Proper Input Fields (Shows BL #, Supplier / Vendor, Party, Branch in Respective Inputs) -->
-      <div
-        v-if="selectedOriginBlObj"
-        class="px-3 sm:px-5 py-2.5 bg-emerald-50/70 dark:bg-emerald-950/30 border-b border-emerald-200 dark:border-emerald-800/60 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-2.5 sm:gap-3 items-end text-xs shrink-0"
-      >
-        <div class="sm:col-span-1 md:col-span-3">
-          <label class="font-bold text-slate-700 dark:text-slate-300 mb-1 block whitespace-nowrap">Matched BL Number</label>
-          <input
-            :value="selectedOriginBlObj.blNumber || selectedOriginBlObj.containerNo || posForm.blNumber"
-            type="text"
-            readonly
-            class="w-full bg-white dark:bg-[#1e293b] border border-emerald-300 dark:border-emerald-700 rounded-lg px-3 py-1.5 text-emerald-700 dark:text-emerald-300 font-mono font-bold text-xs focus:outline-none min-h-[34px]"
-          />
+      <!-- ══════════════════════════════════════════════════════════════
+           SUPPLIER / VENDOR ROWS BAR (Same as Purchase Modal)
+      ══════════════════════════════════════════════════════════════ -->
+      <div class="px-3 sm:px-5 py-2.5 bg-slate-50/90 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 shrink-0 space-y-2 text-xs">
+        <div
+          v-for="(sRow, sIdx) in supplierRows"
+          :key="sRow.id"
+          @click="selectSupplierRow(sIdx)"
+          :class="[
+            'flex flex-wrap sm:flex-nowrap items-end gap-2 p-2 rounded-lg border transition-colors cursor-pointer',
+            activeSupplierRowIndex === sIdx
+              ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-400 dark:border-emerald-600'
+              : 'bg-white/70 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+          ]"
+        >
+          <div class="flex-1 min-w-[220px]">
+            <div class="flex items-center justify-between mb-1">
+              <div class="flex items-center gap-2">
+                <label class="font-bold text-slate-700 dark:text-slate-300 uppercase text-[11px] cursor-pointer">
+                  Supplier / Vendor {{ supplierRows.length > 1 ? `#${sIdx + 1}` : '' }}
+                </label>
+                <span
+                  :class="[
+                    'text-[10px] font-mono px-1.5 py-0.5 rounded font-bold',
+                    activeSupplierRowIndex === sIdx
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  ]"
+                >
+                  {{ getSupplierRowItemCount(sRow.id) }} product{{ getSupplierRowItemCount(sRow.id) === 1 ? '' : 's' }}
+                </span>
+                <span v-if="activeSupplierRowIndex === sIdx && supplierRows.length > 1" class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                  ● Active
+                </span>
+              </div>
+              <button
+                type="button"
+                @click.stop="openAddSupplierForRow(sIdx)"
+                class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-0.5 cursor-pointer"
+                title="Add New Supplier / Vendor"
+              >
+                <Plus :size="11" />
+                <span>Add Supplier / Vendor</span>
+              </button>
+            </div>
+            <input
+              v-model="sRow.name"
+              type="text"
+              list="global-sale-row-suppliers"
+              @focus="selectSupplierRow(sIdx)"
+              @input="syncSupplierRowName(sRow)"
+              placeholder="Select / type supplier / vendor..."
+              autocomplete="off"
+              class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-semibold text-xs focus:border-emerald-500 focus:outline-none min-h-[36px]"
+            />
+          </div>
+
+          <div class="flex items-center gap-1.5 pb-0.5">
+            <button
+              v-if="sIdx === supplierRows.length - 1"
+              type="button"
+              @click.stop="addSupplierRow"
+              class="px-3 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 border border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center gap-1 cursor-pointer transition-colors min-h-[36px]"
+              title="Add another Supplier / Vendor row with its own products"
+            >
+              <Plus :size="13" />
+              <span>Add Row</span>
+            </button>
+            <button
+              v-if="supplierRows.length > 1"
+              type="button"
+              @click.stop="removeSupplierRow(sIdx)"
+              class="px-2.5 py-2 rounded-lg bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 font-bold text-xs cursor-pointer transition-colors min-h-[36px]"
+              title="Remove supplier / vendor row"
+            >
+              ✕
+            </button>
+          </div>
         </div>
-        <div class="sm:col-span-1 md:col-span-4">
-          <label class="font-bold text-slate-700 dark:text-slate-300 mb-1 block whitespace-nowrap">Supplier / Vendor</label>
-          <input
-            v-model="posForm.blSupplierName"
-            type="text"
-            placeholder="Supplier / Vendor..."
-            class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-slate-900 dark:text-white font-bold text-xs focus:border-emerald-500 focus:outline-none min-h-[34px]"
-          />
-        </div>
-        <div class="sm:col-span-1 md:col-span-3">
-          <label class="font-bold text-slate-700 dark:text-slate-300 mb-1 block whitespace-nowrap">BL Party</label>
-          <input
-            v-model="posForm.blPartyName"
-            type="text"
-            placeholder="BL Party..."
-            class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-teal-700 dark:text-teal-300 font-bold text-xs focus:border-emerald-500 focus:outline-none min-h-[34px]"
-          />
-        </div>
-        <div class="sm:col-span-1 md:col-span-2">
-          <label class="font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between whitespace-nowrap">
-            <span>Branch</span>
-            <span class="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">{{ (selectedOriginBlObj.items || []).length }} item(s)</span>
-          </label>
-          <input
-            :value="selectedOriginBlObj.branch || posForm.branch"
-            type="text"
-            readonly
-            class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-slate-900 dark:text-white font-mono font-bold text-xs focus:outline-none min-h-[34px]"
-          />
-        </div>
+        <datalist id="global-sale-row-suppliers">
+          <option v-for="s in allRowSuppliers" :key="s.name" :value="s.name">
+            {{ s.name }} ({{ s.branch || 'Global' }})
+          </option>
+        </datalist>
       </div>
 
       <!-- ══════════════════════════════════════════════════════════════
@@ -356,13 +396,14 @@
                   <tr
                     v-for="(row, index) in saleRows"
                     :key="row.id"
+                    v-show="!row.supplierRowId || row.supplierRowId === activeSupplierRow?.id"
                     :class="[
                       'transition-colors',
                       activeSaleComboboxIndex === index ? 'relative z-50 bg-emerald-50/20 dark:bg-slate-800/60' : 'relative z-10 hover:bg-slate-50 dark:hover:bg-slate-800/40'
                     ]"
                   >
                     <!-- Index -->
-                    <td class="py-2 px-2 text-center text-slate-500 dark:text-slate-400 font-mono font-bold">{{ index + 1 }}</td>
+                    <td class="py-2 px-2 text-center text-slate-500 dark:text-slate-400 font-mono font-bold">{{ getVisibleSaleRowNumber(row) }}</td>
 
                     <!-- Product Selector -->
                     <td class="py-2 px-2.5">
@@ -580,7 +621,7 @@
                     <!-- Action -->
                     <td class="py-2 px-3 text-center">
                       <button
-                        v-if="saleRows.length > 1"
+                        v-if="saleRows.length > 1 || row.productId || (row.productSearchText || '').trim()"
                         type="button"
                         @click="removeSaleRow(index)"
                         class="text-rose-500 hover:text-rose-700 p-1 font-bold rounded hover:bg-rose-100 dark:hover:bg-rose-950/40"
@@ -1607,7 +1648,122 @@ const newProductObj = ref({
   branch: ''
 })
 
+// ── Supplier / Vendor Rows Bar State (Same as Purchase Modal) ──
+const addPartyTargetSupplierRowIndex = ref(null)
+const activeSupplierRowIndex = ref(0)
+const supplierRows = ref([{ id: `sprov_${Date.now()}`, name: '' }])
+
+const activeSupplierRow = computed(() => supplierRows.value[activeSupplierRowIndex.value] || supplierRows.value[0] || null)
+
+const allRowSuppliers = computed(() => {
+  const map = new Map()
+  ;(dataStore.suppliers || []).forEach(s => {
+    const name = typeof s === 'string' ? s : (s?.name || s?.companyName)
+    if (name && name.trim()) {
+      map.set(name.trim().toLowerCase(), { name: name.trim(), branch: (typeof s === 'object' ? s.branch : '') || 'Pakistan' })
+    }
+  })
+  ;(dataStore.customers || []).forEach(c => {
+    if (c?.name && !map.has(c.name.trim().toLowerCase())) {
+      map.set(c.name.trim().toLowerCase(), { name: c.name.trim(), branch: c.branch || 'Pakistan' })
+    }
+  })
+  return Array.from(map.values())
+})
+
+function createBlankSaleRow(sRow) {
+  return {
+    id: `srow_${Date.now()}_${Math.floor(Math.random() * 10000)}`,
+    productId: '',
+    productSearchText: '',
+    productObj: null,
+    supplierRowId: sRow?.id || supplierRows.value[0]?.id || '',
+    supplierName: (sRow?.name || '').trim(),
+    qty: 0,
+    unitPrice: 0,
+    taxRate: 0,
+    taxAmount: 0,
+    amount: 0,
+    serials: []
+  }
+}
+
+function selectSupplierRow(idx) {
+  activeSupplierRowIndex.value = idx
+  const sRow = supplierRows.value[idx]
+  if (sRow) {
+    posForm.value.blSupplierName = (sRow.name || '').trim()
+    const hasRows = saleRows.value.some(r => r.supplierRowId === sRow.id)
+    if (!hasRows) {
+      saleRows.value.push(createBlankSaleRow(sRow))
+    }
+  }
+}
+
+function syncSupplierRowName(sRow) {
+  if (!sRow) return
+  const cleanName = (sRow.name || '').trim()
+  saleRows.value.forEach(r => {
+    if (r.supplierRowId === sRow.id || (!r.supplierRowId && sRow.id === supplierRows.value[0]?.id)) {
+      r.supplierName = cleanName
+    }
+  })
+  const firstNamed = supplierRows.value.find(sr => (sr.name || '').trim())
+  posForm.value.blSupplierName = cleanName || (firstNamed ? firstNamed.name.trim() : '')
+}
+
+function getSupplierRowItemCount(sRowId) {
+  return saleRows.value.filter(r => (!r.supplierRowId && sRowId === supplierRows.value[0]?.id) || r.supplierRowId === sRowId).length
+}
+
+function getVisibleSaleRowNumber(targetRow) {
+  const activeId = activeSupplierRow.value?.id
+  const visible = saleRows.value.filter(r => !r.supplierRowId || r.supplierRowId === activeId)
+  const pos = visible.indexOf(targetRow)
+  return pos >= 0 ? pos + 1 : 1
+}
+
+function addSupplierRow() {
+  const newSRow = { id: `sprov_${Date.now()}_${Math.floor(Math.random() * 1000)}`, name: '' }
+  supplierRows.value.push(newSRow)
+  activeSupplierRowIndex.value = supplierRows.value.length - 1
+  saleRows.value.push(createBlankSaleRow(newSRow))
+}
+
+function removeSupplierRow(idx) {
+  if (supplierRows.value.length > 1) {
+    const removed = supplierRows.value[idx]
+    supplierRows.value.splice(idx, 1)
+    if (removed) {
+      const remainingRows = saleRows.value.filter(r => r.supplierRowId !== removed.id)
+      saleRows.value = remainingRows.length > 0 ? remainingRows : [createBlankSaleRow(supplierRows.value[0])]
+    }
+    if (activeSupplierRowIndex.value >= supplierRows.value.length) {
+      activeSupplierRowIndex.value = Math.max(0, supplierRows.value.length - 1)
+    }
+    const curActive = supplierRows.value[activeSupplierRowIndex.value]
+    posForm.value.blSupplierName = (curActive?.name || '').trim()
+  }
+}
+
+function openAddSupplierForRow(rowIndex) {
+  addPartyTargetSupplierRowIndex.value = rowIndex
+  const currentBranch = posForm.value.branch || authStore.userBranch || (authStore.isSuperAdmin ? 'Peshawar' : 'Lahore')
+  newParty.value = {
+    name: '',
+    type: 'Supplier / Exporter (Creditor)',
+    branch: currentBranch,
+    phone: '',
+    email: '',
+    baseCreditLimit: 1000000,
+    openingBalance: 0,
+    address: ''
+  }
+  showAddPartyModal.value = true
+}
+
 function openAddPartyModal() {
+  addPartyTargetSupplierRowIndex.value = null
   const currentBranch = posForm.value.branch || authStore.userBranch || (authStore.isSuperAdmin ? 'Peshawar' : 'Lahore')
   newParty.value = {
     name: '',
@@ -1818,8 +1974,30 @@ function applyBlDataToSaleModal(bl, forcePopulateRows = false) {
     posForm.value.branch = bl.branch
   }
 
-  // Build product rows from BL items (or linked available serials if BL items array is empty)
+  // Build supplier rows from BL supplierName / item supplierName (NOT BL customer/party)
   const blItems = Array.isArray(bl.items) && bl.items.length > 0 ? bl.items : []
+  const uniqueSuppliers = []
+  blItems.forEach(it => {
+    const s = (it.supplierName || suppName || '').trim()
+    if (s && !uniqueSuppliers.some(u => u.toLowerCase() === s.toLowerCase())) {
+      uniqueSuppliers.push(s)
+    }
+  })
+  if (uniqueSuppliers.length === 0 && suppName) {
+    uniqueSuppliers.push(suppName)
+  }
+
+  const nextSupplierRows = uniqueSuppliers.length > 0
+    ? uniqueSuppliers.map((name, sIdx) => ({ id: `sprov_bl_${Date.now()}_${sIdx}`, name }))
+    : [{ id: `sprov_bl_${Date.now()}_0`, name: suppName || '' }]
+
+  const findSupplierRowId = (name) => {
+    const clean = (name || '').trim().toLowerCase()
+    const match = nextSupplierRows.find(sr => sr.name.trim().toLowerCase() === clean)
+    return (match || nextSupplierRows[0]).id
+  }
+
+  // Build product rows from BL items (or linked available serials if BL items array is empty)
   const resolvedRows = []
 
   if (blItems.length > 0) {
@@ -1832,7 +2010,7 @@ function applyBlDataToSaleModal(bl, forcePopulateRows = false) {
       )
       const pName = prod?.name || it.name || it.productName || ''
       if (!pName) return
-      const itemSupp = (it.customer || it.customerName || suppName || '').trim()
+      const itemSupp = (it.supplierName || suppName || '').trim()
       const price = Number(prod?.sellingPrice || prod?.salePrice || it.sellingPrice || it.salePrice || it.costPrice || it.unitCost || 0)
       resolvedRows.push({
         id: `srow_bl_${Date.now()}_${idx}`,
@@ -1840,6 +2018,7 @@ function applyBlDataToSaleModal(bl, forcePopulateRows = false) {
         productSearchText: pName,
         productName: pName,
         productObj: prod || null,
+        supplierRowId: findSupplierRowId(itemSupp),
         supplierName: itemSupp,
         isSparePart: Boolean(prod?.isSparePart),
         qty: 0,
@@ -1866,7 +2045,7 @@ function applyBlDataToSaleModal(bl, forcePopulateRows = false) {
         prodMap.set(key, {
           prod,
           name: prod?.name || s.productName || s.sku,
-          supplierName: (s.assignedCustomer || s.supplierName || suppName || '').trim()
+          supplierName: (s.supplierName || suppName || '').trim()
         })
       }
     })
@@ -1878,6 +2057,7 @@ function applyBlDataToSaleModal(bl, forcePopulateRows = false) {
         productSearchText: entry.name,
         productName: entry.name,
         productObj: entry.prod || null,
+        supplierRowId: findSupplierRowId(entry.supplierName),
         supplierName: entry.supplierName,
         isSparePart: false,
         qty: 0,
@@ -1894,7 +2074,12 @@ function applyBlDataToSaleModal(bl, forcePopulateRows = false) {
   // Populate rows when explicitly selecting a BL or when current rows are blank
   const hasFilledRows = saleRows.value.some(r => r.productId || (r.serials && r.serials.length > 0))
   if (resolvedRows.length > 0 && (forcePopulateRows || !hasFilledRows)) {
+    supplierRows.value = nextSupplierRows
+    activeSupplierRowIndex.value = 0
     saleRows.value = resolvedRows
+  } else if (suppName && supplierRows.value.length === 1 && !supplierRows.value[0].name) {
+    supplierRows.value[0].name = suppName
+    syncSupplierRowName(supplierRows.value[0])
   }
 }
 
@@ -1935,11 +2120,22 @@ function onBlNumberInput() {
   }
 }
 
-function clearBlNumber() {
+function resetSaleItemsAndBlFields() {
   posForm.value.blNumber = ''
   posForm.value.blSupplierName = ''
   posForm.value.blPartyName = ''
+  posForm.value.discount = 0
+  posForm.value.receivedAmount = 0
   selectedOriginBlObj.value = null
+  const freshSRow = { id: `sprov_${Date.now()}_${Math.floor(Math.random() * 1000)}`, name: '' }
+  supplierRows.value = [freshSRow]
+  activeSupplierRowIndex.value = 0
+  saleRows.value = [createBlankSaleRow(freshSRow)]
+  activeSaleComboboxIndex.value = null
+}
+
+function clearBlNumber() {
+  resetSaleItemsAndBlFields()
   isBlDropdownOpen.value = true
 }
 
@@ -2000,6 +2196,18 @@ watch(() => uiStore.showGlobalSaleModal, (isOpen) => {
       posForm.value.receivedAmount = edit.paidAmount || edit.amountPaid || edit.receivedAmount || 0
 
       if (edit.items && edit.items.length > 0) {
+        const existingSuppNames = []
+        edit.items.forEach(it => {
+          const sn = (it.supplierName || edit.blSupplierName || edit.supplierName || '').trim()
+          if (sn && !existingSuppNames.some(x => x.toLowerCase() === sn.toLowerCase())) {
+            existingSuppNames.push(sn)
+          }
+        })
+        supplierRows.value = existingSuppNames.length > 0
+          ? existingSuppNames.map((name, sIdx) => ({ id: `sprov_edit_${Date.now()}_${sIdx}`, name }))
+          : [{ id: `sprov_edit_${Date.now()}_0`, name: (edit.blSupplierName || edit.supplierName || '').trim() }]
+        activeSupplierRowIndex.value = 0
+
         saleRows.value = edit.items.map((it, idx) => {
           let prod = (dataStore.products || []).find(p => 
             (it.productId && p.id === it.productId) ||
@@ -2038,12 +2246,16 @@ watch(() => uiStore.showGlobalSaleModal, (isOpen) => {
               machineCode: s.machineCode || ''
             }
           })
+          const itemSuppName = (it.supplierName || edit.blSupplierName || edit.supplierName || '').trim()
+          const matchedSuppRow = supplierRows.value.find(sr => sr.name.trim().toLowerCase() === itemSuppName.toLowerCase()) || supplierRows.value[0]
           return {
             id: `srow_${Date.now()}_${idx}`,
             productId: prod?.id || it.productId || '',
             productSearchText: prod?.name || it.name || it.productName || '',
             productName: prod?.name || it.name || it.productName || '',
             productObj: prod || null,
+            supplierRowId: matchedSuppRow?.id || supplierRows.value[0]?.id || '',
+            supplierName: itemSuppName,
             qty,
             unitPrice,
             taxRate,
@@ -2053,6 +2265,9 @@ watch(() => uiStore.showGlobalSaleModal, (isOpen) => {
           }
         })
       } else {
+        const initEditSRow = { id: `sprov_edit_${Date.now()}`, name: (edit.blSupplierName || edit.supplierName || '').trim() }
+        supplierRows.value = [initEditSRow]
+        activeSupplierRowIndex.value = 0
         const defaultProd = branchProducts.value[0] || dataStore.products?.[0]
         saleRows.value = [
           {
@@ -2060,6 +2275,8 @@ watch(() => uiStore.showGlobalSaleModal, (isOpen) => {
             productId: defaultProd?.id || '',
             productSearchText: defaultProd?.name || '',
             productObj: defaultProd || null,
+            supplierRowId: initEditSRow.id,
+            supplierName: initEditSRow.name,
             qty: 1,
             unitPrice: defaultProd?.sellingPrice || 650000,
             taxRate: 18,
@@ -2076,28 +2293,22 @@ watch(() => uiStore.showGlobalSaleModal, (isOpen) => {
       posForm.value.deliveryDate = new Date().toISOString().substring(0, 10)
       posForm.value.orderType = 'TAX INVOICE'
       posForm.value.customer = ''
+      posForm.value.partyName = ''
       posForm.value.paymentTerms = 'Due on Receipt'
       posForm.value.paymentType = 'Cash Payment'
       posForm.value.blNumber = ''
+      posForm.value.blSupplierName = ''
+      posForm.value.blPartyName = ''
+      selectedOriginBlObj.value = null
       posForm.value.description = ''
       posForm.value.discount = 0
       posForm.value.roundOff = false
       posForm.value.receivedAmount = 0
 
-      saleRows.value = [
-        {
-          id: `srow_${Date.now()}`,
-          productId: '',
-          productSearchText: '',
-          productObj: null,
-          qty: 0,
-          unitPrice: 0,
-          taxRate: 0,
-          taxAmount: 0,
-          amount: 0,
-          serials: []
-        }
-      ]
+      const initSRow = { id: `sprov_${Date.now()}`, name: '' }
+      supplierRows.value = [initSRow]
+      activeSupplierRowIndex.value = 0
+      saleRows.value = [createBlankSaleRow(initSRow)]
     }
     isPosCustomerDropdownOpen.value = false
     posPartySearchQuery.value = ''
@@ -2206,11 +2417,53 @@ const selectedPosCustomerObj = computed(() => {
   }
 })
 
+function onPosCustomerInput() {
+  isPosCustomerDropdownOpen.value = true
+  posForm.value.partyName = posForm.value.customer
+  if (!String(posForm.value.customer || '').trim()) {
+    posForm.value.customerPhone = ''
+    resetSaleItemsAndBlFields()
+  }
+}
+
+function clearCustomerSelection() {
+  posForm.value.customer = ''
+  posForm.value.partyName = ''
+  posForm.value.customerPhone = ''
+  isPosCustomerDropdownOpen.value = false
+  resetSaleItemsAndBlFields()
+}
+
 function selectCustomer(c) {
+  const prevCustomer = String(posForm.value.customer || '').trim().toLowerCase()
+  const nextCustomer = String(c?.name || '').trim().toLowerCase()
+  const customerChanged = prevCustomer !== nextCustomer
+
   posForm.value.customer = c.name
   posForm.value.partyName = c.name
-  if (c.phone) posForm.value.customerPhone = c.phone
+  posForm.value.customerPhone = c.phone || ''
   isPosCustomerDropdownOpen.value = false
+
+  if (authStore.isSuperAdmin && c.branch) {
+    posForm.value.branch = c.branch
+  }
+
+  if (customerChanged) {
+    resetSaleItemsAndBlFields()
+    // Auto-match BL only if an Origin BL belongs to this newly selected customer
+    const matchedBl = (dataStore.blList || []).find(bl => {
+      const blParties = [
+        bl.customer,
+        bl.customerName,
+        ...(Array.isArray(bl.customers) ? bl.customers : [])
+      ].filter(Boolean).map(p => String(p).trim().toLowerCase())
+      return blParties.includes(nextCustomer)
+    })
+    if (matchedBl) {
+      posForm.value.blNumber = matchedBl.blNumber || matchedBl.containerNo || ''
+      applyBlDataToSaleModal(matchedBl, true)
+    }
+  }
 }
 
 async function handleSaveNewParty() {
@@ -2266,7 +2519,13 @@ async function handleSaveNewParty() {
     isSavingParty.value = false
   }
 
-  posForm.value.customer = created.name
+  if (addPartyTargetSupplierRowIndex.value !== null && supplierRows.value[addPartyTargetSupplierRowIndex.value]) {
+    supplierRows.value[addPartyTargetSupplierRowIndex.value].name = created.name
+    syncSupplierRowName(supplierRows.value[addPartyTargetSupplierRowIndex.value])
+    addPartyTargetSupplierRowIndex.value = null
+  } else {
+    posForm.value.customer = created.name
+  }
   showAddPartyModal.value = false
   uiStore.showToast(`Party "${partyName}" registered for ${partyBranch}!`, 'success')
   newParty.value = {
@@ -2342,23 +2601,24 @@ function handleSaleCustomerChange() {
 
 // ── Sale Rows Functions ──
 function addSaleRow() {
-  saleRows.value.push({
-    id: `srow_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
-    productId: '',
-    productSearchText: '',
-    productObj: null,
-    qty: 0,
-    unitPrice: 0,
-    taxRate: 0,
-    taxAmount: 0,
-    amount: 0,
-    serials: []
-  })
+  saleRows.value.push(createBlankSaleRow(activeSupplierRow.value))
 }
 
 function removeSaleRow(index) {
   if (saleRows.value.length > 1) {
+    const target = saleRows.value[index]
+    const activeId = activeSupplierRow.value?.id
     saleRows.value.splice(index, 1)
+    const hasAnyFilledItem = saleRows.value.some(r => r.productId || (r.productSearchText || '').trim())
+    if (!hasAnyFilledItem) {
+      resetSaleItemsAndBlFields()
+      return
+    }
+    if (target && activeId && !saleRows.value.some(r => !r.supplierRowId || r.supplierRowId === activeId)) {
+      saleRows.value.push(createBlankSaleRow(activeSupplierRow.value))
+    }
+  } else {
+    resetSaleItemsAndBlFields()
   }
 }
 
@@ -2487,6 +2747,10 @@ function onSelectSaleProductItem(row, p) {
       if (!row.supplierName) {
         row.supplierName = suppName
       }
+      if (suppName && supplierRows.value.length === 1 && !supplierRows.value[0].name) {
+        supplierRows.value[0].name = suppName
+        syncSupplierRowName(supplierRows.value[0])
+      }
     }
   }
 
@@ -2496,11 +2760,23 @@ function onSelectSaleProductItem(row, p) {
 function clearSaleProductRow(row, index) {
   row.productId = ''
   row.productSearchText = ''
+  row.productName = ''
   row.productObj = null
+  row.supplierName = ''
+  row.isSparePart = false
   row.serials = []
+  row.qty = 0
   row.unitPrice = 0
+  row.costPrice = 0
+  row.taxRate = 0
+  row.taxAmount = 0
   row.amount = 0
   activeSaleComboboxIndex.value = null
+
+  const hasAnyFilledItem = saleRows.value.some(r => r.productId || (r.productSearchText || '').trim())
+  if (!hasAnyFilledItem) {
+    resetSaleItemsAndBlFields()
+  }
 }
 
 function onSaleProductInput(row, query) {
@@ -3073,10 +3349,13 @@ async function handleProcessSale() {
         const sDoc = (dataStore.serials || []).find(d => d.serialCode === sStr || d.serialNumber === sStr)
         return sDoc?.machineCode || ''
       })
+      const linkedSuppRow = supplierRows.value.find(sr => sr.id === r.supplierRowId)
+      const resolvedSuppName = (linkedSuppRow?.name || r.supplierName || posForm.value.blSupplierName || '').trim()
       return {
         productId: r.productId,
         productName: prod ? prod.name : (r.productName || 'Medical Equipment'),
         sku: prod ? prod.sku : 'MED',
+        supplierName: resolvedSuppName,
         qty: Number(r.qty),
         serials: serialCodes,
         machineCodes: machineCodes,
@@ -3090,9 +3369,13 @@ async function handleProcessSale() {
       ? Number(((computedSaleTaxTotal.value / computedSaleSubtotal.value) * 100).toFixed(2))
       : (saleRows.value[0]?.taxRate !== undefined && saleRows.value[0]?.taxRate !== null && saleRows.value[0]?.taxRate !== '' ? Number(saleRows.value[0].taxRate) : 0)
 
+    const primaryEditSupp = (supplierRows.value.find(sr => (sr.name || '').trim())?.name || posForm.value.blSupplierName || '').trim()
+
     await dataStore.updateSalesInvoice(editInvNo, {
       customer: posForm.value.customer,
       partyName: posForm.value.partyName || posForm.value.customer,
+      supplierName: primaryEditSupp,
+      blSupplierName: primaryEditSupp,
       date: posForm.value.deliveryDate,
       deliveryDate: posForm.value.deliveryDate,
       branch: posForm.value.branch,
@@ -3167,10 +3450,13 @@ async function handleProcessSale() {
       const sDoc = (dataStore.serials || []).find(d => d.serialCode === sStr || d.serialNumber === sStr)
       return sDoc?.machineCode || ''
     })
+    const linkedSuppRow = supplierRows.value.find(sr => sr.id === r.supplierRowId)
+    const resolvedSuppName = (linkedSuppRow?.name || r.supplierName || posForm.value.blSupplierName || '').trim()
     return {
       productId: r.productId,
       productName: prod ? prod.name : (r.productName || 'Medical Equipment'),
       sku: prod ? prod.sku : 'MED',
+      supplierName: resolvedSuppName,
       qty: Number(r.qty),
       serials: serialCodes,
       machineCodes: machineCodes,
@@ -3187,6 +3473,7 @@ async function handleProcessSale() {
   const effectiveNewTaxRatio = computedSaleSubtotal.value > 0
     ? Number(((computedSaleTaxTotal.value / computedSaleSubtotal.value) * 100).toFixed(2))
     : (saleRows.value[0]?.taxRate !== undefined && saleRows.value[0]?.taxRate !== null && saleRows.value[0]?.taxRate !== '' ? Number(saleRows.value[0].taxRate) : 0)
+  const primaryNewSupp = (supplierRows.value.find(sr => (sr.name || '').trim())?.name || posForm.value.blSupplierName || '').trim()
 
   // Add invoice
   const newInvoice = {
@@ -3194,6 +3481,8 @@ async function handleProcessSale() {
     customer: posForm.value.customer || posForm.value.partyName,
     customerName: posForm.value.customer || posForm.value.partyName,
     partyName: posForm.value.partyName || posForm.value.customer,
+    supplierName: primaryNewSupp,
+    blSupplierName: primaryNewSupp,
     invoiceType: posForm.value.orderType || 'TAX INVOICE',
     orderType: posForm.value.orderType || 'TAX INVOICE',
     date: posForm.value.deliveryDate,
