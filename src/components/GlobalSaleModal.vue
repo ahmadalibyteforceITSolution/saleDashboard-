@@ -283,28 +283,50 @@
         </div>
       </div>
 
-      <!-- Matched Origin BL Info Bar (Shows Supplier / Vendor & Consignment Details) -->
+      <!-- Matched Origin BL Proper Input Fields (Shows BL #, Supplier / Vendor, Party, Branch in Respective Inputs) -->
       <div
         v-if="selectedOriginBlObj"
-        class="px-3 sm:px-5 py-1.5 bg-emerald-50/80 dark:bg-emerald-950/30 border-b border-emerald-200 dark:border-emerald-800/60 flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0"
+        class="px-3 sm:px-5 py-2.5 bg-emerald-50/70 dark:bg-emerald-950/30 border-b border-emerald-200 dark:border-emerald-800/60 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-2.5 sm:gap-3 items-end text-xs shrink-0"
       >
-        <div class="flex flex-wrap items-center gap-3">
-          <span class="font-mono font-bold text-emerald-700 dark:text-emerald-300">
-            BL: {{ selectedOriginBlObj.blNumber || selectedOriginBlObj.containerNo }}
-          </span>
-          <span class="text-slate-600 dark:text-slate-300">
-            Supplier / Vendor: <strong class="text-slate-900 dark:text-white">{{ selectedOriginBlObj.supplierName || selectedOriginBlObj.supplier || 'N/A' }}</strong>
-          </span>
-          <span v-if="selectedOriginBlObj.customer || selectedOriginBlObj.customerName" class="text-slate-600 dark:text-slate-300">
-            Party: <strong class="text-teal-700 dark:text-teal-300">{{ selectedOriginBlObj.customer || selectedOriginBlObj.customerName }}</strong>
-          </span>
-          <span v-if="selectedOriginBlObj.branch" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-bold">
-            {{ selectedOriginBlObj.branch }}
-          </span>
+        <div class="sm:col-span-1 md:col-span-3">
+          <label class="font-bold text-slate-700 dark:text-slate-300 mb-1 block whitespace-nowrap">Matched BL Number</label>
+          <input
+            :value="selectedOriginBlObj.blNumber || selectedOriginBlObj.containerNo || posForm.blNumber"
+            type="text"
+            readonly
+            class="w-full bg-white dark:bg-[#1e293b] border border-emerald-300 dark:border-emerald-700 rounded-lg px-3 py-1.5 text-emerald-700 dark:text-emerald-300 font-mono font-bold text-xs focus:outline-none min-h-[34px]"
+          />
         </div>
-        <span class="font-mono text-[10px] text-emerald-700 dark:text-emerald-400 font-bold">
-          {{ (selectedOriginBlObj.items || []).length }} catalog item(s) linked
-        </span>
+        <div class="sm:col-span-1 md:col-span-4">
+          <label class="font-bold text-slate-700 dark:text-slate-300 mb-1 block whitespace-nowrap">Supplier / Vendor</label>
+          <input
+            v-model="posForm.blSupplierName"
+            type="text"
+            placeholder="Supplier / Vendor..."
+            class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-slate-900 dark:text-white font-bold text-xs focus:border-emerald-500 focus:outline-none min-h-[34px]"
+          />
+        </div>
+        <div class="sm:col-span-1 md:col-span-3">
+          <label class="font-bold text-slate-700 dark:text-slate-300 mb-1 block whitespace-nowrap">BL Party</label>
+          <input
+            v-model="posForm.blPartyName"
+            type="text"
+            placeholder="BL Party..."
+            class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-teal-700 dark:text-teal-300 font-bold text-xs focus:border-emerald-500 focus:outline-none min-h-[34px]"
+          />
+        </div>
+        <div class="sm:col-span-1 md:col-span-2">
+          <label class="font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between whitespace-nowrap">
+            <span>Branch</span>
+            <span class="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">{{ (selectedOriginBlObj.items || []).length }} item(s)</span>
+          </label>
+          <input
+            :value="selectedOriginBlObj.branch || posForm.branch"
+            type="text"
+            readonly
+            class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-slate-900 dark:text-white font-mono font-bold text-xs focus:outline-none min-h-[34px]"
+          />
+        </div>
       </div>
 
       <!-- ══════════════════════════════════════════════════════════════
@@ -1740,6 +1762,8 @@ const posForm = ref({
   paymentTerms: 'Due on Receipt',
   paymentType: 'Cash Payment',
   blNumber: '',
+  blSupplierName: '',
+  blPartyName: '',
   description: '',
   discount: 0,
   roundOff: false,
@@ -1765,11 +1789,20 @@ const filteredBlList = computed(() => {
 function applyBlDataToSaleModal(bl, forcePopulateRows = false) {
   if (!bl) {
     selectedOriginBlObj.value = null
+    posForm.value.blSupplierName = ''
+    posForm.value.blPartyName = ''
     return
   }
   selectedOriginBlObj.value = bl
   const blNo = bl.blNumber || bl.containerNo || ''
   const suppName = (bl.supplierName || bl.supplier || bl.companyName || '').trim()
+  const blParty = (bl.customer || bl.customerName || (Array.isArray(bl.customers) ? bl.customers.filter(Boolean).join(', ') : '') || '').trim()
+
+  posForm.value.blSupplierName = suppName
+  posForm.value.blPartyName = blParty
+  if (!posForm.value.partyName && blParty) {
+    posForm.value.partyName = blParty
+  }
 
   if (bl.branch && authStore.isSuperAdmin) {
     posForm.value.branch = bl.branch
@@ -1894,6 +1927,8 @@ function onBlNumberInput() {
 
 function clearBlNumber() {
   posForm.value.blNumber = ''
+  posForm.value.blSupplierName = ''
+  posForm.value.blPartyName = ''
   selectedOriginBlObj.value = null
   isBlDropdownOpen.value = true
 }
@@ -2426,8 +2461,15 @@ function onSelectSaleProductItem(row, p) {
     )
     if (matchedBlDoc) {
       selectedOriginBlObj.value = matchedBlDoc
+      const suppName = (matchedBlDoc.supplierName || matchedBlDoc.supplier || matchedBlDoc.companyName || '').trim()
+      const blParty = (matchedBlDoc.customer || matchedBlDoc.customerName || (Array.isArray(matchedBlDoc.customers) ? matchedBlDoc.customers.filter(Boolean).join(', ') : '') || '').trim()
+      posForm.value.blSupplierName = suppName
+      posForm.value.blPartyName = blParty
+      if (!posForm.value.partyName && blParty) {
+        posForm.value.partyName = blParty
+      }
       if (!row.supplierName) {
-        row.supplierName = (matchedBlDoc.supplierName || matchedBlDoc.supplier || matchedBlDoc.companyName || '').trim()
+        row.supplierName = suppName
       }
     }
   }
