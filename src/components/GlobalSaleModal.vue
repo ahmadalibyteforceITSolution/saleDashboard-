@@ -110,8 +110,8 @@
             <input
               v-model="posForm.customer"
               type="text"
-              @focus="isPosCustomerDropdownOpen = true; isBlDropdownOpen = false"
-              @click="isPosCustomerDropdownOpen = true; isBlDropdownOpen = false"
+              @focus="isBlDropdownOpen = false"
+              @click="isBlDropdownOpen = false"
               @input="onPosCustomerInput"
               placeholder="Type or select Customer / Party Account..."
               required
@@ -2418,9 +2418,11 @@ const selectedPosCustomerObj = computed(() => {
 })
 
 function onPosCustomerInput() {
-  isPosCustomerDropdownOpen.value = true
+  const typed = String(posForm.value.customer || '').trim()
+  isPosCustomerDropdownOpen.value = typed.length > 0
+  isBlDropdownOpen.value = false
   posForm.value.partyName = posForm.value.customer
-  if (!String(posForm.value.customer || '').trim()) {
+  if (!typed) {
     posForm.value.customerPhone = ''
     resetSaleItemsAndBlFields()
   }

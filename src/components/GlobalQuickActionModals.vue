@@ -22,7 +22,12 @@
             <div class="flex items-center gap-1 bg-slate-200 dark:bg-slate-950 px-1.5 sm:px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-800 text-[10px] sm:text-xs">
               <span v-if="!authStore.isSuperAdmin" class="font-bold text-teal-600 dark:text-teal-400">📍 {{ authStore.userBranch || 'Peshawar' }}</span>
               <select v-else v-model="dcForm.branch" class="bg-transparent text-teal-700 dark:text-teal-300 font-bold focus:outline-none cursor-pointer">
-                <option>Peshawar</option><option>Lahore</option><option>Multan</option><option>Islamabad</option><option>Karachi</option>
+                <option value="Peshawar">Peshawar</option>
+                <option value="Peshawar Workshop">Peshawar Workshop</option>
+                <option value="Lahore">Lahore</option>
+                <option value="Multan">Multan</option>
+                <option value="Islamabad">Islamabad</option>
+                <option value="Karachi">Karachi</option>
               </select>
             </div>
             <button @click="uiStore.closeDeliveryChallanModal" class="text-slate-400 hover:text-slate-600 dark:hover:text-white p-1 text-base sm:text-lg font-bold cursor-pointer">✕</button>
@@ -51,18 +56,17 @@
               <input
                 v-model="dcForm.customer"
                 type="text"
-                @focus="isDcCustomerDropdownOpen = true"
-                @click="isDcCustomerDropdownOpen = true"
-                @input="isDcCustomerDropdownOpen = true"
-                @change="onDcCustomerChange"
+                @focus="isDcBlDropdownOpen = false"
+                @click="isDcBlDropdownOpen = false"
+                @input="onDcCustomerInput"
                 placeholder="Type or select Customer / Consignee Party..."
                 autocomplete="off"
                 required
                 style="border:none!important;outline:none!important;box-shadow:none!important;background:transparent!important;padding:0!important;min-height:auto!important;height:auto!important;font-size:12px!important;"
                 class="flex-1 bg-transparent text-slate-900 dark:text-white font-bold focus:outline-none min-w-0"
               />
-              <button v-if="dcForm.customer" type="button" @click.stop="dcForm.customer='';dcForm.deliveryAddress='';isDcCustomerDropdownOpen=false" class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded cursor-pointer shrink-0">✕</button>
-              <button type="button" @click.stop="isDcCustomerDropdownOpen=!isDcCustomerDropdownOpen" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer shrink-0">
+              <button v-if="dcForm.customer" type="button" @mousedown.prevent="clearDcCustomerSelection" class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded cursor-pointer shrink-0" title="Clear customer">✕</button>
+              <button type="button" @mousedown.prevent="isDcCustomerDropdownOpen = !isDcCustomerDropdownOpen; isDcBlDropdownOpen = false" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer shrink-0">
                 <ChevronDown :size="14" :class="{'rotate-180':isDcCustomerDropdownOpen}" class="transition-transform" />
               </button>
             </div>
@@ -72,11 +76,11 @@
               style="box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); z-index: 999999 !important;"
             >
               <div v-for="c in filteredDcCustomers" :key="c._id||c.name"
-                @click="dcForm.customer=c.name;onDcCustomerChange();isDcCustomerDropdownOpen=false"
+                @mousedown.prevent="selectDcCustomer(c)"
                 class="p-2.5 bg-white hover:bg-teal-50 dark:bg-[#0f172a] dark:hover:bg-teal-950/60 cursor-pointer transition-colors flex items-center justify-between gap-2 text-xs">
                 <div class="min-w-0">
                   <div class="font-bold text-slate-900 dark:text-white truncate">{{ c.name }}</div>
-                  <div v-if="c.phone||c.city" class="text-[10px] text-slate-500 dark:text-slate-400 truncate">{{ c.phone }}{{ c.city ? ' · '+c.city : '' }}</div>
+                  <div v-if="c.phone||c.city||c.branch" class="text-[10px] text-slate-500 dark:text-slate-400 truncate">{{ c.phone || c.category || 'REGULAR' }}{{ (c.branch || c.city) ? ' · ' + (c.branch || c.city) : '' }}</div>
                 </div>
                 <span v-if="c.type" class="text-[9px] font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.5 rounded border border-teal-200 dark:border-teal-800/40 shrink-0">{{ c.type }}</span>
               </div>
@@ -100,26 +104,67 @@
             </label>
             <div class="flex items-center w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1 gap-2 focus-within:border-teal-500 focus-within:ring-2 focus-within:ring-teal-500/20 transition-all min-h-[36px]">
               <Search :size="14" class="text-slate-400 shrink-0 pointer-events-none" />
-              <input v-model="dcForm.blNumber" type="text" @focus="isDcBlDropdownOpen=true" @click="isDcBlDropdownOpen=true" placeholder="Type or search BL consignment..." autocomplete="off"
+              <input v-model="dcForm.blNumber" type="text" @focus="isDcCustomerDropdownOpen=false" @click="isDcCustomerDropdownOpen=false" @input="onDcBlNumberInput" placeholder="Type or search BL consignment..." autocomplete="off"
                 style="border:none!important;outline:none!important;box-shadow:none!important;background:transparent!important;padding:0!important;min-height:auto!important;height:auto!important;font-size:12px!important;"
                 class="flex-1 bg-transparent text-slate-900 dark:text-white font-mono font-bold focus:outline-none min-w-0" />
-              <button v-if="dcForm.blNumber" type="button" @click.stop="dcForm.blNumber=''" class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded cursor-pointer shrink-0">✕</button>
-              <button type="button" @click.stop="isDcBlDropdownOpen=!isDcBlDropdownOpen" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer shrink-0">
+              <button v-if="dcForm.blNumber" type="button" @mousedown.prevent="clearDcBlNumber" class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded cursor-pointer shrink-0" title="Clear BL">✕</button>
+              <button type="button" @mousedown.prevent="isDcBlDropdownOpen=!isDcBlDropdownOpen; isDcCustomerDropdownOpen=false" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer shrink-0">
                 <ChevronDown :size="14" :class="{'rotate-180':isDcBlDropdownOpen}" class="transition-transform" />
               </button>
             </div>
             <div v-if="isDcBlDropdownOpen"
               class="absolute left-0 top-full mt-1.5 z-[999999] bg-white dark:bg-[#0f172a] border-2 border-teal-500 rounded-xl shadow-2xl max-h-56 overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800 w-full"
               style="box-shadow:0 25px 50px -12px rgba(0,0,0,0.5);z-index:999999!important;">
-              <div @click="dcForm.blNumber='';isDcBlDropdownOpen=false" class="p-2.5 bg-white hover:bg-teal-50 dark:bg-[#0f172a] dark:hover:bg-teal-950/60 cursor-pointer text-slate-500 dark:text-slate-400 text-xs italic">Direct Stock Consignment (None)</div>
-              <div v-for="bl in filteredDcBlList" :key="bl.blNumber" @click="dcForm.blNumber=bl.blNumber;isDcBlDropdownOpen=false"
+              <div @mousedown.prevent="selectDcBlNumber('')" class="p-2.5 bg-white hover:bg-teal-50 dark:bg-[#0f172a] dark:hover:bg-teal-950/60 cursor-pointer text-slate-500 dark:text-slate-400 text-xs italic">Direct Stock Consignment (None)</div>
+              <div v-for="bl in filteredDcBlList" :key="bl.id || bl.blNumber" @mousedown.prevent="selectDcBlNumber(bl)"
                 class="p-2.5 bg-white hover:bg-teal-50 dark:bg-[#0f172a] dark:hover:bg-teal-950/60 cursor-pointer flex items-center justify-between gap-2 text-xs">
                 <div class="min-w-0">
                   <div class="font-mono font-bold text-slate-900 dark:text-white truncate">{{ bl.blNumber }}</div>
-                  <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">{{ bl.supplierName || 'Import Consignment' }}</div>
+                  <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                    Supplier: {{ bl.supplierName || bl.supplier || 'Import Consignment' }}
+                    <span v-if="bl.items && bl.items.length"> · {{ bl.items.length }} item{{ bl.items.length === 1 ? '' : 's' }}</span>
+                  </div>
                 </div>
                 <span v-if="bl.branch" class="text-[9px] font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.5 rounded border border-teal-200 dark:border-teal-800/40 shrink-0">{{ bl.branch }}</span>
               </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── SUPPLIER / VENDOR BAR (Same as Purchase & Sale Modals) ── -->
+        <div class="px-3 sm:px-5 py-2 bg-slate-50/90 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 shrink-0 text-xs">
+          <div class="flex flex-wrap sm:flex-nowrap items-end gap-2 p-2 rounded-lg border bg-teal-50/60 dark:bg-teal-950/25 border-teal-300 dark:border-teal-700/70">
+            <div class="flex-1 min-w-[220px]">
+              <div class="flex items-center justify-between mb-1">
+                <div class="flex items-center gap-2">
+                  <label class="font-bold text-slate-700 dark:text-slate-300 uppercase text-[11px]">Supplier / Vendor</label>
+                  <span class="text-[10px] font-mono px-1.5 py-0.5 rounded font-bold bg-teal-600 text-white">
+                    {{ dcRows.length }} product{{ dcRows.length === 1 ? '' : 's' }}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  @click="uiStore.openAddPartyModal()"
+                  class="text-[11px] font-bold text-teal-600 dark:text-teal-400 hover:underline flex items-center gap-0.5 cursor-pointer"
+                  title="Add New Supplier / Vendor"
+                >
+                  <Plus :size="11" />
+                  <span>Add Supplier / Vendor</span>
+                </button>
+              </div>
+              <input
+                v-model="dcForm.supplierName"
+                type="text"
+                list="dc-supplier-suggestions"
+                placeholder="Select / type supplier / vendor..."
+                autocomplete="off"
+                class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-semibold text-xs focus:border-teal-500 focus:outline-none min-h-[36px]"
+              />
+              <datalist id="dc-supplier-suggestions">
+                <option v-for="s in allDcSuppliers" :key="s.name" :value="s.name">
+                  {{ s.name }} ({{ s.branch || 'Global' }})
+                </option>
+              </datalist>
             </div>
           </div>
         </div>
@@ -176,9 +221,9 @@
                               <input
                                 v-model="row.itemDescription"
                                 type="text"
-                                @focus="activeDcComboboxIndex = (row.itemDescription || '').trim() ? idx : null"
-                                @click="activeDcComboboxIndex = (row.itemDescription || '').trim() ? idx : null"
-                                @input="activeDcComboboxIndex = (row.itemDescription || '').trim() ? idx : null"
+                                @focus="isDcCustomerDropdownOpen = false; isDcBlDropdownOpen = false"
+                                @click="isDcCustomerDropdownOpen = false; isDcBlDropdownOpen = false"
+                                @input="onDcProductInput(row, idx)"
                                 placeholder="Search equipment catalog or type name..."
                                 autocomplete="off"
                                 style="border: none !important; outline: none !important; box-shadow: none !important; background: transparent !important; padding: 0 !important; min-height: auto !important; height: auto !important; font-size: 12px !important;"
@@ -187,34 +232,37 @@
                               <button
                                 v-if="row.itemDescription"
                                 type="button"
-                                @click.stop="row.itemDescription = ''; row.productId = ''; row.productObj = null; activeDcComboboxIndex = null"
+                                @mousedown.prevent="clearDcProductRow(row, idx)"
                                 class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded cursor-pointer shrink-0"
+                                title="Clear equipment"
                               >✕</button>
                               <button
                                 type="button"
-                                @click.stop="activeDcComboboxIndex = (activeDcComboboxIndex !== idx && (row.itemDescription || '').trim()) ? idx : null"
+                                @mousedown.prevent="activeDcComboboxIndex = activeDcComboboxIndex === idx ? null : idx; isDcCustomerDropdownOpen = false; isDcBlDropdownOpen = false"
                                 class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer shrink-0"
+                                title="Show equipment list"
                               >
-                                <ChevronDown :size="14" :class="{ 'rotate-180': activeDcComboboxIndex === idx && (row.itemDescription || '').trim() }" class="transition-transform" />
+                                <ChevronDown :size="14" :class="{ 'rotate-180': activeDcComboboxIndex === idx }" class="transition-transform" />
                               </button>
                             </div>
 
                             <!-- Floating Equipment Suggestions Dropdown -->
                             <div
-                              v-if="activeDcComboboxIndex === idx && (row.itemDescription || '').trim().length > 0"
+                              v-if="activeDcComboboxIndex === idx"
                               class="absolute left-0 top-full mt-1.5 z-[999999] bg-white dark:bg-[#0f172a] border-2 border-teal-500 rounded-xl shadow-2xl max-h-64 overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800 text-left w-full min-w-[380px]"
                               style="box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); z-index: 999999 !important;"
                             >
                               <div
                                 v-for="p in getFilteredDcProducts(row.itemDescription)"
                                 :key="p.id"
-                                @click="onSelectDcProductItem(row, p)"
+                                @mousedown.prevent="onSelectDcProductItem(row, p)"
                                 class="p-2.5 bg-white hover:bg-teal-50 dark:bg-[#0f172a] dark:hover:bg-teal-950/60 cursor-pointer transition-colors flex items-center justify-between gap-2"
                               >
                                 <div class="min-w-0 flex-1">
                                   <div class="font-bold text-slate-900 dark:text-white text-xs truncate">{{ p.name }}</div>
                                   <div class="flex items-center gap-2 text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 flex-wrap">
                                     <span v-if="p.sku" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">{{ p.sku }}</span>
+                                    <span v-if="p.category" class="text-slate-400">{{ p.category }}</span>
                                     <span v-if="p.containerNo || p.blNumber" class="text-[9px] font-mono text-purple-600 dark:text-purple-400">BL: {{ p.containerNo || p.blNumber }}</span>
                                   </div>
                                 </div>
@@ -225,17 +273,20 @@
                                 </div>
                               </div>
                               <div v-if="getFilteredDcProducts(row.itemDescription).length === 0" class="p-3 text-center text-xs text-slate-500 dark:text-slate-400 italic">
-                                No catalog equipment found. You can keep typing custom equipment name.
+                                No in-stock equipment in {{ dcForm.branch || 'this branch' }} matching "{{ row.itemDescription }}".
                               </div>
                             </div>
 
-                            <!-- Live SKU & Stock chip under input if equipment matched -->
-                            <div v-if="row.productObj" class="flex items-center gap-1.5 flex-wrap text-[10px] mt-1 pt-0.5">
-                              <span v-if="row.productObj.sku" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">
+                            <!-- Live SKU, Stock & Supplier chip under input if equipment matched -->
+                            <div v-if="row.productObj || row.supplierName" class="flex items-center gap-1.5 flex-wrap text-[10px] mt-1 pt-0.5">
+                              <span v-if="row.productObj?.sku" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">
                                 {{ row.productObj.sku }}
                               </span>
-                              <span class="badge badge-info text-[9px] font-mono py-0.2 px-1.5 font-bold">
+                              <span v-if="row.productObj" class="badge badge-info text-[9px] font-mono py-0.2 px-1.5 font-bold">
                                 {{ row.productObj.stockQty !== undefined ? row.productObj.stockQty : 0 }} in Stock
+                              </span>
+                              <span v-if="row.supplierName || dcForm.supplierName" class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.2 rounded">
+                                Supplier: {{ row.supplierName || dcForm.supplierName }}
                               </span>
                             </div>
                           </div>
@@ -278,8 +329,8 @@
                         <button
                           type="button"
                           @click="removeDcRow(idx)"
-                          v-if="dcRows.length > 1"
-                          class="text-slate-300 hover:text-rose-500 dark:text-slate-600 dark:hover:text-rose-400 p-1 rounded transition-colors cursor-pointer mt-4"
+                          v-if="dcRows.length > 1 || row.productId || (row.itemDescription || '').trim()"
+                          class="text-rose-400 hover:text-rose-600 dark:text-rose-500 dark:hover:text-rose-400 p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer mt-4"
                           title="Remove Row"
                         >✕</button>
                       </td>
@@ -1832,6 +1883,7 @@ const dcForm = ref({
   dcNumber: `DC-2026-${String(Math.floor(Math.random() * 900) + 100)}`,
   deliveryDate: new Date().toISOString().substring(0, 10),
   blNumber: '',
+  supplierName: '',
   customer: '',
   branch: authStore.userBranch || 'Peshawar',
   vehicleNo: '',
@@ -1842,29 +1894,86 @@ const dcForm = ref({
   remarks: ''
 })
 
-const dcRows = ref([
-  {
-    id: `dc_row_${Date.now()}`,
+function createBlankDcRow() {
+  return {
+    id: `dc_row_${Date.now()}_${Math.floor(Math.random() * 10000)}`,
+    productId: '',
+    productObj: null,
+    supplierName: '',
     itemDescription: '',
     serials: '',
     qty: 1,
     vehicleNo: ''
   }
-])
+}
+
+const dcRows = ref([createBlankDcRow()])
+
+const allDcSuppliers = computed(() => {
+  const map = new Map()
+  ;(dataStore.suppliers || []).forEach(s => {
+    const name = typeof s === 'string' ? s : (s?.name || s?.companyName)
+    if (name && name.trim()) {
+      map.set(name.trim().toLowerCase(), { name: name.trim(), branch: (typeof s === 'object' ? s.branch : '') || 'Pakistan' })
+    }
+  })
+  ;(dataStore.customers || []).forEach(c => {
+    if (c?.name && !map.has(c.name.trim().toLowerCase())) {
+      map.set(c.name.trim().toLowerCase(), { name: c.name.trim(), branch: c.branch || 'Pakistan' })
+    }
+  })
+  return Array.from(map.values())
+})
+
+function resetDcItemsAndBlFields() {
+  dcForm.value.blNumber = ''
+  dcForm.value.supplierName = ''
+  dcForm.value.itemDescription = ''
+  dcForm.value.serials = ''
+  dcForm.value.qty = 1
+  dcForm.value.vehicleNo = ''
+  dcRows.value = [createBlankDcRow()]
+  activeDcComboboxIndex.value = null
+}
 
 function addDcRow() {
-  dcRows.value.push({
-    id: `dc_row_${Date.now()}_${Math.random()}`,
-    itemDescription: '',
-    serials: '',
-    qty: 1,
-    vehicleNo: ''
-  })
+  dcRows.value.push(createBlankDcRow())
 }
 
 function removeDcRow(idx) {
   if (dcRows.value.length > 1) {
     dcRows.value.splice(idx, 1)
+    const hasAnyFilled = dcRows.value.some(r => r.productId || (r.itemDescription || '').trim())
+    if (!hasAnyFilled) {
+      resetDcItemsAndBlFields()
+    }
+  } else {
+    resetDcItemsAndBlFields()
+  }
+}
+
+function clearDcProductRow(row, idx) {
+  row.productId = ''
+  row.productObj = null
+  row.itemDescription = ''
+  row.supplierName = ''
+  row.serials = ''
+  row.qty = 1
+  row.vehicleNo = ''
+  activeDcComboboxIndex.value = null
+  const hasAnyFilled = dcRows.value.some(r => r.productId || (r.itemDescription || '').trim())
+  if (!hasAnyFilled) {
+    resetDcItemsAndBlFields()
+  }
+}
+
+function onDcProductInput(row, idx) {
+  isDcCustomerDropdownOpen.value = false
+  isDcBlDropdownOpen.value = false
+  const typed = String(row.itemDescription || '').trim()
+  activeDcComboboxIndex.value = typed.length > 0 ? idx : null
+  if (!typed) {
+    clearDcProductRow(row, idx)
   }
 }
 
@@ -1873,15 +1982,33 @@ const isDcCustomerDropdownOpen = ref(false)
 const activeDcComboboxIndex = ref(null)
 
 function getFilteredDcProducts(query) {
-  if (!query || !query.trim()) return []
-  const branch = authStore.userBranch || dataStore.currentActiveBranch || 'All'
-  const list = (dataStore.products || [])
+  const branch = dcForm.value.branch || authStore.userBranch || dataStore.currentActiveBranch || 'All'
+  const prods = (dataStore.products || [])
     .map(p => ({ ...p, stockQty: dataStore.getProductBranchStock(p, branch) }))
     .filter(p => p.stockQty > 0)
-  const q = query.trim().toLowerCase()
+  const parts = (dataStore.workshopSpareParts || [])
+    .filter(sp => {
+      const spQty = Number(sp.currentStock ?? sp.stockQty ?? 0)
+      return spQty > 0 && (branch === 'All' || dataStore.matchesBranch(sp.branch || sp.allocationCity, branch))
+    })
+    .map(sp => ({
+      id: 'part_' + (sp.partCode || sp.id || sp.partName),
+      name: `⚙️ [SPARE PART] ${sp.partName || sp.name} (${sp.partCode || 'SP'})`,
+      sku: sp.partCode || 'SP',
+      category: 'Spare Part',
+      stockQty: Number(sp.currentStock ?? sp.stockQty ?? 0),
+      branch: sp.branch || sp.allocationCity,
+      isSparePart: true
+    }))
+  const list = [...prods, ...parts]
+  const q = String(query || '').trim().toLowerCase()
+  if (!q) return list.slice(0, 50)
+  const isExactSelected = list.some(p => (p.name || '').trim().toLowerCase() === q)
+  if (isExactSelected) return list.slice(0, 50)
   return list.filter(p =>
     (p.name && p.name.toLowerCase().includes(q)) ||
     (p.sku && p.sku.toLowerCase().includes(q)) ||
+    (p.category && p.category.toLowerCase().includes(q)) ||
     (p.containerNo && p.containerNo.toLowerCase().includes(q)) ||
     (p.blNumber && p.blNumber.toLowerCase().includes(q))
   ).slice(0, 50)
@@ -1891,23 +2018,162 @@ function onSelectDcProductItem(row, p) {
   row.productId = p.id
   row.itemDescription = p.name
   row.productObj = p
-  row.qty = 1
+  row.qty = Number(row.qty || 1) > 0 ? Number(row.qty || 1) : 1
   activeDcComboboxIndex.value = null
 
   // Auto-detect & Select Origin BL Consignment
-  const foundBL = p.containerNo || p.blNumber ||
-    (dataStore.containers || []).find(c => c.containerNo === p.containerNo || (c.items && c.items.some(it => it.sku === p.sku || it.name === p.name)))?.containerNo ||
-    (dataStore.containers || []).find(c => c.containerNo === p.containerNo || (c.items && c.items.some(it => it.sku === p.sku || it.name === p.name)))?.blNumber
+  let foundBL = p.blNumber || p.containerNo || ''
+  if (!foundBL) {
+    const matchedSerial = (dataStore.serials || []).find(s =>
+      (s.productId === p.id || (s.sku && p.sku && String(s.sku).toUpperCase() === String(p.sku).toUpperCase())) &&
+      (s.blNumber || s.containerNo)
+    )
+    if (matchedSerial) foundBL = matchedSerial.blNumber || matchedSerial.containerNo
+  }
+  if (!foundBL) {
+    const matchedBL = (dataStore.blList || []).find(bl =>
+      (bl.items || []).some(it =>
+        it.productId === p.id ||
+        (it.sku && p.sku && String(it.sku).toUpperCase() === String(p.sku).toUpperCase()) ||
+        (it.name && p.name && String(it.name).toLowerCase() === String(p.name).toLowerCase())
+      )
+    )
+    if (matchedBL) foundBL = matchedBL.blNumber || matchedBL.containerNo
+  }
 
-  if (foundBL && !dcForm.value.blNumber) {
+  if (foundBL) {
     dcForm.value.blNumber = foundBL
+    const matchedBlDoc = (dataStore.blList || []).find(bl =>
+      String(bl.blNumber || bl.containerNo || '').trim().toLowerCase() === String(foundBL).trim().toLowerCase()
+    )
+    if (matchedBlDoc) {
+      const suppName = (matchedBlDoc.supplierName || matchedBlDoc.supplier || matchedBlDoc.companyName || '').trim()
+      if (suppName) {
+        dcForm.value.supplierName = suppName
+        row.supplierName = suppName
+      }
+    }
   }
 
-  // Pre-fill available serial if in stock
-  const availSerials = (dataStore.serials || []).filter(s => (s.productId === p.id || s.sku === p.sku) && s.status !== 'Sold')
-  if (availSerials.length > 0) {
-    row.serials = availSerials.slice(0, 1).map(s => s.serialCode || s.code).join(' | ')
+  // Pre-fill available serial & machine code if in stock
+  const availSerials = (dataStore.serials || []).filter(s =>
+    (s.productId === p.id || (s.sku && p.sku && s.sku === p.sku)) && s.status !== 'Sold'
+  )
+  if (availSerials.length > 0 && !row.serials) {
+    row.serials = availSerials.slice(0, 1).map(s => {
+      const code = s.serialCode || s.code || ''
+      return s.machineCode ? `${s.machineCode} | ${code}` : code
+    }).join(', ')
   }
+}
+
+function applyBlDataToDcModal(bl, forcePopulateRows = false) {
+  if (!bl) {
+    resetDcItemsAndBlFields()
+    return
+  }
+  const blNo = bl.blNumber || bl.containerNo || ''
+  const suppName = (bl.supplierName || bl.supplier || bl.companyName || '').trim()
+  const blParty = (bl.customer || bl.customerName || (Array.isArray(bl.customers) ? bl.customers.filter(Boolean).join(', ') : '') || '').trim()
+
+  dcForm.value.blNumber = blNo
+  dcForm.value.supplierName = suppName
+  if (blParty) {
+    const primaryParty = blParty.split(',')[0].trim()
+    if (primaryParty && (!dcForm.value.customer || forcePopulateRows)) {
+      dcForm.value.customer = primaryParty
+    }
+    const custMatch = (dataStore.customers || []).find(c => (c.name || '').trim().toLowerCase() === primaryParty.toLowerCase())
+    if (custMatch?.address && !dcForm.value.deliveryAddress) {
+      dcForm.value.deliveryAddress = custMatch.address
+    }
+  }
+  if (bl.branch && authStore.isSuperAdmin) {
+    dcForm.value.branch = bl.branch
+  }
+
+  const branch = dcForm.value.branch || bl.branch || authStore.userBranch || 'All'
+  const blItems = Array.isArray(bl.items) && bl.items.length > 0 ? bl.items : []
+  const resolvedRows = []
+
+  if (blItems.length > 0) {
+    blItems.forEach((it, idx) => {
+      const prod = (dataStore.products || []).find(p =>
+        (it.productId && p.id === it.productId) ||
+        (it.sku && p.sku && p.sku.trim().toLowerCase() === String(it.sku).trim().toLowerCase()) ||
+        (it.name && p.name && p.name.trim().toLowerCase() === String(it.name).trim().toLowerCase()) ||
+        (it.productName && p.name && p.name.trim().toLowerCase() === String(it.productName).trim().toLowerCase())
+      )
+      const pName = prod?.name || it.name || it.productName || ''
+      if (!pName) return
+      const prodWithStock = prod ? { ...prod, stockQty: dataStore.getProductBranchStock(prod, branch) } : null
+      const serialStrings = []
+      const sArr = it.serials || it.serialNumbers || []
+      sArr.forEach(s => {
+        if (!s) return
+        if (typeof s === 'string') serialStrings.push(s)
+        else if (typeof s === 'object') {
+          const code = s.serialCode || s.code || s.serialNumber || ''
+          const mCode = s.machineCode || ''
+          if (code) serialStrings.push(mCode ? `${mCode} | ${code}` : code)
+        }
+      })
+      resolvedRows.push({
+        id: `dc_row_bl_${Date.now()}_${idx}`,
+        productId: prod?.id || it.productId || '',
+        productObj: prodWithStock,
+        supplierName: (it.supplierName || suppName || '').trim(),
+        itemDescription: pName,
+        serials: serialStrings.join(', '),
+        qty: Number(it.qty || it.quantity || 1),
+        vehicleNo: ''
+      })
+    })
+  }
+
+  const hasFilledRows = dcRows.value.some(r => r.productId || (r.itemDescription || '').trim())
+  if (resolvedRows.length > 0 && (forcePopulateRows || !hasFilledRows)) {
+    dcRows.value = resolvedRows
+  }
+}
+
+function selectDcBlNumber(blOrStr) {
+  isDcBlDropdownOpen.value = false
+  if (blOrStr && typeof blOrStr === 'object') {
+    applyBlDataToDcModal(blOrStr, true)
+    return
+  }
+  const blNo = String(blOrStr || '').trim()
+  if (!blNo) {
+    resetDcItemsAndBlFields()
+    return
+  }
+  dcForm.value.blNumber = blNo
+  const matched = (dataStore.blList || []).find(bl =>
+    String(bl.blNumber || bl.containerNo || '').trim().toLowerCase() === blNo.toLowerCase()
+  )
+  if (matched) applyBlDataToDcModal(matched, true)
+}
+
+function onDcBlNumberInput() {
+  const q = String(dcForm.value.blNumber || '').trim()
+  isDcBlDropdownOpen.value = q.length > 0
+  isDcCustomerDropdownOpen.value = false
+  if (!q) {
+    resetDcItemsAndBlFields()
+    return
+  }
+  const exactMatch = (dataStore.blList || []).find(bl =>
+    String(bl.blNumber || bl.containerNo || '').trim().toLowerCase() === q.toLowerCase()
+  )
+  if (exactMatch) {
+    applyBlDataToDcModal(exactMatch, true)
+  }
+}
+
+function clearDcBlNumber() {
+  resetDcItemsAndBlFields()
+  isDcBlDropdownOpen.value = false
 }
 
 const filteredDcCustomers = computed(() => {
@@ -1915,10 +2181,12 @@ const filteredDcCustomers = computed(() => {
   const q = raw.replace(/\s+/g, ' ').toLowerCase()
   const list = dataStore.customers || []
   if (!q) return list
+  const isExactSelected = list.some(c => String(c.name || '').replace(/\s+/g, ' ').toLowerCase() === q)
+  if (isExactSelected) return list
   return list.filter(c => {
     const cName = String(c.name || '').replace(/\s+/g, ' ').toLowerCase()
     const cPhone = String(c.phone || '').toLowerCase()
-    const cCity = String(c.city || '').toLowerCase()
+    const cCity = String(c.city || c.branch || '').toLowerCase()
     return cName.includes(q) || cPhone.includes(q) || cCity.includes(q)
   })
 })
@@ -1927,16 +2195,55 @@ const filteredDcBlList = computed(() => {
   const q = String(dcForm.value.blNumber || '').trim().toLowerCase()
   const list = dataStore.blList || []
   if (!q) return list
-  return list.filter(bl => 
+  const isExactSelected = list.some(bl => String(bl.blNumber || '').trim().toLowerCase() === q)
+  if (isExactSelected) return list
+  return list.filter(bl =>
     (bl.blNumber && bl.blNumber.toLowerCase().includes(q)) ||
     (bl.supplierName && bl.supplierName.toLowerCase().includes(q)) ||
+    (bl.customer && bl.customer.toLowerCase().includes(q)) ||
     (bl.branch && bl.branch.toLowerCase().includes(q))
   )
 })
 
+function onDcCustomerInput() {
+  const typed = String(dcForm.value.customer || '').trim()
+  isDcCustomerDropdownOpen.value = typed.length > 0
+  isDcBlDropdownOpen.value = false
+  if (!typed) {
+    dcForm.value.deliveryAddress = ''
+    resetDcItemsAndBlFields()
+  }
+}
+
+function clearDcCustomerSelection() {
+  dcForm.value.customer = ''
+  dcForm.value.deliveryAddress = ''
+  isDcCustomerDropdownOpen.value = false
+  resetDcItemsAndBlFields()
+}
+
+function selectDcCustomer(c) {
+  const prevCustomer = String(dcForm.value.customer || '').trim().toLowerCase()
+  const nextCustomer = String(c?.name || '').trim().toLowerCase()
+  dcForm.value.customer = c.name
+  isDcCustomerDropdownOpen.value = false
+  if (prevCustomer !== nextCustomer) {
+    dcForm.value.deliveryAddress = c.address || ''
+    if (authStore.isSuperAdmin && c.branch) {
+      dcForm.value.branch = c.branch
+    }
+    resetDcItemsAndBlFields()
+  }
+  onDcCustomerChange()
+}
+
 function onDcCustomerChange() {
   const rawCustomer = String(dcForm.value.customer || '').trim()
-  if (!rawCustomer) return
+  if (!rawCustomer) {
+    dcForm.value.deliveryAddress = ''
+    resetDcItemsAndBlFields()
+    return
+  }
 
   // Normalize whitespace: replace multiple consecutive spaces with a single space
   const cleanQ = rawCustomer.replace(/\s+/g, ' ').toLowerCase()
@@ -1949,12 +2256,11 @@ function onDcCustomerChange() {
   })
 
   if (customerRecord) {
-    // Preserve canonical customer name
     dcForm.value.customer = customerRecord.name
     if (customerRecord.address) {
       dcForm.value.deliveryAddress = customerRecord.address
     }
-    if (customerRecord.branch && !dcForm.value.branch) {
+    if (customerRecord.branch && authStore.isSuperAdmin) {
       dcForm.value.branch = customerRecord.branch
     }
   }
@@ -1974,25 +2280,19 @@ function onDcCustomerChange() {
 
   if (customerSales.length > 0) {
     const lastSale = customerSales[0]
-
-    // 3. Auto-fill Origin BL from last sale
-    if (lastSale.blNumber) {
-      dcForm.value.blNumber = lastSale.blNumber
-    }
-
-    // 4. Auto-fill Branch & Destination Address
-    if (lastSale.branch) {
-      dcForm.value.branch = lastSale.branch
-    }
+    if (lastSale.blNumber) dcForm.value.blNumber = lastSale.blNumber
+    if (lastSale.supplierName || lastSale.blSupplierName) dcForm.value.supplierName = lastSale.supplierName || lastSale.blSupplierName
+    if (lastSale.branch && authStore.isSuperAdmin) dcForm.value.branch = lastSale.branch
     if ((lastSale.deliveryAddress || lastSale.address) && !dcForm.value.deliveryAddress) {
       dcForm.value.deliveryAddress = lastSale.deliveryAddress || lastSale.address
     }
 
-    // 5. Populate dcRows with items, products, and serial numbers from the sale
+    const branch = dcForm.value.branch || authStore.userBranch || 'All'
     const saleItems = lastSale.items || []
     if (saleItems.length > 0) {
       dcRows.value = saleItems.map((it, idx) => {
         const prod = (dataStore.products || []).find(p => p.id === it.productId || p.sku === it.sku || p.name === it.productName)
+        const prodWithStock = prod ? { ...prod, stockQty: dataStore.getProductBranchStock(prod, branch) } : null
         const serialStrings = []
         const sArr = it.serials || it.serialNumbers || []
         sArr.forEach(s => {
@@ -2002,46 +2302,45 @@ function onDcCustomerChange() {
           } else if (typeof s === 'object') {
             const code = s.serialCode || s.code || s.serialNumber || ''
             const mCode = s.machineCode || ''
-            if (code) {
-              serialStrings.push(mCode ? `${code} (${mCode})` : code)
-            }
+            if (code) serialStrings.push(mCode ? `${mCode} | ${code}` : code)
           }
         })
-
-        // If no serials stored in invoice, check dataStore.serials
         if (serialStrings.length === 0 && prod) {
           const matchedSerials = (dataStore.serials || []).filter(s => (s.productId === prod.id || s.sku === prod.sku))
           matchedSerials.slice(0, Number(it.qty || 1)).forEach(s => {
-            serialStrings.push(s.machineCode ? `${s.serialCode} (${s.machineCode})` : s.serialCode)
+            serialStrings.push(s.machineCode ? `${s.machineCode} | ${s.serialCode}` : s.serialCode)
           })
         }
-
         return {
           id: `dc_row_${Date.now()}_${idx}`,
           productId: prod?.id || it.productId || '',
-          productObj: prod || null,
+          productObj: prodWithStock,
+          supplierName: (it.supplierName || dcForm.value.supplierName || '').trim(),
           itemDescription: it.productName || it.name || it.description || (prod ? prod.name : ''),
-          serials: serialStrings.join(' | '),
+          serials: serialStrings.join(', '),
           qty: Number(it.qty || it.quantity || 1),
           vehicleNo: lastSale.vehicleNo || it.vehicleNo || dcForm.value.vehicleNo || ''
         }
       })
 
-      // Sync legacy single fields from first row
       const firstRow = dcRows.value[0]
       dcForm.value.itemDescription = firstRow.itemDescription
       dcForm.value.serials = firstRow.serials
       dcForm.value.qty = firstRow.qty
       if (firstRow.vehicleNo) dcForm.value.vehicleNo = firstRow.vehicleNo
     }
-  } else {
-    // If no past sale found, check if a BL matches this customer's branch or name
-    if (!dcForm.value.blNumber && dataStore.blList && dataStore.blList.length > 0) {
-      const matchedBl = dataStore.blList.find(b =>
-        (b.customer && b.customer.toLowerCase().includes(cleanQ)) ||
-        (b.branch && b.branch.toLowerCase() === (dcForm.value.branch || '').toLowerCase())
-      )
-      if (matchedBl) dcForm.value.blNumber = matchedBl.blNumber
+  } else if (dataStore.blList && dataStore.blList.length > 0) {
+    // No past sale found — check if an Origin BL belongs to this customer and populate its products & supplier
+    const matchedBl = dataStore.blList.find(b => {
+      const blParties = [
+        b.customer,
+        b.customerName,
+        ...(Array.isArray(b.customers) ? b.customers : [])
+      ].filter(Boolean).map(p => String(p).replace(/\s+/g, ' ').trim().toLowerCase())
+      return blParties.includes(cleanQ)
+    })
+    if (matchedBl) {
+      applyBlDataToDcModal(matchedBl, true)
     }
   }
 }

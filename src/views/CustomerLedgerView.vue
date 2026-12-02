@@ -1285,93 +1285,179 @@
     </div>
 
     <!-- ── MODAL: Edit Customer Party Profile ────────────────────────── -->
-    <div v-if="showEditPartyModal" class="modal-backdrop" @click.self="showEditPartyModal = false">
-      <div class="modal-content max-w-lg bg-white dark:bg-[#1e2530] text-slate-800 dark:text-white rounded-xl shadow-2xl p-6 space-y-4 border border-slate-200 dark:border-slate-700 max-h-[90vh] flex flex-col">
-        <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-700 shrink-0">
-          <div class="flex items-center gap-2">
-            <Edit3 :size="18" class="text-amber-500" />
-            <h3 class="font-bold text-base text-slate-900 dark:text-white">Edit Customer Profile: {{ editPartyForm.name }}</h3>
+    <div v-if="showEditPartyModal" class="modal-backdrop z-50 flex items-center justify-center p-3 sm:p-4" @click.self="showEditPartyModal = false">
+      <div class="modal-content max-w-xl w-full bg-white dark:bg-[#1e2530] text-slate-800 dark:text-white rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700/80 max-h-[92vh] flex flex-col overflow-hidden p-0">
+        <!-- Header -->
+        <div class="px-6 py-4 bg-slate-50 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-700/80 flex items-center justify-between gap-3 shrink-0">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
+              <Edit3 :size="18" class="text-amber-500" />
+            </div>
+            <div class="min-w-0">
+              <h3 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white truncate">Edit Customer Profile</h3>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 font-semibold truncate">{{ editPartyForm.name || 'Party Account' }}</p>
+            </div>
           </div>
-          <button @click="showEditPartyModal = false" class="text-slate-400 hover:text-slate-600 dark:hover:text-white">✕</button>
+          <button
+            type="button"
+            @click="showEditPartyModal = false"
+            class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+            title="Close"
+          >
+            ✕
+          </button>
         </div>
 
-        <form @submit.prevent="handleSaveParty" class="overflow-y-auto space-y-4 text-xs pr-1 flex-1">
-          <div class="form-group">
-            <label class="form-label font-bold mb-1 block">Party / Hospital Name *</label>
-            <input v-model="editPartyForm.name" type="text" required class="form-input w-full p-2 border rounded font-bold" />
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div class="form-group">
-              <label class="form-label font-bold mb-1 block">Category Tier *</label>
-              <select v-model="editPartyForm.category" class="form-select w-full p-2 border rounded font-bold">
-                <option value="DIAMOND">DIAMOND (Tier A - PKR 10M Limit)</option>
-                <option value="GOLD">GOLD (Tier B - PKR 5M Limit)</option>
-                <option value="SILVER">SILVER (Tier C - PKR 3M Limit)</option>
-                <option value="REGULAR">REGULAR (Tier D - PKR 2M Limit)</option>
-                <option value="GOVERNMENT">GOVERNMENT (Tier G - Custom)</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label class="form-label font-bold mb-1 block flex items-center justify-between">
-                <span>Branch / City</span>
-                <span v-if="!authStore.isSuperAdmin" class="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
-                  🔒 Locked
-                </span>
+        <!-- Body -->
+        <form @submit.prevent="handleSaveParty" class="flex flex-col flex-1 overflow-hidden m-0">
+          <div class="p-6 overflow-y-auto space-y-4 text-xs flex-1">
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                Party / Hospital Name <span class="text-rose-500">*</span>
               </label>
+              <input
+                v-model="editPartyForm.name"
+                type="text"
+                required
+                placeholder="Enter party or hospital name..."
+                class="w-full min-h-[40px] px-3.5 py-2 bg-white dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-bold text-xs focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-all"
+              />
+            </div>
 
-              <div
-                v-if="!authStore.isSuperAdmin"
-                class="w-full px-3 py-2 bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded text-slate-800 dark:text-white font-bold text-xs flex items-center justify-between select-none cursor-not-allowed"
-                title="Branch locked to your assigned territory"
-              >
-                <span class="flex items-center gap-1.5">
-                  <span>📍</span>
-                  <span>{{ editPartyForm.branch || authStore.userBranch || 'Lahore' }}</span>
-                </span>
-                <span class="badge badge-success text-[10px] py-0 px-1.5 font-mono">Assigned</span>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+              <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                  Category Tier <span class="text-rose-500">*</span>
+                </label>
+                <select
+                  v-model="editPartyForm.category"
+                  class="w-full min-h-[40px] px-3 py-2 bg-white dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-bold text-xs focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-all cursor-pointer"
+                >
+                  <option value="DIAMOND">DIAMOND (Tier A - PKR 10M)</option>
+                  <option value="GOLD">GOLD (Tier B - PKR 5M)</option>
+                  <option value="SILVER">SILVER (Tier C - PKR 3M)</option>
+                  <option value="REGULAR">REGULAR (Tier D - PKR 2M)</option>
+                  <option value="SUPPLIER">SUPPLIER / VENDOR (Creditor)</option>
+                  <option value="GOVERNMENT">GOVERNMENT (Tier G - Custom)</option>
+                </select>
               </div>
 
-              <select v-else v-model="editPartyForm.branch" class="form-select w-full p-2 border rounded font-bold">
-                <option value="Karachi">Karachi</option>
-                <option value="Peshawar">Peshawar</option>
-                <option value="Lahore">Lahore</option>
-                <option value="Multan">Multan</option>
-                <option value="Islamabad">Islamabad</option>
-              </select>
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <label class="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                    Branch / City
+                  </label>
+                  <span v-if="!authStore.isSuperAdmin" class="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1 whitespace-nowrap">
+                    🔒 Locked
+                  </span>
+                </div>
+
+                <div
+                  v-if="!authStore.isSuperAdmin"
+                  class="w-full min-h-[40px] px-3.5 py-2 bg-slate-100 dark:bg-slate-900/90 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-white font-bold text-xs flex items-center justify-between select-none cursor-not-allowed"
+                  title="Branch locked to your assigned territory"
+                >
+                  <span class="flex items-center gap-1.5 truncate">
+                    <span>📍</span>
+                    <span>{{ editPartyForm.branch || authStore.userBranch || 'Lahore' }}</span>
+                  </span>
+                  <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 shrink-0">
+                    ASSIGNED
+                  </span>
+                </div>
+
+                <select
+                  v-else
+                  v-model="editPartyForm.branch"
+                  class="w-full min-h-[40px] px-3 py-2 bg-white dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-bold text-xs focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-all cursor-pointer"
+                >
+                  <option value="Peshawar">Peshawar</option>
+                  <option value="Peshawar Workshop">Peshawar Workshop</option>
+                  <option value="Lahore">Lahore</option>
+                  <option value="Multan">Multan</option>
+                  <option value="Islamabad">Islamabad</option>
+                  <option value="Karachi">Karachi</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                  Credit Limit (PKR) <span class="text-rose-500">*</span>
+                </label>
+                <input
+                  v-model.number="editPartyForm.baseCreditLimit"
+                  type="number"
+                  min="0"
+                  required
+                  class="w-full min-h-[40px] px-3.5 py-2 bg-white dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg font-mono font-bold text-xs text-emerald-600 dark:text-emerald-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-all"
+                />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                  Payment Terms (Days)
+                </label>
+                <input
+                  v-model.number="editPartyForm.paymentDays"
+                  type="number"
+                  min="1"
+                  class="w-full min-h-[40px] px-3.5 py-2 bg-white dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-mono font-bold text-xs focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-all"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                  Phone / Mobile
+                </label>
+                <input
+                  v-model="editPartyForm.phone"
+                  type="text"
+                  placeholder="e.g. +92 300 1234567"
+                  class="w-full min-h-[40px] px-3.5 py-2 bg-white dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-mono text-xs focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-all"
+                />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                  Official Email
+                </label>
+                <input
+                  v-model="editPartyForm.email"
+                  type="email"
+                  placeholder="e.g. accounts@hospital.pk"
+                  class="w-full min-h-[40px] px-3.5 py-2 bg-white dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white text-xs focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-all"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                Hospital / Delivery Address
+              </label>
+              <textarea
+                v-model="editPartyForm.address"
+                rows="2"
+                placeholder="Enter full hospital or delivery address..."
+                class="w-full px-3.5 py-2.5 bg-white dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white text-xs focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-all resize-none"
+              ></textarea>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div class="form-group">
-              <label class="form-label font-bold mb-1 block">Credit Limit (PKR) *</label>
-              <input v-model.number="editPartyForm.baseCreditLimit" type="number" min="0" required class="form-input w-full p-2 border rounded font-mono font-bold text-emerald-600 dark:text-emerald-400" />
-            </div>
-            <div class="form-group">
-              <label class="form-label font-bold mb-1 block">Payment Terms (Days)</label>
-              <input v-model.number="editPartyForm.paymentDays" type="number" min="1" class="form-input w-full p-2 border rounded font-mono font-bold" />
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div class="form-group">
-              <label class="form-label font-bold mb-1 block">Phone / Mobile</label>
-              <input v-model="editPartyForm.phone" type="text" class="form-input w-full p-2 border rounded font-mono" />
-            </div>
-            <div class="form-group">
-              <label class="form-label font-bold mb-1 block">Official Email</label>
-              <input v-model="editPartyForm.email" type="email" class="form-input w-full p-2 border rounded" />
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label font-bold mb-1 block">Hospital / Delivery Address</label>
-            <textarea v-model="editPartyForm.address" rows="2" class="form-textarea w-full p-2 border rounded"></textarea>
-          </div>
-
-          <div class="modal-footer pt-3 border-t border-slate-200 dark:border-slate-700 flex justify-end gap-2 shrink-0">
-            <button type="button" @click="showEditPartyModal = false" class="btn btn-secondary px-4 py-2">Cancel</button>
-            <button type="submit" class="btn bg-sky-600 hover:bg-sky-700 text-white font-bold px-4 py-2 rounded shadow-sm flex items-center gap-1.5">
+          <!-- Footer -->
+          <div class="px-6 py-4 bg-slate-50 dark:bg-slate-900/80 border-t border-slate-200 dark:border-slate-700/80 flex items-center justify-end gap-2.5 shrink-0">
+            <button
+              type="button"
+              @click="showEditPartyModal = false"
+              class="px-4 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 font-bold text-xs transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
               <Check :size="14" />
               <span>Save Party Details</span>
             </button>
@@ -1465,10 +1551,13 @@ const editPartyForm = ref({
 function openEditPartyModal(party) {
   if (!party) return
   const fullParty = (dataStore.customers || []).find(c => c.name === party.name) || party
+  const validCategories = ['DIAMOND', 'GOLD', 'SILVER', 'REGULAR', 'SUPPLIER', 'GOVERNMENT']
+  const rawCat = String(fullParty.category || 'REGULAR').trim().toUpperCase()
+  const normalizedCategory = validCategories.includes(rawCat) ? rawCat : 'REGULAR'
   editPartyForm.value = {
     id: fullParty.id || fullParty._id || fullParty.name,
     name: fullParty.name || '',
-    category: fullParty.category || 'REGULAR',
+    category: normalizedCategory,
     branch: fullParty.branch || 'Karachi',
     baseCreditLimit: Number(fullParty.baseCreditLimit || 2000000),
     paymentDays: Number(fullParty.paymentDays || 30),
@@ -2167,7 +2256,7 @@ const partyTransactions = computed(() => {
     const bal = inv.paymentStatus === 'Paid' ? 0 : ((inv.outstandingBalance !== undefined && inv.outstandingBalance !== null && Number(inv.outstandingBalance) > 0) ? Number(inv.outstandingBalance) : Math.max(0, total - paid))
     txList.push({
       id: `inv_${inv.invoiceNo}`,
-      type: `Sale Invoice [${inv.paymentStatus || (bal === 0 ? 'Paid' : 'Unpaid')}]`,
+      type: 'Sale',
       typeCategory: 'SALE',
       number: inv.invoiceNo,
       date: inv.saleDate || '2026-08-12',
@@ -2181,7 +2270,7 @@ const partyTransactions = computed(() => {
   ;(ledger.value?.receipts || []).forEach(rcp => {
     txList.push({
       id: `rcp_${rcp.receiptNo}`,
-      type: `Payment-In [${rcp.paymentType || rcp.paymentMethod || 'Paid'}]`,
+      type: 'Payment-In',
       typeCategory: 'PAYMENT',
       number: rcp.receiptNo,
       date: rcp.paymentDate || '2026-08-12',
@@ -2195,7 +2284,7 @@ const partyTransactions = computed(() => {
   ;(ledger.value?.returns || []).forEach(ret => {
     txList.push({
       id: `ret_${ret.returnNo}`,
-      type: 'Sale Return / Credit Note',
+      type: 'Sale Return',
       typeCategory: 'RETURN',
       number: ret.returnNo,
       date: ret.returnDate || '2026-08-15',
@@ -2209,7 +2298,7 @@ const partyTransactions = computed(() => {
   ;(ledger.value?.paymentsOut || []).forEach(vou => {
     txList.push({
       id: `vou_${vou.voucherNo}`,
-      type: 'Payment-Out (Debit)',
+      type: 'Payment-Out',
       typeCategory: 'PURCHASE',
       number: vou.voucherNo,
       date: vou.paymentDate || '2026-08-20',
@@ -2242,7 +2331,7 @@ const partyTransactions = computed(() => {
 
     txList.push({
       id: `po_${po.poNumber || po.id || Date.now()}`,
-      type: `Purchase Bill / PO [${po.status || (poBal <= 0 && poTotal > 0 ? 'Paid' : 'Received')}]`,
+      type: 'Purchase Order',
       typeCategory: 'PURCHASE',
       number: po.poNumber || po.blNumber || 'PO-2026',
       date: po.orderDate || po.date || '2026-08-10',
@@ -2271,7 +2360,7 @@ const partyTransactions = computed(() => {
 
     txList.push({
       id: `bl_${bl.id || bl.blNumber}`,
-      type: `BL Consignment [${bl.blStatus || 'Processed'}]`,
+      type: 'Purchase',
       itemsSummary,
       typeCategory: 'PURCHASE',
       number: bl.blNumber,
@@ -2313,7 +2402,7 @@ const partyTransactions = computed(() => {
 
     txList.push({
       id: `bl_party_${bl.id || bl.blNumber}_${partyLower}`,
-      type: `BL Consignment — Party Items [${bl.blStatus || 'Processed'}]`,
+      type: 'Purchase',
       itemsSummary,
       typeCategory: 'PURCHASE',
       number: bl.blNumber,
@@ -2328,7 +2417,7 @@ const partyTransactions = computed(() => {
   ;(dataStore.purchaseReturns || []).filter(pr => (pr.supplier || pr.supplierName || '').trim().toLowerCase() === partyLower).forEach(pr => {
     txList.push({
       id: `pr_${pr.returnNo || pr.debitNoteNo || pr.id}`,
-      type: 'Purchase Return / Debit Note',
+      type: 'Purchase Return',
       typeCategory: 'RETURN',
       number: pr.debitNoteNo || pr.returnNo,
       date: pr.returnDate || '2026-08-15',
