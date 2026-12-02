@@ -671,9 +671,9 @@
               <input
                 v-model="saleReturnForm.customer"
                 type="text"
-                @focus="isSrCustomerDropdownOpen = true"
-                @click="isSrCustomerDropdownOpen = true"
-                @input="isSrCustomerDropdownOpen = true; onSaleReturnCustomerChange()"
+                @focus="isSrInvoiceDropdownOpen = false; isSrBlDropdownOpen = false"
+                @click="isSrInvoiceDropdownOpen = false; isSrBlDropdownOpen = false"
+                @input="isSrCustomerDropdownOpen = Boolean((saleReturnForm.customer || '').trim()); isSrInvoiceDropdownOpen = false; isSrBlDropdownOpen = false; onSaleReturnCustomerChange()"
                 @change="onSaleReturnCustomerChange"
                 placeholder="Type or select customer..."
                 autocomplete="off"
@@ -681,8 +681,8 @@
                 style="border:none!important;outline:none!important;box-shadow:none!important;background:transparent!important;padding:0!important;min-height:auto!important;height:auto!important;font-size:12px!important;"
                 class="flex-1 bg-transparent text-slate-900 dark:text-white font-bold focus:outline-none min-w-0"
               />
-              <button v-if="saleReturnForm.customer" type="button" @click.stop="saleReturnForm.customer='';isSrCustomerDropdownOpen=false" class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded cursor-pointer shrink-0">✕</button>
-              <button type="button" @click.stop="isSrCustomerDropdownOpen=!isSrCustomerDropdownOpen" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer shrink-0">
+              <button v-if="saleReturnForm.customer" type="button" @mousedown.prevent="saleReturnForm.customer='';saleReturnForm.invoiceNo='';saleReturnForm.blNumber='';isSrCustomerDropdownOpen=false" class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded cursor-pointer shrink-0">✕</button>
+              <button type="button" @mousedown.prevent="isSrCustomerDropdownOpen=!isSrCustomerDropdownOpen;isSrInvoiceDropdownOpen=false;isSrBlDropdownOpen=false" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer shrink-0">
                 <ChevronDown :size="14" :class="{'rotate-180':isSrCustomerDropdownOpen}" class="transition-transform" />
               </button>
             </div>
@@ -692,7 +692,7 @@
               style="box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); z-index: 999999 !important;"
             >
               <div v-for="c in filteredSrCustomers" :key="c._id||c.name"
-                @click="saleReturnForm.customer=c.name;onSaleReturnCustomerChange();isSrCustomerDropdownOpen=false"
+                @mousedown.prevent="saleReturnForm.customer=c.name;onSaleReturnCustomerChange();isSrCustomerDropdownOpen=false"
                 class="p-2.5 bg-white hover:bg-amber-50 dark:bg-[#0f172a] dark:hover:bg-amber-950/60 cursor-pointer transition-colors flex items-center justify-between gap-2 text-xs">
                 <div class="min-w-0">
                   <div class="font-bold text-slate-900 dark:text-white truncate">{{ c.name }}</div>
@@ -725,17 +725,17 @@
               <input
                 v-model="saleReturnForm.invoiceNo"
                 type="text"
-                @focus="isSrInvoiceDropdownOpen=true"
-                @click="isSrInvoiceDropdownOpen=true"
-                @input="isSrInvoiceDropdownOpen=true; onSaleReturnInvoiceChange()"
+                @focus="isSrCustomerDropdownOpen=false;isSrBlDropdownOpen=false"
+                @click="isSrCustomerDropdownOpen=false;isSrBlDropdownOpen=false"
+                @input="isSrInvoiceDropdownOpen=Boolean((saleReturnForm.invoiceNo || '').trim()); onSaleReturnInvoiceChange()"
                 @change="onSaleReturnInvoiceChange"
                 placeholder="Search invoice..."
                 autocomplete="off"
                 style="border:none!important;outline:none!important;box-shadow:none!important;background:transparent!important;padding:0!important;min-height:auto!important;height:auto!important;font-size:12px!important;"
                 class="flex-1 bg-transparent text-slate-900 dark:text-white font-mono font-bold focus:outline-none min-w-0"
               />
-              <button v-if="saleReturnForm.invoiceNo" type="button" @click.stop="saleReturnForm.invoiceNo=''" class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded cursor-pointer shrink-0">✕</button>
-              <button type="button" @click.stop="isSrInvoiceDropdownOpen=!isSrInvoiceDropdownOpen" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer shrink-0">
+              <button v-if="saleReturnForm.invoiceNo" type="button" @mousedown.prevent="saleReturnForm.invoiceNo='';isSrInvoiceDropdownOpen=false" class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded cursor-pointer shrink-0">✕</button>
+              <button type="button" @mousedown.prevent="isSrInvoiceDropdownOpen=!isSrInvoiceDropdownOpen;isSrCustomerDropdownOpen=false;isSrBlDropdownOpen=false" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer shrink-0">
                 <ChevronDown :size="14" :class="{'rotate-180':isSrInvoiceDropdownOpen}" class="transition-transform" />
               </button>
             </div>
@@ -744,7 +744,7 @@
               class="absolute left-0 top-full mt-1.5 z-[999999] bg-white dark:bg-[#0f172a] border-2 border-amber-500 rounded-xl shadow-2xl max-h-56 overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800 w-full"
               style="box-shadow:0 25px 50px -12px rgba(0,0,0,0.5);z-index:999999!important;">
               <div v-for="inv in filteredSrInvoices" :key="inv.invoiceNo||inv.id"
-                @click="saleReturnForm.invoiceNo=inv.invoiceNo;onSaleReturnInvoiceChange();isSrInvoiceDropdownOpen=false"
+                @mousedown.prevent="saleReturnForm.invoiceNo=inv.invoiceNo;onSaleReturnInvoiceChange();isSrInvoiceDropdownOpen=false"
                 class="p-2.5 bg-white hover:bg-amber-50 dark:bg-[#0f172a] dark:hover:bg-amber-950/60 cursor-pointer flex items-center justify-between gap-2 text-xs">
                 <div class="min-w-0">
                   <div class="font-mono font-bold text-slate-900 dark:text-white truncate">{{ inv.invoiceNo }}</div>
@@ -1138,9 +1138,9 @@
               <input
                 v-model="purchaseReturnForm.supplier"
                 type="text"
-                @focus="isPrSupplierDropdownOpen = true"
-                @click="isPrSupplierDropdownOpen = true"
-                @input="isPrSupplierDropdownOpen = true; onPurchaseReturnSupplierChange()"
+                @focus="isPrBlDropdownOpen = false"
+                @click="isPrBlDropdownOpen = false"
+                @input="isPrSupplierDropdownOpen = Boolean((purchaseReturnForm.supplier || '').trim()); isPrBlDropdownOpen = false; onPurchaseReturnSupplierChange()"
                 @change="onPurchaseReturnSupplierChange"
                 placeholder="Type or select supplier/party..."
                 autocomplete="off"
@@ -1148,8 +1148,8 @@
                 style="border:none!important;outline:none!important;box-shadow:none!important;background:transparent!important;padding:0!important;min-height:auto!important;height:auto!important;font-size:12px!important;"
                 class="flex-1 bg-transparent text-slate-900 dark:text-white font-bold focus:outline-none min-w-0"
               />
-              <button v-if="purchaseReturnForm.supplier" type="button" @click.stop="purchaseReturnForm.supplier='';isPrSupplierDropdownOpen=false" class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded cursor-pointer shrink-0">✕</button>
-              <button type="button" @click.stop="isPrSupplierDropdownOpen=!isPrSupplierDropdownOpen" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer shrink-0">
+              <button v-if="purchaseReturnForm.supplier" type="button" @mousedown.prevent="purchaseReturnForm.supplier='';purchaseReturnForm.blNumber='';isPrSupplierDropdownOpen=false" class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded cursor-pointer shrink-0">✕</button>
+              <button type="button" @mousedown.prevent="isPrSupplierDropdownOpen=!isPrSupplierDropdownOpen;isPrBlDropdownOpen=false" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer shrink-0">
                 <ChevronDown :size="14" :class="{'rotate-180':isPrSupplierDropdownOpen}" class="transition-transform" />
               </button>
             </div>
@@ -1159,7 +1159,7 @@
               style="box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); z-index: 999999 !important;"
             >
               <div v-for="s in filteredPurchaseReturnSuppliers" :key="s._id||s.name||s"
-                @click="purchaseReturnForm.supplier=(s.name||s);onPurchaseReturnSupplierChange();isPrSupplierDropdownOpen=false"
+                @mousedown.prevent="purchaseReturnForm.supplier=(s.name||s);onPurchaseReturnSupplierChange();isPrSupplierDropdownOpen=false"
                 class="p-2.5 bg-white hover:bg-cyan-50 dark:bg-[#0f172a] dark:hover:bg-cyan-950/60 cursor-pointer transition-colors flex items-center justify-between gap-2 text-xs">
                 <div class="min-w-0">
                   <div class="font-bold text-slate-900 dark:text-white truncate">{{ s.name || s }}</div>
@@ -1198,17 +1198,17 @@
               <input
                 v-model="purchaseReturnForm.blNumber"
                 type="text"
-                @focus="isPrBlDropdownOpen=true"
-                @click="isPrBlDropdownOpen=true"
-                @input="isPrBlDropdownOpen=true; onPurchaseReturnBlChange()"
+                @focus="isPrSupplierDropdownOpen=false"
+                @click="isPrSupplierDropdownOpen=false"
+                @input="isPrBlDropdownOpen=Boolean((purchaseReturnForm.blNumber || '').trim()); onPurchaseReturnBlChange()"
                 @change="onPurchaseReturnBlChange"
                 placeholder="Search or enter BL consignment..."
                 autocomplete="off"
                 style="border:none!important;outline:none!important;box-shadow:none!important;background:transparent!important;padding:0!important;min-height:auto!important;height:auto!important;font-size:12px!important;"
                 class="flex-1 bg-transparent text-slate-900 dark:text-white font-mono font-bold focus:outline-none min-w-0"
               />
-              <button v-if="purchaseReturnForm.blNumber" type="button" @click.stop="purchaseReturnForm.blNumber=''" class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded cursor-pointer shrink-0">✕</button>
-              <button type="button" @click.stop="isPrBlDropdownOpen=!isPrBlDropdownOpen" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer shrink-0">
+              <button v-if="purchaseReturnForm.blNumber" type="button" @mousedown.prevent="purchaseReturnForm.blNumber='';isPrBlDropdownOpen=false" class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded cursor-pointer shrink-0">✕</button>
+              <button type="button" @mousedown.prevent="isPrBlDropdownOpen=!isPrBlDropdownOpen;isPrSupplierDropdownOpen=false" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer shrink-0">
                 <ChevronDown :size="14" :class="{'rotate-180':isPrBlDropdownOpen}" class="transition-transform" />
               </button>
             </div>
@@ -1217,7 +1217,7 @@
               class="absolute left-0 top-full mt-1.5 z-[999999] bg-white dark:bg-[#0f172a] border-2 border-cyan-500 rounded-xl shadow-2xl max-h-56 overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800 w-full"
               style="box-shadow:0 25px 50px -12px rgba(0,0,0,0.5);z-index:999999!important;">
               <div v-for="bl in filteredPurchaseReturnBlList" :key="bl.blNumber"
-                @click="purchaseReturnForm.blNumber=bl.blNumber;onPurchaseReturnBlChange();isPrBlDropdownOpen=false"
+                @mousedown.prevent="purchaseReturnForm.blNumber=bl.blNumber;onPurchaseReturnBlChange();isPrBlDropdownOpen=false"
                 class="p-2.5 bg-white hover:bg-cyan-50 dark:bg-[#0f172a] dark:hover:bg-cyan-950/60 cursor-pointer flex items-center justify-between gap-2 text-xs">
                 <div class="min-w-0">
                   <div class="font-mono font-bold text-slate-900 dark:text-white truncate">{{ bl.blNumber }}</div>
