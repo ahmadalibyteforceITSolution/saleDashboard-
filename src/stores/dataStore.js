@@ -3217,18 +3217,19 @@ export const useDataStore = defineStore('data', () => {
   // REQUIREMENT 1, 2, 3: BILL OF LADING (BL) & BL CLOSING ENGINE
   // ══════════════════════════════════════════════════════════════════
   const blList = computed(() => {
-    // 1. Gather all containers (composite key by BL + supplier so same BL with different customer/supplier stays distinct)
+    // 1. Gather all containers (composite key by BL + supplier + customer so same BL with different customer/supplier stays distinct)
     const combined = [...containers.value]
-    const makeBlCompositeKey = (bl, supp) => `${String(bl || '').toLowerCase().trim()}::${String(supp || '').toLowerCase().trim()}`
+    const makeBlCompositeKey = (bl, supp, cust) => `${String(bl || '').toLowerCase().trim()}::${String(supp || '').toLowerCase().trim()}::${String(cust || '').toLowerCase().trim()}`
     const existingKeys = new Set(
-      containers.value.map(c => makeBlCompositeKey(c.blNumber || c.containerNo || c.id || c._id || c.poNumber, c.supplierName || c.supplier || c.companyName)).filter(Boolean)
+      containers.value.map(c => makeBlCompositeKey(c.blNumber || c.containerNo || c.id || c._id || c.poNumber, c.supplierName || c.supplier || c.companyName, c.customerName || c.customer || '')).filter(Boolean)
     )
 
     // 2. Also incorporate any purchaseOrders from DB that aren't already represented in containers
     for (const po of (purchaseOrders.value || [])) {
       const blVal = po.blNumber || po.poNumber || po.containerNo || po.id || po._id || ''
       const suppVal = po.supplierName || po.supplier || po.companyName || ''
-      const key = makeBlCompositeKey(blVal, suppVal)
+      const custVal = po.customerName || po.customer || ''
+      const key = makeBlCompositeKey(blVal, suppVal, custVal)
       if (blVal && !existingKeys.has(key)) {
         combined.push({
           id: po.id || (po._id ? po._id.toString() : `po_${po.poNumber || Date.now()}`),

@@ -114,6 +114,92 @@
       </div>
 
       <!-- ══════════════════════════════════════════════════════════════
+           CUSTOMER ROWS BAR (Below Supplier / BL / Invoice / Date Header)
+      ══════════════════════════════════════════════════════════════ -->
+      <div class="px-3 sm:px-5 py-2.5 bg-slate-50/90 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 shrink-0 space-y-2 text-xs">
+        <div
+          v-for="(cRow, cIdx) in customerRows"
+          :key="cRow.id"
+          @click="selectCustomerRow(cIdx)"
+          :class="[
+            'flex flex-wrap sm:flex-nowrap items-end gap-2 p-2 rounded-lg border transition-colors cursor-pointer',
+            activeCustomerRowIndex === cIdx
+              ? 'bg-teal-50/70 dark:bg-teal-950/30 border-teal-400 dark:border-teal-600'
+              : 'bg-white/70 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+          ]"
+        >
+          <div class="flex-1 min-w-[220px]">
+            <div class="flex items-center justify-between mb-1">
+              <div class="flex items-center gap-2">
+                <label class="font-bold text-slate-700 dark:text-slate-300 uppercase text-[11px] cursor-pointer">
+                  Customer {{ customerRows.length > 1 ? `#${cIdx + 1}` : '' }}
+                </label>
+                <span
+                  :class="[
+                    'text-[10px] font-mono px-1.5 py-0.5 rounded font-bold',
+                    activeCustomerRowIndex === cIdx
+                      ? 'bg-teal-600 text-white'
+                      : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  ]"
+                >
+                  {{ getCustomerRowItemCount(cRow.id) }} product{{ getCustomerRowItemCount(cRow.id) === 1 ? '' : 's' }}
+                </span>
+                <span v-if="activeCustomerRowIndex === cIdx && customerRows.length > 1" class="text-[10px] font-bold text-teal-600 dark:text-teal-400">
+                  ● Active
+                </span>
+              </div>
+              <button
+                type="button"
+                @click.stop="openAddPartyForRow(cIdx)"
+                class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-0.5 cursor-pointer"
+                title="Add New Customer / Party"
+              >
+                <Plus :size="11" />
+                <span>Add Customer</span>
+              </button>
+            </div>
+            <input
+              v-model="cRow.name"
+              type="text"
+              list="global-purchase-row-customers"
+              @focus="selectCustomerRow(cIdx)"
+              @input="syncCustomerRowName(cRow)"
+              placeholder="Select / type customer..."
+              autocomplete="off"
+              class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-semibold text-xs focus:border-teal-500 focus:outline-none min-h-[36px]"
+            />
+          </div>
+
+          <div class="flex items-center gap-1.5 pb-0.5">
+            <button
+              v-if="cIdx === customerRows.length - 1"
+              type="button"
+              @click.stop="addCustomerRow"
+              class="px-3 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-teal-50 dark:hover:bg-teal-950/60 border border-slate-300 dark:border-slate-700 hover:border-teal-500 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center gap-1 cursor-pointer transition-colors min-h-[36px]"
+              title="Add another Customer row with its own products"
+            >
+              <Plus :size="13" />
+              <span>Add Row</span>
+            </button>
+            <button
+              v-if="customerRows.length > 1"
+              type="button"
+              @click.stop="removeCustomerRow(cIdx)"
+              class="px-2.5 py-2 rounded-lg bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 font-bold text-xs cursor-pointer transition-colors min-h-[36px]"
+              title="Remove customer row"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+        <datalist id="global-purchase-row-customers">
+          <option v-for="c in allRowCustomers" :key="c.name" :value="c.name">
+            {{ c.name }} ({{ c.branch || 'Global' }})
+          </option>
+        </datalist>
+      </div>
+
+      <!-- ══════════════════════════════════════════════════════════════
            MAIN BODY (SCROLLABLE): Full Width Items Grid & Calculations
       ══════════════════════════════════════════════════════════════ -->
       <form @submit.prevent="handleCreateBL" class="flex flex-col flex-1 overflow-hidden m-0">
@@ -126,13 +212,12 @@
                 <thead>
                   <tr class="bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-400 uppercase text-[11px] font-black tracking-wider border-b border-slate-200 dark:border-slate-800">
                     <th class="py-2.5 px-2 w-8 text-center">#</th>
-                    <th class="py-2.5 px-2.5 w-[31%]">ITEM / EQUIPMENT PRODUCT</th>
-                    <th class="py-2.5 px-2 w-[16%]">CUSTOMER (ROW)</th>
-                    <th class="py-2.5 px-2 w-[15%] text-center">SERIAL NUM & MACHINE CODE</th>
-                    <th class="py-2.5 px-1.5 w-[7%] text-center">QTY</th>
-                    <th class="py-2.5 px-2 w-[13%] text-center">PURCHASE PRICE (PKR)</th>
-                    <th class="py-2.5 px-1.5 w-[8%] text-center">TAX (%)</th>
-                    <th class="py-2.5 px-2 w-[10%] text-right">AMOUNT (PKR)</th>
+                    <th class="py-2.5 px-2.5 w-[38%]">ITEM / EQUIPMENT PRODUCT</th>
+                    <th class="py-2.5 px-2 w-[20%] text-center">SERIAL NUM & MACHINE CODE</th>
+                    <th class="py-2.5 px-1.5 w-[8%] text-center">QTY</th>
+                    <th class="py-2.5 px-2 w-[14%] text-center">PURCHASE PRICE (PKR)</th>
+                    <th class="py-2.5 px-1.5 w-[9%] text-center">TAX (%)</th>
+                    <th class="py-2.5 px-2 w-[11%] text-right">AMOUNT (PKR)</th>
                     <th class="py-2.5 px-1 w-7 text-center"></th>
                   </tr>
                 </thead>
@@ -140,13 +225,14 @@
                   <tr
                     v-for="(row, index) in rows"
                     :key="row.id"
+                    v-show="!row.customerRowId || row.customerRowId === activeCustomerRow?.id"
                     :class="[
                       'transition-colors',
                       activePurchaseComboboxIndex === index ? 'relative z-50 bg-teal-50/20 dark:bg-slate-800/60' : 'relative z-10 hover:bg-slate-50 dark:hover:bg-slate-800/40'
                     ]"
                   >
                     <!-- Column 1: Row Index -->
-                    <td class="py-2 px-2 text-center text-slate-500 dark:text-slate-400 font-mono font-bold">{{ index + 1 }}</td>
+                    <td class="py-2 px-2 text-center text-slate-500 dark:text-slate-400 font-mono font-bold">{{ getVisibleRowNumber(row) }}</td>
 
                     <!-- Column 2: Item Name / Category Selector + Scan Barcode & Add New Equipment Above -->
                     <td class="py-2 px-2.5">
@@ -287,36 +373,6 @@
                     </td>
 
                     <!-- Column 2.5: Row Customer / Party (Optional per-row customer for shared BL) -->
-                    <td class="py-2 px-2">
-                      <div class="space-y-1">
-                        <div class="flex items-center justify-between">
-                          <span class="text-[10px] text-slate-400 font-semibold uppercase">Customer</span>
-                          <button
-                            type="button"
-                            @click="openAddPartyForRow(index)"
-                            class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-0.5 cursor-pointer"
-                            title="Add New Customer / Party for this Row"
-                          >
-                            <Plus :size="10" />
-                            <span>Add Customer</span>
-                          </button>
-                        </div>
-                        <input
-                          v-model="row.customer"
-                          type="text"
-                          list="global-purchase-row-customers"
-                          placeholder="Select / type customer..."
-                          autocomplete="off"
-                          class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1.5 text-slate-900 dark:text-white font-semibold text-xs focus:border-teal-500 focus:outline-none min-h-[34px]"
-                        />
-                        <datalist id="global-purchase-row-customers">
-                          <option v-for="c in allRowCustomers" :key="c.name" :value="c.name">
-                            {{ c.name }} ({{ c.branch || 'Global' }})
-                          </option>
-                        </datalist>
-                      </div>
-                    </td>
-
                     <!-- Column 3: SERIAL NO Trigger Button (Opens Dedicated Modal) with Scan Button Above -->
                     <td class="py-2 px-2 text-center">
                       <div class="space-y-1">
@@ -1539,6 +1595,87 @@ const supplierSearchQuery = ref('')
 const showAddSupplierModal = ref(false)
 const isSavingSupplier = ref(false)
 const addPartyTargetRowIndex = ref(null)
+const activeCustomerRowIndex = ref(0)
+const customerRows = ref([{ id: `crow_${Date.now()}`, name: '' }])
+
+const activeCustomerRow = computed(() => customerRows.value[activeCustomerRowIndex.value] || customerRows.value[0] || null)
+
+function createBlankProductRow(cRow) {
+  return {
+    id: `row_${Date.now()}_${Math.floor(Math.random() * 10000)}`,
+    productId: '',
+    productSearchText: '',
+    productObj: null,
+    customerRowId: cRow?.id || customerRows.value[0]?.id || '',
+    customer: (cRow?.name || '').trim(),
+    isNewPart: false,
+    newPartName: '',
+    newPartSku: '',
+    newPartCategory: '',
+    newPartSellingPrice: 0,
+    newPartMinStock: 0,
+    qty: 0,
+    unitPrice: 0,
+    taxRate: 0,
+    taxAmount: 0,
+    amount: 0,
+    serials: []
+  }
+}
+
+function selectCustomerRow(idx) {
+  activeCustomerRowIndex.value = idx
+  const cRow = customerRows.value[idx]
+  if (cRow) {
+    const hasRows = rows.value.some(r => r.customerRowId === cRow.id)
+    if (!hasRows) {
+      rows.value.push(createBlankProductRow(cRow))
+    }
+  }
+}
+
+function syncCustomerRowName(cRow) {
+  if (!cRow) return
+  const cleanName = (cRow.name || '').trim()
+  rows.value.forEach(r => {
+    if (r.customerRowId === cRow.id) {
+      r.customer = cleanName
+    }
+  })
+}
+
+function getCustomerRowItemCount(cRowId) {
+  return rows.value.filter(r => (!r.customerRowId && cRowId === customerRows.value[0]?.id) || r.customerRowId === cRowId).length
+}
+
+function getVisibleRowNumber(targetRow) {
+  const activeId = activeCustomerRow.value?.id
+  const visible = rows.value.filter(r => !r.customerRowId || r.customerRowId === activeId)
+  const pos = visible.indexOf(targetRow)
+  return pos >= 0 ? pos + 1 : 1
+}
+
+function addCustomerRow() {
+  const newCRow = { id: `crow_${Date.now()}_${Math.floor(Math.random() * 1000)}`, name: '' }
+  customerRows.value.push(newCRow)
+  activeCustomerRowIndex.value = customerRows.value.length - 1
+  rows.value.push(createBlankProductRow(newCRow))
+}
+
+function removeCustomerRow(idx) {
+  if (customerRows.value.length > 1) {
+    const removed = customerRows.value[idx]
+    customerRows.value.splice(idx, 1)
+    if (removed) {
+      const remainingRows = rows.value.filter(r => r.customerRowId !== removed.id)
+      rows.value = remainingRows.length > 0 ? remainingRows : [createBlankProductRow(customerRows.value[0])]
+    }
+    if (activeCustomerRowIndex.value >= customerRows.value.length) {
+      activeCustomerRowIndex.value = Math.max(0, customerRows.value.length - 1)
+    }
+  }
+}
+
 const newSupplierObj = ref({
   name: '',
   type: 'Supplier / Exporter (Creditor)',
@@ -1612,6 +1749,30 @@ watch(() => uiStore.showGlobalPurchaseModal, (isOpen) => {
       form.value.discount = edit.discount || 0
       form.value.roundOff = false
       form.value.paidAmount = edit.paidAmount || edit.amountPaid || 0
+
+      // Populate customer rows below header
+      const existingCustNames = []
+      if (Array.isArray(edit.customers) && edit.customers.length > 0) {
+        edit.customers.forEach(c => {
+          const n = String(c || '').trim()
+          if (n && !existingCustNames.includes(n)) existingCustNames.push(n)
+        })
+      } else if (edit.customer || edit.customerName) {
+        String(edit.customer || edit.customerName).split(',').forEach(c => {
+          const n = c.trim()
+          if (n && !existingCustNames.includes(n)) existingCustNames.push(n)
+        })
+      }
+      if (existingCustNames.length === 0 && Array.isArray(edit.items)) {
+        edit.items.forEach(it => {
+          const n = String(it.customer || it.customerName || '').trim()
+          if (n && !existingCustNames.includes(n)) existingCustNames.push(n)
+        })
+      }
+      customerRows.value = existingCustNames.length > 0
+        ? existingCustNames.map((name, cIdx) => ({ id: `crow_${Date.now()}_${cIdx}`, name }))
+        : [{ id: `crow_${Date.now()}`, name: '' }]
+      activeCustomerRowIndex.value = 0
 
       // Populate item rows
       if (edit.items && edit.items.length > 0) {
@@ -1721,13 +1882,16 @@ watch(() => uiStore.showGlobalPurchaseModal, (isOpen) => {
             }
           }
 
+          const itemCustName = String(it.customer || it.customerName || '').trim()
+          const matchedCustRow = customerRows.value.find(c => c.name.trim().toLowerCase() === itemCustName.toLowerCase()) || customerRows.value[0]
           return {
             id: `row_${Date.now()}_${idx}`,
             productId: prod?.id || it.productId || '',
             productObj: prod || null,
             productSearchText: prod?.name || it.name || it.productName || '',
             productName: prod?.name || it.name || it.productName || '',
-            customer: it.customer || it.customerName || '',
+            customerRowId: matchedCustRow?.id || '',
+            customer: itemCustName || matchedCustRow?.name || '',
             isNewPart: false,
             newPartName: '',
             newPartSku: '',
@@ -1813,28 +1977,11 @@ watch(() => uiStore.showGlobalPurchaseModal, (isOpen) => {
       form.value.discount = 0
       form.value.roundOff = false
       form.value.paidAmount = 0
+      const initCRow = { id: `crow_${Date.now()}`, name: '' }
+      customerRows.value = [initCRow]
+      activeCustomerRowIndex.value = 0
 
-      rows.value = [
-        {
-          id: `row_${Date.now()}`,
-          productId: '',
-          productSearchText: '',
-          productObj: null,
-          customer: '',
-          isNewPart: false,
-          newPartName: '',
-          newPartSku: '',
-          newPartCategory: '',
-          newPartSellingPrice: 0,
-          newPartMinStock: 0,
-          qty: 0,
-          unitPrice: 0,
-          taxRate: 0,
-          taxAmount: 0,
-          amount: 0,
-          serials: []
-        }
-      ]
+      rows.value = [createBlankProductRow(initCRow)]
     }
     isSupplierDropdownOpen.value = false
     supplierSearchQuery.value = ''
@@ -1949,8 +2096,9 @@ async function handleSaveNewSupplier() {
     isSavingSupplier.value = false
   }
 
-  if (addPartyTargetRowIndex.value !== null && rows.value[addPartyTargetRowIndex.value]) {
-    rows.value[addPartyTargetRowIndex.value].customer = sName
+  if (addPartyTargetRowIndex.value !== null && customerRows.value[addPartyTargetRowIndex.value]) {
+    customerRows.value[addPartyTargetRowIndex.value].name = sName
+    syncCustomerRowName(customerRows.value[addPartyTargetRowIndex.value])
     addPartyTargetRowIndex.value = null
   } else {
     form.value.supplier = sName
@@ -2032,30 +2180,19 @@ function handlePurchaseSupplierChange() {
 
 // ── Row Manipulations & Calculation ──
 function addRow() {
-  rows.value.push({
-    id: `row_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
-    productId: '',
-    productSearchText: '',
-    productObj: null,
-    customer: '',
-    isNewPart: false,
-    newPartName: '',
-    newPartSku: '',
-    newPartCategory: '',
-    newPartSellingPrice: 0,
-    newPartMinStock: 0,
-    qty: 0,
-    unitPrice: 0,
-    taxRate: 0,
-    taxAmount: 0,
-    amount: 0,
-    serials: []
-  })
+  rows.value.push(createBlankProductRow(activeCustomerRow.value))
 }
 
 function removeRow(index) {
   if (rows.value.length > 1) {
+    const target = rows.value[index]
     rows.value.splice(index, 1)
+    if (target?.customerRowId) {
+      const stillHasRows = rows.value.some(r => r.customerRowId === target.customerRowId)
+      if (!stillHasRows && activeCustomerRow.value?.id === target.customerRowId) {
+        rows.value.push(createBlankProductRow(activeCustomerRow.value))
+      }
+    }
   }
 }
 
@@ -2681,8 +2818,14 @@ async function handleCreateBL() {
   }
   await autoEnsureSupplierExists(form.value.supplier)
 
+  // Filter out untouched blank placeholder rows when other populated rows exist
+  const populatedRows = rows.value.filter(r =>
+    r.productId || (r.productSearchText || '').trim() || (r.isNewPart && (r.newPartName || '').trim()) || Number(r.qty || 0) > 0 || (r.serials || []).length > 0
+  )
+  const submissionRows = populatedRows.length > 0 ? populatedRows : rows.value
+
   // Validate serial numbers for all rows (No auto-generation!)
-  for (const r of rows.value) {
+  for (const r of submissionRows) {
     const rowQty = Number(r.qty || 0)
     if (rowQty <= 0) {
       uiStore.showModal('Serial Number Required', 'Please add serial number and quantity before saving.', 'warning')
@@ -2722,6 +2865,37 @@ async function handleCreateBL() {
     }
   }
 
+  // Auto-register any typed customers from Customer Rows bar below header
+  const headerCustomers = []
+  for (const cRow of customerRows.value) {
+    const cName = (cRow.name || '').trim()
+    if (!cName) continue
+    if (!headerCustomers.includes(cName)) headerCustomers.push(cName)
+    const existsCust = (dataStore.customers || []).some(c => (c.name || '').trim().toLowerCase() === cName.toLowerCase())
+    if (!existsCust) {
+      const custDoc = {
+        id: `cust_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+        name: cName,
+        type: 'Customer (Debtor)',
+        category: 'REGULAR',
+        branch: form.value.branch || authStore.userBranch || 'Karachi',
+        baseCreditLimit: 2000000,
+        creditLimit: 2000000,
+        balance: 0,
+        openingBalance: 0
+      }
+      dataStore.customers.unshift(custDoc)
+      try {
+        fetch('/api/customers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(custDoc)
+        }).catch(() => {})
+      } catch (e) {}
+    }
+  }
+  const primaryCustomer = headerCustomers.join(', ')
+
   try {
     const generatedSerialsList = []
     const poItems = []
@@ -2731,7 +2905,7 @@ async function handleCreateBL() {
     const branchName = form.value.branch || 'Karachi'
     const blDate = form.value.blDate || new Date().toISOString().substring(0, 10)
 
-    for (const r of rows.value) {
+    for (const r of submissionRows) {
       let targetProduct = null
 
       if (r.isNewPart) {
@@ -2833,7 +3007,8 @@ async function handleCreateBL() {
 
       // Serials for this row (strictly manual / entered serials — no auto-generation)
       const rowQty = Number(r.qty) || 0
-      const rowCustomer = (r.customer || '').trim()
+      const linkedCustRow = customerRows.value.find(c => c.id === r.customerRowId)
+      const rowCustomer = (linkedCustRow?.name || r.customer || '').trim() || primaryCustomer
 
       for (let i = 0; i < rowQty; i++) {
         const sItem = r.serials[i]
@@ -2861,7 +3036,7 @@ async function handleCreateBL() {
           costPrice: Number(r.unitPrice),
           paymentStatus: form.value.paidAmount >= computedGrandTotal.value ? 'Paid' : 'Pending',
           hsnCode: targetProduct.hsnCode || '9018.9000',
-          taxRatio: r.taxRate || 18,
+          taxRatio: r.taxRate !== undefined && r.taxRate !== null && r.taxRate !== '' ? Number(r.taxRate) : 0,
           salePrice: targetProduct.sellingPrice || 0
         }
 
@@ -2919,6 +3094,9 @@ async function handleCreateBL() {
           supplier: partyName,
           supplierName: partyName,
           companyName: partyName,
+          customer: primaryCustomer,
+          customerName: primaryCustomer,
+          customers: headerCustomers,
           shipmentDetails: form.value.shipmentDetails || `${branchName} Inbound Warehouse Consignment`,
           destinationCity: branchName,
           branch: branchName,
@@ -2975,6 +3153,9 @@ async function handleCreateBL() {
       blDate: blDate,
       companyName: partyName,
       supplierName: partyName,
+      customer: primaryCustomer,
+      customerName: primaryCustomer,
+      customers: headerCustomers,
       shipmentDetails: form.value.shipmentDetails || `${branchName} Inbound Warehouse Consignment`,
       destinationCity: branchName,
       branch: branchName,

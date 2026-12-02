@@ -948,9 +948,12 @@ app.post('/api/containers', async (req, res) => {
       serialNumbers: sanitizedSerialNumbers
     }
 
+    const containerCustomer = req.body.customerName || req.body.customer || ''
     const containerFilter = req.body.id
       ? { id: req.body.id }
-      : { containerNo: containerNo, supplierName: req.body.supplierName || companyName }
+      : containerCustomer
+        ? { containerNo: containerNo, supplierName: req.body.supplierName || companyName, customerName: containerCustomer }
+        : { containerNo: containerNo, supplierName: req.body.supplierName || companyName }
 
     const container = await Container.findOneAndUpdate(
       containerFilter,
