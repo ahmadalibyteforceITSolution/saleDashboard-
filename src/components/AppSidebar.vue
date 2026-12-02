@@ -18,10 +18,15 @@
           <span class="brand-subtitle">ENTERPRISE SYSTEM</span>
         </div>
       </div>
-      <button class="btn-collapse" @click="toggleCollapse" title="Toggle Sidebar">
-        <ChevronLeft v-if="!isCollapsed" :size="18" />
-        <ChevronRight v-else :size="18" />
-      </button>
+      <div class="header-actions">
+        <button class="btn-collapse" @click="toggleCollapse" title="Toggle Sidebar">
+          <ChevronLeft v-if="!isCollapsed" :size="18" />
+          <ChevronRight v-else :size="18" />
+        </button>
+        <button class="btn-mobile-close" @click="uiStore.closeMobileSidebar" title="Close Menu" aria-label="Close Sidebar">
+          <X :size="18" />
+        </button>
+      </div>
     </div>
 
     <!-- Navigation Links -->
@@ -673,7 +678,7 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import { useDataStore } from '@/stores/dataStore'
@@ -710,7 +715,8 @@ import {
   RefreshCw,
   Wrench,
   ArchiveRestore,
-  Zap
+  Zap,
+  X
 } from 'lucide-vue-next'
 import { computed } from 'vue'
 
@@ -910,7 +916,43 @@ watch(() => route.path, () => {
   }
 })
 
+function handleViewportResize() {
+  const mobile = window.innerWidth <= 1024
+  if (mobile) {
+    isCollapsed.value = false
+  } else if (uiStore.isMobileSidebarOpen) {
+    uiStore.closeMobileSidebar()
+  }
+}
+
+function handleEscapeKey(e) {
+  if (e.key === 'Escape' && uiStore.isMobileSidebarOpen) {
+    uiStore.closeMobileSidebar()
+  }
+}
+
+watch(() => uiStore.isMobileSidebarOpen, (isOpen) => {
+  if (isOpen) {
+    isCollapsed.value = false
+  }
+})
+
+onMounted(() => {
+  handleViewportResize()
+  window.addEventListener('resize', handleViewportResize)
+  window.addEventListener('keydown', handleEscapeKey)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleViewportResize)
+  window.removeEventListener('keydown', handleEscapeKey)
+})
+
 function toggleCollapse() {
+  if (window.innerWidth <= 1024) {
+    uiStore.closeMobileSidebar()
+    return
+  }
   isCollapsed.value = !isCollapsed.value
 }
 
@@ -923,7 +965,7 @@ async function handleLogout() {
 
 <style scoped>
 .sidebar {
-  width: 280px;
+  width: 268px;
   background: var(--bg-dark-800);
   border-right: 1px solid var(--border-color);
   display: flex;
@@ -933,30 +975,54 @@ async function handleLogout() {
   flex-shrink: 0;
   position: relative;
   z-index: 100;
-  transition: var(--transition-normal);
+  transition: width 0.22s cubic-bezier(0.4, 0, 0.2, 1), transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
 }
 
 .sidebar.collapsed {
-  width: 84px;
+  width: 76px;
 }
 
 .sidebar-header {
-  padding: 0.85rem 1rem;
+  padding: 0.85rem 0.9rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.5rem;
   border-bottom: 1px solid var(--border-line);
+  flex-shrink: 0;
+}
+
+.sidebar.collapsed .sidebar-header {
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.75rem 0.5rem;
+  gap: 0.5rem;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
 }
 
 .logo-box {
   display: flex;
   align-items: center;
-  gap: 0.85rem;
+  gap: 0.7rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.sidebar.collapsed .logo-box {
+  flex: 0 0 auto;
+  justify-content: center;
 }
 
 .logo-icon {
-  width: 42px;
-  height: 42px;
+  width: 38px;
+  height: 38px;
   border-radius: var(--radius-md);
   background: linear-gradient(135deg, var(--primary), var(--secondary));
   display: flex;
@@ -964,31 +1030,38 @@ async function handleLogout() {
   justify-content: center;
   color: white;
   box-shadow: 0 4px 14px var(--primary-glow);
+  flex-shrink: 0;
 }
 
 .logo-text {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .brand-title {
   font-family: var(--font-heading);
   font-weight: 800;
-  font-size: 1.3rem;
-  letter-spacing: 0.06em;
+  font-size: 0.92rem;
+  letter-spacing: 0.02em;
   color: var(--text-main);
-  line-height: 1;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .brand-subtitle {
-  font-size: 0.65rem;
+  font-size: 0.62rem;
   font-weight: 800;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   color: var(--primary);
-  margin-top: 3px;
+  margin-top: 2px;
+  white-space: nowrap;
 }
 
-.btn-collapse {
+.btn-collapse,
+.btn-mobile-close {
   background: rgba(15, 23, 42, 0.06);
   border: 1px solid var(--border-color);
   color: var(--text-subtle);
@@ -1000,13 +1073,20 @@ async function handleLogout() {
   justify-content: center;
   cursor: pointer;
   transition: var(--transition-fast);
+  flex-shrink: 0;
 }
 
-[data-theme="dark"] .btn-collapse {
+.btn-mobile-close {
+  display: none;
+}
+
+[data-theme="dark"] .btn-collapse,
+[data-theme="dark"] .btn-mobile-close {
   background: rgba(255, 255, 255, 0.06);
 }
 
-.btn-collapse:hover {
+.btn-collapse:hover,
+.btn-mobile-close:hover {
   color: #ffffff;
   background: var(--primary);
 }
@@ -1053,8 +1133,27 @@ async function handleLogout() {
   flex-direction: column;
   gap: 0.15rem;
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
+}
+
+.sidebar.collapsed .sidebar-nav {
+  padding: 0.5rem 0.45rem;
+  align-items: center;
+}
+
+.sidebar.collapsed .nav-item {
+  justify-content: center !important;
+  padding: 0.55rem 0 !important;
+  gap: 0 !important;
+}
+
+.sidebar.collapsed .nav-icon {
+  margin: 0 auto;
 }
 
 .nav-section-title {
@@ -1116,13 +1215,15 @@ async function handleLogout() {
 
 .sidebar-footer {
   padding: 0.75rem;
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
   border-top: 1px solid var(--border-line);
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
+  flex-shrink: 0;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1025px) {
   .sidebar-footer {
     display: none !important;
   }
@@ -1352,16 +1453,23 @@ async function handleLogout() {
   color: #b91c1c !important;
 }
 
+@media (min-width: 1025px) and (max-width: 1280px) {
+  .sidebar {
+    width: 232px;
+  }
+  .sidebar.collapsed {
+    width: 72px;
+  }
+}
+
 @media (max-width: 1024px) {
   .sidebar-mobile-backdrop {
     display: block;
     position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(3, 7, 18, 0.7);
+    inset: 0;
+    background: rgba(3, 7, 18, 0.65);
     backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
     z-index: 998;
   }
 
@@ -1369,19 +1477,31 @@ async function handleLogout() {
     position: fixed;
     top: 0;
     left: 0;
+    bottom: 0;
     height: 100vh;
+    height: 100dvh;
     z-index: 999;
     transform: translateX(-100%);
-    box-shadow: var(--shadow-lg);
-    width: 260px !important;
+    visibility: hidden;
+    pointer-events: none;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    width: min(285px, 85vw) !important;
+    max-width: 85vw;
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.25s ease;
   }
 
   .sidebar.mobile-open {
     transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
   }
 
   .btn-collapse {
-    display: none;
+    display: none !important;
+  }
+
+  .btn-mobile-close {
+    display: flex !important;
   }
 }
 </style>
