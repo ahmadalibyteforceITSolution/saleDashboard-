@@ -503,7 +503,7 @@
               <input v-model="paymentInForm.customer" list="payment-in-party-list" type="text" placeholder="Type or select customer..." class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-bold text-xs focus:outline-none focus:border-emerald-500 shadow-sm" required />
               <datalist id="payment-in-party-list">
                 <option v-for="c in dataStore.customers" :key="c.name" :value="c.name">
-                  {{ c.name }} (Bal: PKR {{ (c.balance || 0).toLocaleString() }})
+                  {{ c.name }} ({{ getPartyLiveBalance(c.name, c.balance).label }})
                 </option>
               </datalist>
             </div>
@@ -647,7 +647,18 @@
                   <div class="font-bold text-slate-900 dark:text-white truncate">{{ c.name }}</div>
                   <div v-if="c.phone||c.city" class="text-[10px] text-slate-500 dark:text-slate-400 truncate">{{ c.phone }}{{ c.city ? ' · '+c.city : '' }}</div>
                 </div>
-                <span v-if="c.balance" class="text-[9px] font-mono text-slate-500">Bal: {{ Number(c.balance).toLocaleString() }}</span>
+                <span
+                  :class="[
+                    'text-[10px] font-mono font-bold shrink-0',
+                    getPartyLiveBalance(c.name, c.balance).kind === 'payable'
+                      ? 'text-rose-600 dark:text-rose-400'
+                      : getPartyLiveBalance(c.name, c.balance).kind === 'receivable'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-slate-400'
+                  ]"
+                >
+                  {{ getPartyLiveBalance(c.name, c.balance).label }}
+                </span>
               </div>
             </div>
           </div>
@@ -1103,7 +1114,21 @@
                   <div class="font-bold text-slate-900 dark:text-white truncate">{{ s.name || s }}</div>
                   <div v-if="s.phone||s.city" class="text-[10px] text-slate-500 dark:text-slate-400 truncate">{{ s.phone }}{{ s.city ? ' · '+s.city : '' }}</div>
                 </div>
-                <span v-if="s.type" class="text-[9px] font-mono text-cyan-600 dark:text-cyan-400">{{ s.type }}</span>
+                <div class="flex flex-col items-end gap-0.5 shrink-0">
+                  <span
+                    :class="[
+                      'text-[10px] font-mono font-bold',
+                      getPartyLiveBalance(s.name || s, s.balance).kind === 'payable'
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : getPartyLiveBalance(s.name || s, s.balance).kind === 'receivable'
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-slate-400'
+                    ]"
+                  >
+                    {{ getPartyLiveBalance(s.name || s, s.balance).label }}
+                  </span>
+                  <span v-if="s.type" class="text-[9px] font-mono text-cyan-600 dark:text-cyan-400">{{ s.type }}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -1555,7 +1580,7 @@
                 <input v-model="partyTransferForm.fromParty" list="p2p-from-list" type="text" placeholder="Select source party..." class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-bold text-xs focus:outline-none focus:border-blue-500 shadow-sm" required />
                 <datalist id="p2p-from-list">
                   <option v-for="c in dataStore.customers" :key="c.name" :value="c.name">
-                    {{ c.name }} (Bal: PKR {{ (c.balance || 0).toLocaleString() }})
+                    {{ c.name }} ({{ getPartyLiveBalance(c.name, c.balance).label }})
                   </option>
                 </datalist>
               </div>
@@ -1564,7 +1589,7 @@
                 <input v-model="partyTransferForm.toParty" list="p2p-to-list" type="text" placeholder="Select destination party..." class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-bold text-xs focus:outline-none focus:border-blue-500 shadow-sm" required />
                 <datalist id="p2p-to-list">
                   <option v-for="c in dataStore.customers" :key="c.name" :value="c.name">
-                    {{ c.name }} (Bal: PKR {{ (c.balance || 0).toLocaleString() }})
+                    {{ c.name }} ({{ getPartyLiveBalance(c.name, c.balance).label }})
                   </option>
                 </datalist>
               </div>
@@ -2257,10 +2282,40 @@ function toggleSrSerialUnit(unit) {
   saleReturnForm.value.refundAmount = saleReturnTotalAmount.value
 }
 
+function getPartyLiveBalance(partyName, fallbackBal = 0) {
+  const name = String(partyName || '').trim()
+  if (!name) return { amount: 0, label: 'Bal: PKR 0', kind: 'zero' }
+  const ledgerData = dataStore.getCustomerLedger(name)
+  const receivable = Number(ledgerData?.outstandingBalance || 0)
+  const payableSummary = dataStore.getSupplierPayableSummary(name)
+  const payable = Number(payableSummary?.payableBalance || 0)
+  if (receivable > 0 || payable > 0) {
+    const net = receivable - payable
+    if (net > 0) return { amount: net, label: `Bal: PKR ${net.toLocaleString()}`, kind: 'receivable' }
+    if (net < 0) return { amount: Math.abs(net), label: `Payable: PKR ${Math.abs(net).toLocaleString()}`, kind: 'payable' }
+    return { amount: 0, label: 'Bal: PKR 0', kind: 'zero' }
+  }
+  const fb = Number(fallbackBal || 0)
+  if (fb > 0) return { amount: fb, label: `Bal: PKR ${fb.toLocaleString()}`, kind: 'receivable' }
+  if (fb < 0) return { amount: Math.abs(fb), label: `Payable: PKR ${Math.abs(fb).toLocaleString()}`, kind: 'payable' }
+  return { amount: 0, label: 'Bal: PKR 0', kind: 'zero' }
+}
+
 const filteredSrCustomers = computed(() => {
   const raw = String(saleReturnForm.value.customer || '').trim()
   const q = raw.replace(/\s+/g, ' ').toLowerCase()
-  const list = dataStore.customers || []
+  const map = new Map()
+  ;(dataStore.customers || []).forEach(c => {
+    const n = String(c?.name || '').trim()
+    if (n && !map.has(n.toLowerCase())) map.set(n.toLowerCase(), c)
+  })
+  ;(dataStore.salesInvoices || []).forEach(inv => {
+    const n = String(inv.customer || inv.customerName || '').trim()
+    if (n && !map.has(n.toLowerCase())) {
+      map.set(n.toLowerCase(), { name: n, phone: inv.customerPhone || '', city: inv.branch || '', balance: 0 })
+    }
+  })
+  const list = Array.from(map.values())
   if (!q) return list
   return list.filter(c => {
     const cName = String(c.name || '').replace(/\s+/g, ' ').toLowerCase()
@@ -2568,13 +2623,19 @@ const filteredPurchaseReturnSuppliers = computed(() => {
   const combined = [...(dataStore.suppliers || []), ...(dataStore.customers || [])]
   const seen = new Set()
   const unique = []
-  combined.forEach(s => {
-    const sName = String(s.name || s).trim()
-    if (sName && !seen.has(sName)) {
-      seen.add(sName)
-      unique.push(s)
+  const addParty = (objOrName, fallbackType = 'Supplier') => {
+    const sName = String(typeof objOrName === 'string' ? objOrName : (objOrName?.name || objOrName?.companyName || '')).trim()
+    if (sName && !seen.has(sName.toLowerCase())) {
+      seen.add(sName.toLowerCase())
+      unique.push(typeof objOrName === 'object' && objOrName ? objOrName : { name: sName, type: fallbackType })
     }
+  }
+  combined.forEach(s => addParty(s, 'Supplier'))
+  ;(dataStore.blList || []).forEach(bl => {
+    addParty(bl.supplierName || bl.supplier || bl.companyName, 'Supplier')
+    ;(bl.items || []).forEach(it => addParty(it.customer || it.customerName, 'Supplier'))
   })
+  ;(dataStore.purchaseOrders || []).forEach(po => addParty(po.supplier || po.supplierName || po.companyName, 'Supplier'))
   if (!q) return unique
   return unique.filter(s => {
     const sName = String(s.name || s).replace(/\s+/g, ' ').toLowerCase()
