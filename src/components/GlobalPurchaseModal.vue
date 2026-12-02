@@ -126,12 +126,13 @@
                 <thead>
                   <tr class="bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-400 uppercase text-[11px] font-black tracking-wider border-b border-slate-200 dark:border-slate-800">
                     <th class="py-2.5 px-2 w-8 text-center">#</th>
-                    <th class="py-2.5 px-2.5 w-[38%]">ITEM / EQUIPMENT PRODUCT</th>
-                    <th class="py-2.5 px-2 w-[18%] text-center">SERIAL NUM & MACHINE CODE</th>
+                    <th class="py-2.5 px-2.5 w-[31%]">ITEM / EQUIPMENT PRODUCT</th>
+                    <th class="py-2.5 px-2 w-[16%]">CUSTOMER (ROW)</th>
+                    <th class="py-2.5 px-2 w-[15%] text-center">SERIAL NUM & MACHINE CODE</th>
                     <th class="py-2.5 px-1.5 w-[7%] text-center">QTY</th>
-                    <th class="py-2.5 px-2 w-[15%] text-center">PURCHASE PRICE (PKR)</th>
+                    <th class="py-2.5 px-2 w-[13%] text-center">PURCHASE PRICE (PKR)</th>
                     <th class="py-2.5 px-1.5 w-[8%] text-center">TAX (%)</th>
-                    <th class="py-2.5 px-2 w-[11%] text-right">AMOUNT (PKR)</th>
+                    <th class="py-2.5 px-2 w-[10%] text-right">AMOUNT (PKR)</th>
                     <th class="py-2.5 px-1 w-7 text-center"></th>
                   </tr>
                 </thead>
@@ -186,9 +187,9 @@
                             <input
                               v-model="row.productSearchText"
                               type="text"
-                              @focus="activePurchaseComboboxIndex = index"
-                              @click="activePurchaseComboboxIndex = index"
-                              @input="activePurchaseComboboxIndex = index"
+                              @focus="activePurchaseComboboxIndex = (row.productSearchText || '').trim() ? index : null"
+                              @click="activePurchaseComboboxIndex = (row.productSearchText || '').trim() ? index : null"
+                              @input="activePurchaseComboboxIndex = (row.productSearchText || '').trim() ? index : null"
                               placeholder="Type or search equipment by name, SKU..."
                               autocomplete="off"
                               style="border: none !important; outline: none !important; box-shadow: none !important; background: transparent !important; padding: 0 !important; min-height: auto !important; height: auto !important; font-size: 12px !important;"
@@ -205,16 +206,16 @@
                             </button>
                             <button
                               type="button"
-                              @click.stop="activePurchaseComboboxIndex = activePurchaseComboboxIndex === index ? null : index"
+                              @click.stop="activePurchaseComboboxIndex = (activePurchaseComboboxIndex !== index && (row.productSearchText || '').trim()) ? index : null"
                               class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
                             >
-                              <ChevronDown :size="14" :class="{ 'rotate-180': activePurchaseComboboxIndex === index }" class="transition-transform" />
+                              <ChevronDown :size="14" :class="{ 'rotate-180': activePurchaseComboboxIndex === index && (row.productSearchText || '').trim() }" class="transition-transform" />
                             </button>
                           </div>
 
-                          <!-- Floating Searchable Results Dropdown -->
+                          <!-- Floating Searchable Results Dropdown (Only shows when user types) -->
                           <div
-                            v-if="activePurchaseComboboxIndex === index"
+                            v-if="activePurchaseComboboxIndex === index && (row.productSearchText || '').trim().length > 0"
                             class="absolute left-0 top-full mt-1.5 z-[99999] bg-white dark:bg-[#0f172a] border-2 border-teal-500 rounded-xl shadow-2xl max-h-72 overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800 text-left w-full min-w-[420px]"
                             style="box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45); z-index: 99999 !important;"
                           >
@@ -234,18 +235,15 @@
                                 </div>
                               </div>
                               <div class="text-right shrink-0 flex flex-col items-end gap-0.5">
-                                <span :class="['badge text-[9px] font-mono py-0.2 px-1.5 font-bold', (p.stockQty || 0) > 0 ? 'badge-info' : 'badge-neutral']">
-                                  {{ p.stockQty || 0 }} in Stock
-                                </span>
-                                <span class="text-slate-500 dark:text-slate-400 font-mono text-[9px]">
-                                  Purchase: PKR {{ Number(p.costPrice || 0).toLocaleString() }} • Sale: PKR {{ Number(p.sellingPrice || p.salePrice || 0).toLocaleString() }}
+                                <span :class="['badge text-[9px] font-mono py-0.2 px-1.5 font-bold', getPurchaseBranchStock(p) > 0 ? 'badge-info' : 'badge-neutral']">
+                                  {{ getPurchaseBranchStock(p) }} in Stock
                                 </span>
                               </div>
                             </div>
 
                             <div v-if="getFilteredPurchaseProducts(row.productSearchText).length === 0" class="p-3 text-center space-y-1.5">
                               <div class="text-xs text-slate-500 dark:text-slate-400 italic">
-                                No equipment found for "{{ row.productSearchText }}"
+                                No in-stock equipment in {{ form.branch }} matching "{{ row.productSearchText }}"
                               </div>
                               <button
                                 type="button"
@@ -264,10 +262,7 @@
                               {{ (row.productObj || getPurchaseRowProduct(row)).sku }}
                             </span>
                             <span class="badge badge-info text-[9px] font-mono py-0.2 px-1.5 font-bold">
-                              {{ (row.productObj || getPurchaseRowProduct(row)).stockQty !== undefined ? (row.productObj || getPurchaseRowProduct(row)).stockQty : 0 }} in Stock
-                            </span>
-                            <span class="text-slate-500 dark:text-slate-400 font-mono text-[9px] ml-auto">
-                              Purchase: PKR {{ Number((row.productObj || getPurchaseRowProduct(row)).costPrice || 0).toLocaleString() }} • Sale: PKR {{ Number((row.productObj || getPurchaseRowProduct(row)).sellingPrice || (row.productObj || getPurchaseRowProduct(row)).salePrice || 0).toLocaleString() }}
+                              {{ getPurchaseBranchStock(row.productObj || getPurchaseRowProduct(row)) }} in Stock
                             </span>
                           </div>
                         </div>
@@ -284,17 +279,41 @@
                             v-model="row.newPartCategory"
                             class="bg-slate-50 dark:bg-slate-950 border border-amber-300 dark:border-amber-500/60 rounded-lg px-2.5 py-1.5 text-amber-700 dark:text-amber-300 font-bold text-xs focus:outline-none min-h-[34px] cursor-pointer"
                           >
-                            <option value="Ultrasound Machines">Ultrasound Machines</option>
-                            <option value="X-Ray & Radiology">X-Ray & Radiology</option>
-                            <option value="Patient Monitors">Patient Monitors</option>
-                            <option value="Surgical Devices">Surgical Devices</option>
-                            <option value="Endoscopy Systems">Endoscopy Systems</option>
-                            <option value="CT & MRI Imaging">CT & MRI Imaging</option>
-                            <option value="Laboratory Equipment">Laboratory Equipment</option>
-                            <option value="Parts & Accessories">Parts & Accessories</option>
-                            <option value="Consumables & Supplies">Consumables & Supplies</option>
+                            <option value="">Select Category (Optional)</option>
+                            <option v-for="cat in dataStore.productCategories" :key="cat" :value="cat">{{ cat }}</option>
                           </select>
                         </div>
+                      </div>
+                    </td>
+
+                    <!-- Column 2.5: Row Customer / Party (Optional per-row customer for shared BL) -->
+                    <td class="py-2 px-2">
+                      <div class="space-y-1">
+                        <div class="flex items-center justify-between">
+                          <span class="text-[10px] text-slate-400 font-semibold uppercase">Customer</span>
+                          <button
+                            type="button"
+                            @click="openAddPartyForRow(index)"
+                            class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-0.5 cursor-pointer"
+                            title="Add New Customer / Party for this Row"
+                          >
+                            <Plus :size="10" />
+                            <span>Add Customer</span>
+                          </button>
+                        </div>
+                        <input
+                          v-model="row.customer"
+                          type="text"
+                          list="global-purchase-row-customers"
+                          placeholder="Select / type customer..."
+                          autocomplete="off"
+                          class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1.5 text-slate-900 dark:text-white font-semibold text-xs focus:border-teal-500 focus:outline-none min-h-[34px]"
+                        />
+                        <datalist id="global-purchase-row-customers">
+                          <option v-for="c in allRowCustomers" :key="c.name" :value="c.name">
+                            {{ c.name }} ({{ c.branch || 'Global' }})
+                          </option>
+                        </datalist>
                       </div>
                     </td>
 
@@ -352,9 +371,8 @@
                       <input
                         v-model.number="row.qty"
                         type="number"
-                        min="1"
+                        min="0"
                         max="1000"
-                        required
                         @input="onQtyChange(row)"
                         class="w-full text-center bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-1 py-1.5 text-slate-900 dark:text-white font-mono font-bold text-xs focus:border-teal-500 focus:outline-none min-h-[34px]"
                       />
@@ -1278,15 +1296,8 @@
                   v-model="newProductObj.category"
                   class="w-full rounded-lg px-3.5 py-2.5 bg-slate-50 dark:bg-[#1e293b] text-slate-900 dark:text-white font-bold text-xs border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-teal-500 cursor-pointer"
                 >
-                  <option value="Ultrasound Machines">Ultrasound Machines</option>
-                  <option value="Laser Systems">Laser Systems</option>
-                  <option value="X-Ray & Radiology">X-Ray & Radiology</option>
-                  <option value="Patient Monitors">Patient Monitors</option>
-                  <option value="Cardiology Equipment">Cardiology Equipment</option>
-                  <option value="Surgical Equipment">Surgical Equipment</option>
-                  <option value="Neonatal Care Equipment">Neonatal Care Equipment</option>
-                  <option value="Hospital Furniture">Hospital Furniture</option>
-                  <option value="General Equipment">General Equipment</option>
+                  <option value="">Select Category (Optional)</option>
+                  <option v-for="cat in dataStore.productCategories" :key="cat" :value="cat">{{ cat }}</option>
                 </select>
               </div>
             </div>
@@ -1406,13 +1417,13 @@ const showAddProductModal = ref(false)
 const activeProductRowIndex = ref(0)
 const newProductObj = ref({
   name: '',
-  category: 'Ultrasound Machines',
+  category: '',
   sku: '',
-  costPrice: 450000,
-  sellingPrice: 650000,
-  stockQty: 1,
-  minStock: 2,
-  hsnCode: '9018.1200',
+  costPrice: '',
+  sellingPrice: '',
+  stockQty: '',
+  minStock: '',
+  hsnCode: '',
   barcode: ''
 })
 
@@ -1420,13 +1431,13 @@ function openAddProductModal(index = 0) {
   activeProductRowIndex.value = index
   newProductObj.value = {
     name: '',
-    category: 'Ultrasound Machines',
+    category: '',
     sku: `SKU-${Date.now().toString().slice(-4)}`,
-    costPrice: 450000,
-    sellingPrice: 650000,
-    stockQty: 1,
-    minStock: 2,
-    hsnCode: '9018.1200',
+    costPrice: '',
+    sellingPrice: '',
+    stockQty: '',
+    minStock: '',
+    hsnCode: '',
     barcode: ''
   }
   showAddProductModal.value = true
@@ -1448,13 +1459,13 @@ function handleSaveNewProduct() {
     category: newProductObj.value.category || 'General Equipment',
     sku: newProductObj.value.sku || `SKU-${Date.now().toString().slice(-4)}`,
     barcode: newProductObj.value.barcode || '',
-    hsnCode: newProductObj.value.hsnCode || '9018.9000',
+    hsnCode: newProductObj.value.hsnCode || '',
     allocationCity: targetBranch,
     allocationCities: [targetBranch],
     costPrice: Number(newProductObj.value.costPrice) || 0,
     sellingPrice: Number(newProductObj.value.sellingPrice) || 0,
-    stockQty: 0,
-    minStock: Number(newProductObj.value.minStock) || 2,
+    stockQty: Number(newProductObj.value.stockQty) || 0,
+    minStock: Number(newProductObj.value.minStock) || 0,
     image: 'https://images.unsplash.com/photo-1516549655169-df83a0774514?auto=format&fit=crop&w=300&q=80'
   }
 
@@ -1527,6 +1538,7 @@ const isSupplierDropdownOpen = ref(false)
 const supplierSearchQuery = ref('')
 const showAddSupplierModal = ref(false)
 const isSavingSupplier = ref(false)
+const addPartyTargetRowIndex = ref(null)
 const newSupplierObj = ref({
   name: '',
   type: 'Supplier / Exporter (Creditor)',
@@ -1537,6 +1549,21 @@ const newSupplierObj = ref({
   openingBalance: 0,
   address: ''
 })
+
+function openAddPartyForRow(rowIndex) {
+  addPartyTargetRowIndex.value = rowIndex
+  newSupplierObj.value = {
+    name: '',
+    type: 'Customer (Debtor)',
+    branch: form.value.branch || authStore.userBranch || 'Peshawar',
+    phone: '',
+    email: '',
+    creditLimit: 1000000,
+    openingBalance: 0,
+    address: ''
+  }
+  showAddSupplierModal.value = true
+}
 
 // ── Barcode Scanner Modal State ──
 const showScannerModal = ref(false)
@@ -1694,32 +1721,17 @@ watch(() => uiStore.showGlobalPurchaseModal, (isOpen) => {
             }
           }
 
-          // If still empty and qty > 0, auto-generate sequential serials
-          if (itemSerials.length === 0 && qty > 0) {
-            const rawPrefix = ((it.sku || it.productCode || prod?.sku || it.name || 'WD').replace(/[^A-Za-z0-9]/g, '').slice(0, 6) || 'WD').toUpperCase() + '-35'
-            const match = rawPrefix.match(/^(.*?)(\d+)$/)
-            for (let k = 0; k < qty; k++) {
-              let mCode = ''
-              if (match) {
-                mCode = `${match[1]}${String(parseInt(match[2], 10) + k).padStart(match[2].length, '0')}`
-              } else {
-                mCode = `${rawPrefix}-${k + 1}`
-              }
-              const sCode = String(1001 + k)
-              itemSerials.push({ serialCode: sCode, machineCode: mCode })
-            }
-          }
-
           return {
             id: `row_${Date.now()}_${idx}`,
             productId: prod?.id || it.productId || '',
             productObj: prod || null,
             productSearchText: prod?.name || it.name || it.productName || '',
             productName: prod?.name || it.name || it.productName || '',
+            customer: it.customer || it.customerName || '',
             isNewPart: false,
             newPartName: '',
             newPartSku: '',
-            newPartCategory: prod?.category || 'Ultrasound Machines',
+            newPartCategory: prod?.category || '',
             newPartSellingPrice: Number(it.salePrice || it.sellingPrice || prod?.sellingPrice || (unitPrice * 1.35)),
             newPartMinStock: 2,
             qty,
@@ -1740,8 +1752,8 @@ watch(() => uiStore.showGlobalPurchaseModal, (isOpen) => {
           (edit.productCode && p.sku === edit.productCode) ||
           (edit.productName && p.name && p.name.trim().toLowerCase() === edit.productName.trim().toLowerCase())
         ) || dataStore.products?.[0]
-        const qty = Number(edit.totalUnits || edit.quantity || 5)
-        const unitPrice = Number(edit.purchaseCost ? (edit.purchaseCost / qty) : (prod?.costPrice || 450000))
+        const qty = Number(edit.totalUnits || edit.quantity || 0)
+        const unitPrice = Number(edit.purchaseCost && qty > 0 ? (edit.purchaseCost / qty) : (prod?.costPrice || 0))
         
         let serialsList = []
         if (edit.serialNumbers && edit.serialNumbers.length > 0) {
@@ -1759,33 +1771,18 @@ watch(() => uiStore.showGlobalPurchaseModal, (isOpen) => {
           }
         }
 
-        // Auto-generate if still empty and qty > 0
-        if (serialsList.length === 0 && qty > 0) {
-          const rawPrefix = ((edit.productCode || prod?.sku || 'WD').replace(/[^A-Za-z0-9]/g, '').slice(0, 6) || 'WD').toUpperCase() + '-35'
-          const match = rawPrefix.match(/^(.*?)(\d+)$/)
-          for (let k = 0; k < qty; k++) {
-            let mCode = ''
-            if (match) {
-              mCode = `${match[1]}${String(parseInt(match[2], 10) + k).padStart(match[2].length, '0')}`
-            } else {
-              mCode = `${rawPrefix}-${k + 1}`
-            }
-            const sCode = String(1001 + k)
-            serialsList.push({ serialCode: sCode, machineCode: mCode })
-          }
-        }
-
         rows.value = [{
           id: `row_${Date.now()}`,
           productId: prod?.id || '',
           productObj: prod || null,
           productSearchText: prod?.name || edit.productName || '',
           productName: prod?.name || edit.productName || '',
+          customer: edit.customer || edit.customerName || '',
           isNewPart: false,
           newPartName: '',
           newPartSku: '',
-          newPartCategory: prod?.category || 'Ultrasound Machines',
-          newPartSellingPrice: prod?.sellingPrice || 650000,
+          newPartCategory: prod?.category || '',
+          newPartSellingPrice: prod?.sellingPrice || 0,
           newPartMinStock: 2,
           qty,
           unitPrice,
@@ -1823,10 +1820,11 @@ watch(() => uiStore.showGlobalPurchaseModal, (isOpen) => {
           productId: '',
           productSearchText: '',
           productObj: null,
+          customer: '',
           isNewPart: false,
           newPartName: '',
           newPartSku: '',
-          newPartCategory: 'Ultrasound Machines',
+          newPartCategory: '',
           newPartSellingPrice: 0,
           newPartMinStock: 0,
           qty: 0,
@@ -1951,7 +1949,12 @@ async function handleSaveNewSupplier() {
     isSavingSupplier.value = false
   }
 
-  form.value.supplier = sName
+  if (addPartyTargetRowIndex.value !== null && rows.value[addPartyTargetRowIndex.value]) {
+    rows.value[addPartyTargetRowIndex.value].customer = sName
+    addPartyTargetRowIndex.value = null
+  } else {
+    form.value.supplier = sName
+  }
   showAddSupplierModal.value = false
   uiStore.showToast(`Party "${sName}" registered for ${partyBranch}!`, 'success')
   newSupplierObj.value = {
@@ -2034,10 +2037,11 @@ function addRow() {
     productId: '',
     productSearchText: '',
     productObj: null,
+    customer: '',
     isNewPart: false,
     newPartName: '',
     newPartSku: '',
-    newPartCategory: 'Ultrasound Machines',
+    newPartCategory: '',
     newPartSellingPrice: 0,
     newPartMinStock: 0,
     qty: 0,
@@ -2055,17 +2059,42 @@ function removeRow(index) {
   }
 }
 
+const allRowCustomers = computed(() => {
+  const map = new Map()
+  ;(dataStore.customers || []).forEach(c => {
+    if (c?.name) {
+      map.set(c.name.trim().toLowerCase(), { name: c.name.trim(), branch: c.branch || 'Pakistan' })
+    }
+  })
+  return Array.from(map.values())
+})
+
+function getPurchaseBranchStock(product) {
+  if (!product) return 0
+  const branch = form.value.branch || authStore.userBranch || 'Karachi'
+  return dataStore.getProductBranchStock(product, branch)
+}
+
 const allAvailableProducts = computed(() => {
-  const prods = (dataStore.products || []).slice()
-  const parts = (dataStore.workshopSpareParts || []).map(sp => ({
-    id: 'part_' + (sp.partCode || sp.id || sp.partName),
-    name: `⚙️ [SPARE PART] ${sp.partName || sp.name} (${sp.partCode || 'SP'})`,
-    costPrice: Number(sp.purchasePrice || sp.costPrice || sp.unitCost || 0),
-    sellingPrice: Number(sp.sellingPrice || sp.unitCost || 0),
-    stockQty: Number(sp.currentStock ?? sp.stockQty ?? 0),
-    sku: sp.partCode || 'SP',
-    isSparePart: true
-  }))
+  const branch = form.value.branch || authStore.userBranch || 'Karachi'
+  const prods = (dataStore.products || [])
+    .map(p => ({ ...p, stockQty: dataStore.getProductBranchStock(p, branch) }))
+    .filter(p => p.stockQty > 0)
+  const parts = (dataStore.workshopSpareParts || [])
+    .filter(sp => {
+      const spQty = Number(sp.currentStock ?? sp.stockQty ?? 0)
+      return spQty > 0 && dataStore.matchesBranch(sp.branch || sp.allocationCity, branch)
+    })
+    .map(sp => ({
+      id: 'part_' + (sp.partCode || sp.id || sp.partName),
+      name: `⚙️ [SPARE PART] ${sp.partName || sp.name} (${sp.partCode || 'SP'})`,
+      costPrice: Number(sp.purchasePrice || sp.costPrice || sp.unitCost || 0),
+      sellingPrice: Number(sp.sellingPrice || sp.unitCost || 0),
+      stockQty: Number(sp.currentStock ?? sp.stockQty ?? 0),
+      sku: sp.partCode || 'SP',
+      branch: sp.branch || sp.allocationCity,
+      isSparePart: true
+    }))
   return [...prods, ...parts]
 })
 
@@ -2079,8 +2108,9 @@ const activePurchaseComboboxIndex = ref(null)
 
 function getFilteredPurchaseProducts(query) {
   const q = String(query || '').trim().toLowerCase()
-  if (!q) return (allAvailableProducts.value || []).slice(0, 30)
+  if (!q) return []
   return (allAvailableProducts.value || []).filter(p => {
+    if (getPurchaseBranchStock(p) <= 0) return false
     const name = (p.name || '').toLowerCase()
     const sku = (p.sku || '').toLowerCase()
     const cat = (p.category || '').toLowerCase()
@@ -2145,21 +2175,6 @@ function onProductSelect(row) {
 
 function onQtyChange(row) {
   calculateRow(row)
-  const targetQty = Number(row.qty) || 0
-  if (targetQty > 0) {
-    if (!row.serials) row.serials = []
-    if (row.serials.length < targetQty) {
-      const prod = (dataStore.products || []).find(p => p.id === row.productId)
-      const skuClean = ((row.newPartSku || prod?.sku || 'WD').replace(/[^A-Za-z0-9]/g, '').slice(0, 6) || 'WD').toUpperCase() + '-35'
-      const startIdx = row.serials.length
-      for (let i = startIdx; i < targetQty; i++) {
-        row.serials.push({
-          serialCode: String(1001 + i),
-          machineCode: `${skuClean}-${i + 1}`
-        })
-      }
-    }
-  }
 }
 
 function calculateRow(row) {
@@ -2209,6 +2224,8 @@ function handleCameraBarcodeScanned(payload) {
       const cleanCode = code.replace(/^SN-/i, '')
       const mCode = newMachineCodeInputText.value.trim() || calculateMachineCodeForIndex(row.serials.length)
       row.serials.push({ serialCode: cleanCode, machineCode: mCode })
+      row.qty = row.serials.length
+      calculateRow(row)
       updateNextMachineCode()
       uiStore.showToast(`Scanned Serial: ${cleanCode} (Assigned Machine: ${mCode})`, 'success')
     }
@@ -2502,11 +2519,9 @@ function saveSerialModal() {
     commitNewSerial()
   }
   const row = activeSerialRow.value
-  if (row && row.serials && row.serials.length > 0) {
-    if (Number(row.qty || 0) < row.serials.length) {
-      row.qty = row.serials.length
-      calculateRow(row)
-    }
+  if (row) {
+    row.qty = (row.serials || []).length
+    calculateRow(row)
   }
   showSerialModal.value = false
   newSerialInputText.value = ''
@@ -2525,13 +2540,18 @@ function commitNewSerial() {
   const autoMCode = calculateMachineCodeForIndex(row.serials.length)
   const mCode = newMachineCodeInputText.value.trim() || autoMCode
 
-  if (!sCode && !mCode) return
+  if (!sCode) {
+    uiStore.showModal('Serial Number Required', 'Please add serial number before adding unit.', 'warning')
+    return
+  }
 
   // Check if there is an existing unit generated in auto-range with empty serial number
   const emptySerialUnit = row.serials.find(u => !u.serialCode || u.serialCode.trim() === '')
   if (emptySerialUnit && sCode) {
     emptySerialUnit.serialCode = sCode
     if (mCode && !emptySerialUnit.machineCode) emptySerialUnit.machineCode = mCode
+    row.qty = row.serials.length
+    calculateRow(row)
     newSerialInputText.value = ''
     updateNextMachineCode()
     nextTick(() => {
@@ -2541,13 +2561,11 @@ function commitNewSerial() {
   }
 
   const finalMCode = mCode || autoMCode
-  const finalSCode = sCode || ''
+  const finalSCode = sCode
 
   row.serials.push({ serialCode: finalSCode, machineCode: finalMCode })
-  if (row.serials.length > row.qty) {
-    row.qty = row.serials.length
-    calculateRow(row)
-  }
+  row.qty = row.serials.length
+  calculateRow(row)
 
   newSerialInputText.value = ''
   updateNextMachineCode()
@@ -2560,6 +2578,8 @@ function removeSerialItem(idx) {
   const row = activeSerialRow.value
   if (row && row.serials) {
     row.serials.splice(idx, 1)
+    row.qty = row.serials.length
+    calculateRow(row)
     updateNextMachineCode()
   }
 }
@@ -2660,6 +2680,47 @@ async function handleCreateBL() {
     return
   }
   await autoEnsureSupplierExists(form.value.supplier)
+
+  // Validate serial numbers for all rows (No auto-generation!)
+  for (const r of rows.value) {
+    const rowQty = Number(r.qty || 0)
+    if (rowQty <= 0) {
+      uiStore.showModal('Serial Number Required', 'Please add serial number and quantity before saving.', 'warning')
+      return
+    }
+    if (!r.isSparePart) {
+      const validSerials = (r.serials || []).filter(s => String(s?.serialCode || '').trim() !== '')
+      if (validSerials.length === 0 || validSerials.length < rowQty) {
+        uiStore.showModal('Serial Number Required', 'Please add serial number for all items before saving.', 'warning')
+        return
+      }
+    }
+    if (r.customer && r.customer.trim()) {
+      const rowCust = r.customer.trim()
+      const existsCust = (dataStore.customers || []).some(c => (c.name || '').trim().toLowerCase() === rowCust.toLowerCase())
+      if (!existsCust) {
+        const custDoc = {
+          id: `cust_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+          name: rowCust,
+          type: 'Customer (Debtor)',
+          category: 'REGULAR',
+          branch: form.value.branch || authStore.userBranch || 'Karachi',
+          baseCreditLimit: 2000000,
+          creditLimit: 2000000,
+          balance: 0,
+          openingBalance: 0
+        }
+        dataStore.customers.unshift(custDoc)
+        try {
+          fetch('/api/customers', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(custDoc)
+          }).catch(() => {})
+        } catch (e) {}
+      }
+    }
+  }
 
   try {
     const generatedSerialsList = []
@@ -2770,25 +2831,15 @@ async function handleCreateBL() {
 
       if (!targetProduct) continue
 
-      // Serials for this row
-      const rowQty = Number(r.qty) || 1
-      const rawPrefix = (serialGenerator.value.machineCodePrefix || 'WD-35').trim()
-      const match = rawPrefix.match(/^(.*?)(\d+)$/)
+      // Serials for this row (strictly manual / entered serials — no auto-generation)
+      const rowQty = Number(r.qty) || 0
+      const rowCustomer = (r.customer || '').trim()
 
       for (let i = 0; i < rowQty; i++) {
         const sItem = r.serials[i]
-        let machineCode = sItem?.machineCode
-        if (!machineCode) {
-          if (match) {
-            const base = match[1]
-            const startNum = parseInt(match[2], 10)
-            const pad = match[2].length
-            machineCode = `${base}${String(startNum + i).padStart(pad, '0')}`
-          } else {
-            machineCode = `${rawPrefix}-${i + 1}`
-          }
-        }
-        const serialCode = sItem?.serialCode || machineCode
+        const machineCode = (sItem?.machineCode || '').trim()
+        const serialCode = (sItem?.serialCode || '').trim()
+        if (!serialCode) continue
 
         const serialDoc = {
           serialCode,
@@ -2805,6 +2856,8 @@ async function handleCreateBL() {
           purchaseDate: blDate,
           blNumber: blNo,
           containerNo: blNo,
+          supplierName: partyName,
+          assignedCustomer: rowCustomer || '',
           costPrice: Number(r.unitPrice),
           paymentStatus: form.value.paidAmount >= computedGrandTotal.value ? 'Paid' : 'Pending',
           hsnCode: targetProduct.hsnCode || '9018.9000',
@@ -2813,7 +2866,7 @@ async function handleCreateBL() {
         }
 
         const existingSerialIdx = (dataStore.serials || []).findIndex(s => 
-          s.serialCode === serialCode || (s.containerNo === blNo && s.machineCode === machineCode)
+          s.serialCode === serialCode || (s.containerNo === blNo && s.supplierName === partyName && machineCode && s.machineCode === machineCode)
         )
         if (existingSerialIdx !== -1) {
           dataStore.serials[existingSerialIdx] = {
@@ -2831,6 +2884,8 @@ async function handleCreateBL() {
         productId: targetProduct.id,
         productName: targetProduct.name,
         sku: targetProduct.sku,
+        customer: rowCustomer,
+        customerName: rowCustomer,
         qty: rowQty,
         unitCost: Number(r.unitPrice)
       })
@@ -2839,6 +2894,8 @@ async function handleCreateBL() {
         productId: targetProduct.id,
         name: targetProduct.name,
         sku: targetProduct.sku,
+        customer: rowCustomer,
+        customerName: rowCustomer,
         quantity: rowQty,
         costPrice: Number(r.unitPrice),
         totalCost: r.amount,
@@ -2903,9 +2960,14 @@ async function handleCreateBL() {
       return
     }
 
-    // Register Container Consignment
+    // Register Container Consignment (unique id so shared BL with different supplier/customer stays distinct)
+    const uniqueSuffix = Date.now().toString().slice(-4)
+    const basePoNo = `PO-${blNo}`
+    const poExists = (dataStore.purchaseOrders || []).some(p => p.poNumber === basePoNo)
+    const resolvedPoNumber = poExists ? `${basePoNo}-${uniqueSuffix}` : basePoNo
+
     const newContainer = {
-      id: `con_${Date.now()}`,
+      id: `con_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
       containerNo: blNo,
       blNumber: blNo,
       invoiceNumber: form.value.invoiceNumber.trim() || `INV-${blNo}`,
@@ -2973,7 +3035,7 @@ async function handleCreateBL() {
 
     // Register Purchase Order (which triggers POST /api/purchases)
     await dataStore.createPurchaseOrder({
-      poNumber: `PO-${blNo}`,
+      poNumber: resolvedPoNumber,
       supplier: partyName,
       allocationCity: branchName,
       branch: branchName,

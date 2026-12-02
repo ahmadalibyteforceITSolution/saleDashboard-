@@ -1001,7 +1001,7 @@ const filteredLogs = computed(() => {
 })
 
 const logsPage = ref(1)
-const logsPageSize = ref(10)
+const logsPageSize = ref(100)
 
 const paginatedLogs = computed(() => {
   const start = (logsPage.value - 1) * logsPageSize.value
@@ -1049,7 +1049,7 @@ const filteredAllocatedProducts = computed(() => {
 })
 
 const allocatedProductsPage = ref(1)
-const allocatedProductsPageSize = ref(10)
+const allocatedProductsPageSize = ref(100)
 
 const paginatedAllocatedProducts = computed(() => {
   const start = (allocatedProductsPage.value - 1) * allocatedProductsPageSize.value
@@ -1061,7 +1061,7 @@ watch(selectedCityFilter, () => {
 })
 
 const reconcilePage = ref(1)
-const reconcilePageSize = ref(10)
+const reconcilePageSize = ref(100)
 
 const paginatedReconciliations = computed(() => {
   const list = dataStore.reconciliationRecords || []
@@ -1070,7 +1070,7 @@ const paginatedReconciliations = computed(() => {
 })
 
 const usersPage = ref(1)
-const usersPageSize = ref(10)
+const usersPageSize = ref(100)
 
 const paginatedUsers = computed(() => {
   const list = allUsersList.value || []

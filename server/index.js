@@ -948,8 +948,12 @@ app.post('/api/containers', async (req, res) => {
       serialNumbers: sanitizedSerialNumbers
     }
 
+    const containerFilter = req.body.id
+      ? { id: req.body.id }
+      : { containerNo: containerNo, supplierName: req.body.supplierName || companyName }
+
     const container = await Container.findOneAndUpdate(
-      { $or: [{ containerNo: containerNo }, { blNumber: containerNo }, { id: req.body.id || 'none' }] },
+      containerFilter,
       containerDoc,
       { upsert: true, new: true, setDefaultsOnInsert: true }
     )
@@ -1197,7 +1201,7 @@ app.post('/api/purchases', async (req, res) => {
       delete poDoc._id
     }
 
-    const queryConditions = [{ poNumber: poNumber }, { blNumber: poNumber }]
+    const queryConditions = [{ poNumber: poNumber, supplier: supplierName }]
     if (req.body.id && req.body.id !== 'none') {
       queryConditions.push({ id: req.body.id })
     }

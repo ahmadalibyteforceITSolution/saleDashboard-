@@ -176,9 +176,9 @@
                               <input
                                 v-model="row.itemDescription"
                                 type="text"
-                                @focus="activeDcComboboxIndex = idx"
-                                @click="activeDcComboboxIndex = idx"
-                                @input="activeDcComboboxIndex = idx"
+                                @focus="activeDcComboboxIndex = (row.itemDescription || '').trim() ? idx : null"
+                                @click="activeDcComboboxIndex = (row.itemDescription || '').trim() ? idx : null"
+                                @input="activeDcComboboxIndex = (row.itemDescription || '').trim() ? idx : null"
                                 placeholder="Search equipment catalog or type name..."
                                 autocomplete="off"
                                 style="border: none !important; outline: none !important; box-shadow: none !important; background: transparent !important; padding: 0 !important; min-height: auto !important; height: auto !important; font-size: 12px !important;"
@@ -192,16 +192,16 @@
                               >✕</button>
                               <button
                                 type="button"
-                                @click.stop="activeDcComboboxIndex = activeDcComboboxIndex === idx ? null : idx"
+                                @click.stop="activeDcComboboxIndex = (activeDcComboboxIndex !== idx && (row.itemDescription || '').trim()) ? idx : null"
                                 class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer shrink-0"
                               >
-                                <ChevronDown :size="14" :class="{ 'rotate-180': activeDcComboboxIndex === idx }" class="transition-transform" />
+                                <ChevronDown :size="14" :class="{ 'rotate-180': activeDcComboboxIndex === idx && (row.itemDescription || '').trim() }" class="transition-transform" />
                               </button>
                             </div>
 
                             <!-- Floating Equipment Suggestions Dropdown -->
                             <div
-                              v-if="activeDcComboboxIndex === idx"
+                              v-if="activeDcComboboxIndex === idx && (row.itemDescription || '').trim().length > 0"
                               class="absolute left-0 top-full mt-1.5 z-[999999] bg-white dark:bg-[#0f172a] border-2 border-teal-500 rounded-xl shadow-2xl max-h-64 overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800 text-left w-full min-w-[380px]"
                               style="box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); z-index: 999999 !important;"
                             >
@@ -814,7 +814,7 @@
                         <input
                           v-model.number="row.qty"
                           type="number"
-                          min="1"
+                          min="0"
                           class="w-16 mx-auto bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1.5 text-slate-900 dark:text-white font-mono font-bold text-xs text-center focus:border-amber-500 focus:outline-none min-h-[36px]"
                         />
                       </td>
@@ -828,7 +828,7 @@
                         />
                       </td>
                       <td class="py-2.5 px-3 text-right font-mono font-bold text-amber-600 dark:text-amber-400 text-xs">
-                        PKR {{ ((row.qty || 1) * (row.unitCost || 0)).toLocaleString() }}
+                        PKR {{ ((Number(row.qty) || 0) * (Number(row.unitCost) || 0)).toLocaleString() }}
                       </td>
                       <td class="py-2.5 px-2 text-center">
                         <button
@@ -1208,9 +1208,9 @@
                               <input
                                 v-model="row.itemDescription"
                                 type="text"
-                                @focus="activePrComboboxIndex = idx"
-                                @click="activePrComboboxIndex = idx"
-                                @input="activePrComboboxIndex = idx"
+                                @focus="activePrComboboxIndex = (row.itemDescription || '').trim() ? idx : null"
+                                @click="activePrComboboxIndex = (row.itemDescription || '').trim() ? idx : null"
+                                @input="activePrComboboxIndex = (row.itemDescription || '').trim() ? idx : null"
                                 placeholder="Search equipment or type name..."
                                 autocomplete="off"
                                 style="border: none !important; outline: none !important; box-shadow: none !important; background: transparent !important; padding: 0 !important; min-height: auto !important; height: auto !important; font-size: 12px !important;"
@@ -1224,16 +1224,16 @@
                               >✕</button>
                               <button
                                 type="button"
-                                @click.stop="activePrComboboxIndex = activePrComboboxIndex === idx ? null : idx"
+                                @click.stop="activePrComboboxIndex = (activePrComboboxIndex !== idx && (row.itemDescription || '').trim()) ? idx : null"
                                 class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer shrink-0"
                               >
-                                <ChevronDown :size="14" :class="{ 'rotate-180': activePrComboboxIndex === idx }" class="transition-transform" />
+                                <ChevronDown :size="14" :class="{ 'rotate-180': activePrComboboxIndex === idx && (row.itemDescription || '').trim() }" class="transition-transform" />
                               </button>
                             </div>
 
                             <!-- Dropdown for Equipment Suggestions -->
                             <div
-                              v-if="activePrComboboxIndex === idx"
+                              v-if="activePrComboboxIndex === idx && (row.itemDescription || '').trim().length > 0"
                               class="absolute left-0 top-full mt-1.5 z-[999999] bg-white dark:bg-[#0f172a] border-2 border-cyan-500 rounded-xl shadow-2xl max-h-64 overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800 text-left w-full min-w-[380px]"
                               style="box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); z-index: 999999 !important;"
                             >
@@ -1247,7 +1247,7 @@
                                   <div class="font-bold text-slate-900 dark:text-white text-xs truncate">{{ p.name }}</div>
                                   <div class="flex items-center gap-2 text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 flex-wrap">
                                     <span v-if="p.sku" class="font-mono font-bold text-cyan-600 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-950/60 px-1 py-0.2 rounded border border-cyan-200 dark:border-cyan-800/40">{{ p.sku }}</span>
-                                    <span v-if="p.costPrice" class="font-mono text-emerald-600 dark:text-emerald-400">Cost: PKR {{ Number(p.costPrice).toLocaleString() }}</span>
+                                    <span class="badge badge-info text-[9px] font-mono py-0.2 px-1.5 font-bold">{{ dataStore.getProductBranchStock(p, purchaseReturnForm.branch) }} in Stock</span>
                                     <span v-if="p.containerNo || p.blNumber" class="text-[9px] font-mono text-purple-600 dark:text-purple-400">BL: {{ p.containerNo || p.blNumber }}</span>
                                   </div>
                                 </div>
@@ -1299,7 +1299,7 @@
                         <input
                           v-model.number="row.qty"
                           type="number"
-                          min="1"
+                          min="0"
                           class="w-16 mx-auto bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1.5 text-slate-900 dark:text-white font-mono font-bold text-xs text-center focus:border-cyan-500 focus:outline-none min-h-[36px]"
                         />
                       </td>
@@ -1317,7 +1317,7 @@
 
                       <!-- Total -->
                       <td class="py-2.5 px-3 text-right font-mono font-bold text-cyan-600 dark:text-cyan-400 text-xs">
-                        PKR {{ ((row.qty || 1) * (row.unitCost || 0)).toLocaleString() }}
+                        PKR {{ ((Number(row.qty) || 0) * (Number(row.unitCost) || 0)).toLocaleString() }}
                       </td>
 
                       <!-- Remove -->
@@ -1848,8 +1848,11 @@ const isDcCustomerDropdownOpen = ref(false)
 const activeDcComboboxIndex = ref(null)
 
 function getFilteredDcProducts(query) {
-  const list = dataStore.products || []
-  if (!query || !query.trim()) return list.slice(0, 50)
+  if (!query || !query.trim()) return []
+  const branch = authStore.userBranch || dataStore.currentActiveBranch || 'All'
+  const list = (dataStore.products || [])
+    .map(p => ({ ...p, stockQty: dataStore.getProductBranchStock(p, branch) }))
+    .filter(p => p.stockQty > 0)
   const q = query.trim().toLowerCase()
   return list.filter(p =>
     (p.name && p.name.toLowerCase().includes(q)) ||
@@ -2218,6 +2221,8 @@ function commitSrSerial() {
       machineCode: m || code
     })
   }
+  activeSrSerialRow.value.qty = activeSrSerialRow.value.serials.length
+  saleReturnForm.value.refundAmount = saleReturnTotalAmount.value
   srNewSerialCode.value = ''
   srNewMachineCode.value = ''
 }
@@ -2225,6 +2230,8 @@ function commitSrSerial() {
 function removeSrSerial(sIdx) {
   if (activeSrSerialRow.value && activeSrSerialRow.value.serials) {
     activeSrSerialRow.value.serials.splice(sIdx, 1)
+    activeSrSerialRow.value.qty = activeSrSerialRow.value.serials.length
+    saleReturnForm.value.refundAmount = saleReturnTotalAmount.value
   }
 }
 
@@ -2246,6 +2253,8 @@ function toggleSrSerialUnit(unit) {
       machineCode: unit.machineCode || unit.serialCode
     })
   }
+  activeSrSerialRow.value.qty = activeSrSerialRow.value.serials.length
+  saleReturnForm.value.refundAmount = saleReturnTotalAmount.value
 }
 
 const filteredSrCustomers = computed(() => {
@@ -2271,11 +2280,11 @@ const filteredSrInvoices = computed(() => {
 })
 
 const saleReturnTotalQty = computed(() => {
-  return saleReturnRows.value.reduce((acc, r) => acc + Number(r.qty || 1), 0)
+  return saleReturnRows.value.reduce((acc, r) => acc + Number(r.qty || 0), 0)
 })
 
 const saleReturnTotalAmount = computed(() => {
-  return saleReturnRows.value.reduce((acc, r) => acc + (Number(r.qty || 1) * Number(r.unitCost || 0)), 0)
+  return saleReturnRows.value.reduce((acc, r) => acc + (Number(r.qty || 0) * Number(r.unitCost || 0)), 0)
 })
 
 function addSaleReturnRow() {
@@ -2517,6 +2526,8 @@ function commitPrSerial() {
       machineCode: m || code
     })
   }
+  activePrSerialRow.value.qty = activePrSerialRow.value.serials.length
+  purchaseReturnForm.value.totalReturnAmount = purchaseReturnTotalAmount.value
   prNewSerialCode.value = ''
   prNewMachineCode.value = ''
 }
@@ -2524,6 +2535,8 @@ function commitPrSerial() {
 function removePrSerial(sIdx) {
   if (activePrSerialRow.value && activePrSerialRow.value.serials) {
     activePrSerialRow.value.serials.splice(sIdx, 1)
+    activePrSerialRow.value.qty = activePrSerialRow.value.serials.length
+    purchaseReturnForm.value.totalReturnAmount = purchaseReturnTotalAmount.value
   }
 }
 
@@ -2545,6 +2558,8 @@ function togglePrSerialUnit(unit) {
       machineCode: unit.machineCode || unit.serialCode
     })
   }
+  activePrSerialRow.value.qty = activePrSerialRow.value.serials.length
+  purchaseReturnForm.value.totalReturnAmount = purchaseReturnTotalAmount.value
 }
 
 const filteredPurchaseReturnSuppliers = computed(() => {
@@ -2593,11 +2608,11 @@ const filteredPurchaseReturnBlList = computed(() => {
 })
 
 const purchaseReturnTotalQty = computed(() => {
-  return purchaseReturnRows.value.reduce((acc, r) => acc + Number(r.qty || 1), 0)
+  return purchaseReturnRows.value.reduce((acc, r) => acc + Number(r.qty || 0), 0)
 })
 
 const purchaseReturnTotalAmount = computed(() => {
-  return purchaseReturnRows.value.reduce((acc, r) => acc + (Number(r.qty || 1) * Number(r.unitCost || 0)), 0)
+  return purchaseReturnRows.value.reduce((acc, r) => acc + (Number(r.qty || 0) * Number(r.unitCost || 0)), 0)
 })
 
 function addPurchaseReturnRow() {
@@ -2642,6 +2657,7 @@ function onSelectPurchaseReturnProductItem(row, p) {
     machineCode: s.machineCode || s.serialCode
   }))
   row.serials = row.availableSerialsList.slice(0, 1)
+  row.qty = row.serials.length
   purchaseReturnForm.value.totalReturnAmount = purchaseReturnTotalAmount.value
 }
 

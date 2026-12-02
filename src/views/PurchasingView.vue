@@ -333,10 +333,9 @@
                 v-model.number="blPageSize"
                 class="bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-slate-900 dark:text-white font-bold text-xs focus:outline-none cursor-pointer"
               >
-                <option :value="10">10</option>
-                <option :value="25">25</option>
-                <option :value="50">50</option>
                 <option :value="100">100</option>
+                <option :value="500">500</option>
+                <option :value="1000">1000</option>
                 <option :value="999999">All</option>
               </select>
             </div>
@@ -558,10 +557,9 @@
                 v-model.number="returnPageSize"
                 class="bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-slate-900 dark:text-white font-bold text-xs focus:outline-none cursor-pointer"
               >
-                <option :value="10">10</option>
-                <option :value="25">25</option>
-                <option :value="50">50</option>
                 <option :value="100">100</option>
+                <option :value="500">500</option>
+                <option :value="1000">1000</option>
                 <option :value="999999">All</option>
               </select>
             </div>
@@ -1109,7 +1107,7 @@
               <select v-model="selectedProductId" required class="form-select font-bold">
                 <option value="" disabled>Choose Product SKU...</option>
                 <option v-for="p in dataStore.products" :key="p.id" :value="p.id">
-                  {{ p.name }} (Cost: PKR {{ (p.costPrice || 0).toLocaleString() }})
+                  {{ p.name }} ({{ dataStore.getProductBranchStock(p, form.allocationCity) }} in Stock)
                 </option>
               </select>
             </div>
@@ -2235,7 +2233,7 @@ const filteredBLList = computed(() => {
 
 // ── Pagination for BL Shipments ──
 const blCurrentPage = ref(1)
-const blPageSize = ref(10)
+const blPageSize = ref(100)
 const blTotalPages = computed(() => Math.ceil(filteredBLList.value.length / blPageSize.value) || 1)
 const paginatedBLList = computed(() => {
   const start = (blCurrentPage.value - 1) * blPageSize.value
@@ -3418,7 +3416,7 @@ const filteredPurchaseReturns = computed(() => {
 
 // ── Pagination for Purchase Returns ──
 const returnCurrentPage = ref(1)
-const returnPageSize = ref(10)
+const returnPageSize = ref(100)
 const returnTotalPages = computed(() => {
   return Math.ceil((filteredPurchaseReturns.value?.length || 0) / returnPageSize.value) || 1
 })

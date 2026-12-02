@@ -100,11 +100,11 @@ const props = defineProps({
   },
   pageSize: {
     type: Number,
-    default: 10
+    default: 100
   },
   pageSizeOptions: {
     type: Array,
-    default: () => [5, 10, 20, 50]
+    default: () => [100, 500, 1000]
   }
 })
 
@@ -113,7 +113,7 @@ const emit = defineEmits(['update:modelValue', 'update:pageSize', 'change'])
 const currentPage = computed(() => Math.max(1, props.modelValue))
 
 const totalPages = computed(() => {
-  return Math.max(1, Math.ceil((props.totalItems || 0) / (props.pageSize || 10)))
+  return Math.max(1, Math.ceil((props.totalItems || 0) / (props.pageSize || 100)))
 })
 
 const startItem = computed(() => {

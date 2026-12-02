@@ -682,12 +682,7 @@
             </select>
             <select v-model="purchasesCategoryFilter" class="text-xs py-1.5 px-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md">
               <option value="ALL">All Categories</option>
-              <option value="Ultrasound Machines">Ultrasound Machines</option>
-              <option value="Laser Systems">Laser Systems</option>
-              <option value="Cardiology Equipment">Cardiology Equipment</option>
-              <option value="Neonatal Care Equipment">Neonatal Care Equipment</option>
-              <option value="Surgical Equipment">Surgical Equipment</option>
-              <option value="Hospital Furniture">Hospital Furniture</option>
+              <option v-for="cat in dataStore.productCategories" :key="cat" :value="cat">{{ cat }}</option>
             </select>
           </div>
 
@@ -1898,7 +1893,7 @@ const sortedCityProducts = computed(() => {
 
 // ── Product Catalog Pagination ─────────────────────────────────
 const productCurrentPage = ref(1)
-const productPageSize = ref(10)
+const productPageSize = ref(100)
 const productTotalPages = computed(() => Math.ceil(sortedCityProducts.value.length / productPageSize.value) || 1)
 
 const paginatedCityProducts = computed(() => {

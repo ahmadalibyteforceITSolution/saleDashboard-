@@ -50,26 +50,30 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Category *</label>
+              <div class="flex items-center justify-between mb-1">
+                <label class="font-bold text-slate-700 dark:text-slate-300">Category</label>
+                <button
+                  type="button"
+                  @click="promptAddEquipmentCategory"
+                  class="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold hover:underline cursor-pointer"
+                >
+                  + Add Category
+                </button>
+              </div>
               <select
                 v-model="newProductForm.category"
-                required
                 class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-bold text-xs focus:outline-none focus:border-emerald-500 shadow-sm cursor-pointer"
               >
-                <option value="Ultrasound Machines">Ultrasound Machines</option>
-                <option value="Laser Machines">Laser Machines</option>
-                <option value="ECG & Diagnostic Systems">ECG & Diagnostic Systems</option>
-                <option value="X-Ray & Radiology Devices">X-Ray & Radiology Devices</option>
-                <option value="Surgical Equipment">Surgical Equipment</option>
+                <option value="">Select Category (Optional)</option>
+                <option v-for="cat in dataStore.productCategories" :key="cat" :value="cat">{{ cat }}</option>
               </select>
             </div>
 
             <div>
-              <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">HSN / Tariff Code *</label>
+              <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">HSN / Tariff Code</label>
               <input
                 v-model="newProductForm.hsnCode"
                 type="text"
-                required
                 placeholder="e.g. 9018.1200"
                 class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono font-bold text-xs focus:outline-none focus:border-emerald-500 shadow-sm"
               />
@@ -78,35 +82,35 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Cost Price (PKR) *</label>
+              <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Cost Price (PKR)</label>
               <input
                 v-model.number="newProductForm.costPrice"
                 type="number"
-                required
                 min="0"
+                placeholder="Optional"
                 class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono font-bold text-xs focus:outline-none focus:border-emerald-500 shadow-sm"
               />
             </div>
 
             <div>
-              <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Sale Price (PKR) *</label>
+              <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Sale Price (PKR)</label>
               <input
                 v-model.number="newProductForm.salePrice"
                 type="number"
-                required
                 min="0"
+                placeholder="Optional"
                 class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono font-bold text-xs focus:outline-none focus:border-emerald-500 shadow-sm"
               />
             </div>
 
             <div>
-              <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Sales Tax % *</label>
+              <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Sales Tax %</label>
               <input
                 v-model.number="newProductForm.taxRatio"
                 type="number"
-                required
                 min="0"
                 max="100"
+                placeholder="Optional"
                 class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono font-bold text-xs focus:outline-none focus:border-emerald-500 shadow-sm"
               />
             </div>
@@ -114,33 +118,31 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Initial Stock Qty *</label>
+              <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Initial Stock Qty</label>
               <input
                 v-model.number="newProductForm.stockQty"
                 type="number"
-                required
-                min="1"
-                placeholder="e.g. 10"
+                min="0"
+                placeholder="Optional"
                 class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono font-bold text-xs focus:outline-none focus:border-emerald-500 shadow-sm"
               />
-              <p class="text-[10px] text-slate-400 mt-1">Serials generated automatically.</p>
+              <p class="text-[10px] text-slate-400 mt-1">Optional opening stock.</p>
             </div>
 
             <div>
-              <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Min Stock Alert *</label>
+              <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Min Stock Alert</label>
               <input
                 v-model.number="newProductForm.minStock"
                 type="number"
-                required
                 min="0"
-                placeholder="e.g. 5"
+                placeholder="Optional"
                 class="w-full bg-white dark:bg-[#1e293b] border border-amber-300 dark:border-amber-800 rounded-lg px-3 py-2 text-amber-600 dark:text-amber-400 font-mono font-bold text-xs focus:outline-none focus:border-amber-500 shadow-sm"
               />
               <p class="text-[10px] text-slate-400 mt-1">Triggers low stock alert when &le; level.</p>
             </div>
 
             <div>
-              <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Branch Allocation *</label>
+              <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Branch Allocation</label>
               <div
                 v-if="!authStore.isSuperAdmin"
                 class="w-full px-3 py-2 bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-white font-bold text-xs flex items-center justify-between shadow-inner select-none cursor-not-allowed"
@@ -151,9 +153,9 @@
               <select
                 v-else
                 v-model="newProductForm.allocationCity"
-                required
                 class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-bold text-xs focus:outline-none focus:border-emerald-500 shadow-sm cursor-pointer"
               >
+                <option value="">Select Branch (Optional)</option>
                 <option value="Peshawar">Peshawar HO</option>
                 <option value="Multan">Multan Branch</option>
                 <option value="Lahore">Lahore Branch</option>
@@ -315,17 +317,35 @@ const uiStore = useUiStore()
 const newProductForm = ref({
   name: '',
   sku: '',
-  category: 'Ultrasound Machines',
-  costPrice: 0,
-  salePrice: 0,
+  category: '',
+  costPrice: '',
+  salePrice: '',
   hsnCode: '',
-  taxRatio: 18,
-  minStock: 2,
-  stockQty: 0,
-  allocationCity: 'Peshawar',
+  taxRatio: '',
+  minStock: '',
+  stockQty: '',
+  allocationCity: '',
   description: '',
   image: ''
 })
+
+function promptAddEquipmentCategory() {
+  uiStore.showPrompt({
+    title: 'Add Equipment Category',
+    message: 'Enter a new category name to add across all equipment forms:',
+    placeholder: 'e.g. Dental Imaging',
+    type: 'info',
+    confirmText: 'Add Category',
+    onConfirm: (val) => {
+      const cat = String(val || '').trim()
+      if (cat) {
+        const added = dataStore.addProductCategory(cat, authStore.user)
+        newProductForm.value.category = added
+        uiStore.showToast(`Category "${added}" added!`, 'success')
+      }
+    }
+  })
+}
 
 const newMachineInput = ref('')
 const newMachineList = ref([])
@@ -397,12 +417,7 @@ async function handleCreateProduct() {
 
   if (newMachineInput.value.trim()) addNewMachineCode()
 
-  if (qty < 1) {
-    uiStore.showModal('Quantity Error', 'Stock Quantity must be at least 1.', 'warning')
-    return
-  }
-
-  if (newMachineList.value.length > 0 && newMachineList.value.length !== qty) {
+  if (qty > 0 && newMachineList.value.length > 0 && newMachineList.value.length !== qty) {
     uiStore.showModal(
       'Machine Code Mismatch ⚠️',
       `You entered ${newMachineList.value.length} machine code(s) but the stock quantity is ${qty}.\n\nEither enter exactly ${qty} machine codes (one per unit), or leave the Machine Codes field completely empty.`,
@@ -411,37 +426,38 @@ async function handleCreateProduct() {
     return
   }
 
+  const targetBranch = newProductForm.value.allocationCity || authStore.userBranch || 'Peshawar'
   const newProd = {
     id: `prd_${Date.now()}`,
     name: cleanName,
     sku: finalSku,
-    category: newProductForm.value.category,
-    costPrice: Number(newProductForm.value.costPrice),
-    salePrice: Number(newProductForm.value.salePrice),
-    sellingPrice: Number(newProductForm.value.salePrice),
-    hsnCode: newProductForm.value.hsnCode,
-    taxRatio: Number(newProductForm.value.taxRatio),
-    minStock: Number(newProductForm.value.minStock || 2),
+    category: newProductForm.value.category || 'General Equipment',
+    costPrice: Number(newProductForm.value.costPrice) || 0,
+    salePrice: Number(newProductForm.value.salePrice) || 0,
+    sellingPrice: Number(newProductForm.value.salePrice) || 0,
+    hsnCode: newProductForm.value.hsnCode || '',
+    taxRatio: newProductForm.value.taxRatio !== '' && newProductForm.value.taxRatio !== null ? Number(newProductForm.value.taxRatio) : 0,
+    minStock: newProductForm.value.minStock !== '' && newProductForm.value.minStock !== null ? Number(newProductForm.value.minStock) : 0,
     stockQty: qty,
-    allocationCity: newProductForm.value.allocationCity || 'Peshawar',
-    allocationCities: [newProductForm.value.allocationCity || 'Peshawar'],
-    description: newProductForm.value.description,
+    allocationCity: targetBranch,
+    allocationCities: [targetBranch],
+    description: newProductForm.value.description || '',
     image: newProductForm.value.image || '',
-    manualMachineCodes: newMachineList.value.length === qty ? [...newMachineList.value] : []
+    manualMachineCodes: qty > 0 && newMachineList.value.length === qty ? [...newMachineList.value] : []
   }
 
   await dataStore.addProduct(newProd, authStore.user)
 
   uiStore.showModal(
     'Success ✅',
-    `Created "${newProd.name}" (${newProd.sku}) with ${qty} serial number(s) auto-generated.`,
+    `Created "${newProd.name}" (${newProd.sku})${qty > 0 ? ` with ${qty} unit(s)` : ''}.`,
     'success'
   )
 
   newProductForm.value = {
-    name: '', sku: '', category: 'Ultrasound Machines',
-    costPrice: 0, salePrice: 0, hsnCode: '', taxRatio: 18,
-    minStock: 2, stockQty: 0, allocationCity: 'Peshawar',
+    name: '', sku: '', category: '',
+    costPrice: '', salePrice: '', hsnCode: '', taxRatio: '',
+    minStock: '', stockQty: '', allocationCity: '',
     description: '', image: ''
   }
   newMachineList.value = []

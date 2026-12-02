@@ -2690,7 +2690,7 @@ const filteredExpenses = computed(() => {
 
 // Pagination
 const currentPage = ref(1)
-const pageSize = ref(10)
+const pageSize = ref(100)
 const totalPages = computed(() => Math.ceil(filteredExpenses.value.length / pageSize.value))
 
 const paginatedExpenses = computed(() => {

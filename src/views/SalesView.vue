@@ -404,7 +404,7 @@
               </td>
               <td class="font-mono font-bold text-emerald-400 text-xs">
                 {{ formatBalance(inv.grandTotal) }}
-                <div class="text-[10px] text-slate-500 font-normal">Tax: {{ inv.taxRatio || 18 }}%</div>
+                <div class="text-[10px] text-slate-500 font-normal">Tax: {{ inv.taxRatio !== undefined && inv.taxRatio !== null ? inv.taxRatio : (inv.tax > 0 && inv.subtotal > 0 ? Math.round((inv.tax / inv.subtotal) * 100) : 0) }}%</div>
               </td>
               <td class="font-mono text-xs">
                 <div class="text-emerald-300">Paid: {{ formatBalance(inv.paidAmount || 0) }}</div>
@@ -413,8 +413,8 @@
                 </div>
               </td>
               <td>
-                <span :class="['badge font-mono text-[10px]', getPaymentStatusBadge(inv)]">
-                  {{ inv.paymentStatus || (inv.paymentMethod === 'Cash Payment' ? 'Paid' : 'Unpaid') }}
+                <span :class="['badge font-mono text-[10px]', getPaymentStatusBadge(inv.paymentStatus || inv.status || (inv.paymentMethod === 'Cash Payment' ? 'Paid' : 'Unpaid'))]">
+                  {{ inv.paymentStatus || inv.status || (inv.paymentMethod === 'Cash Payment' ? 'Paid' : 'Unpaid') }}
                 </span>
               </td>
               <td>
@@ -2115,7 +2115,7 @@
                 >
                   <option value="" disabled>Choose Equipment or Spare Part...</option>
                   <option v-for="p in availableProducts" :key="p.id" :value="p.id">
-                    {{ p.name }} (Stock: {{ getProductBranchStock(p, posForm.branch) }}) — Sale: PKR {{ (p.sellingPrice || 0).toLocaleString() }} <template v-if="p.costPrice">| Cost: PKR {{ (p.costPrice || 0).toLocaleString() }}</template>
+                    {{ p.name }} ({{ getProductBranchStock(p, posForm.branch) }} in Stock)
                   </option>
                 </select>
               </div>
@@ -2657,8 +2657,8 @@
       MODAL 4: BL CLOSING & 17-COLUMN EXCEL EXPORT (REQUIREMENTS 1-3)
     ════════════════════════════════════════════ -->
     <div v-if="showBLModal" class="modal-backdrop" @click.self="showBLModal = false">
-      <div class="modal-content max-w-2xl">
-        <div class="modal-header">
+      <div class="modal-content max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+        <div class="modal-header shrink-0">
           <div class="flex items-center gap-2">
             <FileSpreadsheet :size="20" class="text-emerald-400" />
             <h3 class="text-lg font-bold text-white">Bill of Lading (BL) Closing & Excel Generation</h3>
@@ -2666,7 +2666,7 @@
           <button @click="showBLModal = false" class="btn btn-ghost text-slate-400">✕</button>
         </div>
 
-        <div class="p-5 space-y-4 text-xs">
+        <div class="p-5 space-y-4 text-xs flex-1 min-h-0 overflow-y-auto">
           <div class="p-3 bg-slate-900 border border-slate-700/80 rounded-lg flex justify-between items-center">
             <div>
               <div class="text-[10px] text-slate-400">Bill of Lading Number</div>
@@ -2752,8 +2752,8 @@
       MODAL 5: INVOICE DETAILS MODAL
     ════════════════════════════════════════════ -->
     <div v-if="showInvoiceDetailModal" class="modal-backdrop" @click.self="showInvoiceDetailModal = false">
-      <div class="modal-content max-w-2xl">
-        <div class="modal-header">
+      <div class="modal-content max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+        <div class="modal-header shrink-0">
           <div class="flex items-center gap-2">
             <FileText :size="20" class="text-blue-400" />
             <h3 class="text-lg font-bold text-white">Invoice Details: {{ selectedInvoiceDetail?.invoiceNo }}</h3>
@@ -2780,7 +2780,7 @@
           </div>
         </div>
 
-        <div class="p-5 space-y-4 text-xs">
+        <div class="p-5 space-y-4 text-xs flex-1 min-h-0 overflow-y-auto">
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-900 p-3 rounded-lg">
             <div>
               <span class="text-slate-400 block">Customer</span>
@@ -2887,14 +2887,14 @@
               <div class="bg-white dark:bg-slate-800/90 p-2.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 shadow-xs">
                 <span class="text-emerald-700 dark:text-emerald-300 block text-[10px] font-semibold mb-0.5">Payment Received</span>
                 <strong class="font-mono text-sm text-emerald-700 dark:text-emerald-400">
-                  (-) {{ formatMoney(selectedInvoiceDetail?.paidAmount ?? (selectedInvoiceDetail?.paymentMethod === 'Cash Payment' ? selectedInvoiceDetail?.grandTotal : 0)) }}
+                  (-) {{ formatMoney(Number(selectedInvoiceDetail?.paidAmount || 0)) }}
                 </strong>
                 <span class="text-[9px] text-slate-500 dark:text-slate-400 block mt-0.5">At issuance</span>
               </div>
               <div class="bg-emerald-50 dark:bg-emerald-950/60 p-2.5 rounded-lg border-2 border-emerald-500 shadow-sm">
                 <span class="text-emerald-800 dark:text-emerald-300 block text-[10px] font-bold mb-0.5">Total Outstanding</span>
                 <strong class="font-mono text-sm text-emerald-800 dark:text-emerald-300 font-black">
-                  {{ formatMoney(selectedInvoiceDetail?.finalOutstandingBalance ?? Math.max(0, (selectedInvoiceDetail?.previousBalance ?? dataStore.getCustomerLedgerBalance(selectedInvoiceDetail?.customer, selectedInvoiceDetail?.invoiceNo)) + Number(selectedInvoiceDetail?.grandTotal || 0) - Number(selectedInvoiceDetail?.paidAmount || (selectedInvoiceDetail?.paymentMethod === 'Cash Payment' ? selectedInvoiceDetail?.grandTotal : 0)))) }}
+                  {{ formatMoney(selectedInvoiceDetail?.finalOutstandingBalance ?? Math.max(0, (selectedInvoiceDetail?.previousBalance ?? dataStore.getCustomerLedgerBalance(selectedInvoiceDetail?.customer, selectedInvoiceDetail?.invoiceNo)) + Number(selectedInvoiceDetail?.grandTotal || 0) - Number(selectedInvoiceDetail?.paidAmount || 0))) }}
                 </strong>
                 <span class="text-[9px] text-emerald-700 dark:text-emerald-400 block mt-0.5">Current total due</span>
               </div>
@@ -3695,7 +3695,7 @@ const salesPaymentDirection = ref('all') // 'all' | 'in' | 'out'
 const salesPaymentBranch = ref(authStore.isSuperAdmin ? 'ALL' : (authStore.userBranch || 'Lahore'))
 const salesPaymentSearch = ref('')
 const salesPaymentPage = ref(1)
-const salesPaymentPageSize = ref(10)
+const salesPaymentPageSize = ref(100)
 
 const showSalesPaymentPreview = ref(false)
 const showSalesPaymentEdit = ref(false)
@@ -4347,7 +4347,7 @@ const filteredInvoices = computed(() => {
 
 // ── Tab 1 Pagination ──────────────────────────────────────────
 const invoicesPage = ref(1)
-const invoicesPageSize = ref(10)
+const invoicesPageSize = ref(100)
 const paginatedInvoices = computed(() => {
   const start = (invoicesPage.value - 1) * invoicesPageSize.value
   return filteredInvoices.value.slice(start, start + invoicesPageSize.value)
@@ -4542,7 +4542,7 @@ const paidMachinesList = computed(() => {
   })
 })
 const paidMachinesPage = ref(1)
-const paidMachinesPageSize = ref(10)
+const paidMachinesPageSize = ref(100)
 const paginatedPaidMachinesList = computed(() => {
   const start = (paidMachinesPage.value - 1) * paidMachinesPageSize.value
   return paidMachinesList.value.slice(start, start + paidMachinesPageSize.value)
@@ -4564,14 +4564,14 @@ const unpaidMachinesList = computed(() => {
   })
 })
 const unpaidMachinesPage = ref(1)
-const unpaidMachinesPageSize = ref(10)
+const unpaidMachinesPageSize = ref(100)
 const paginatedUnpaidMachinesList = computed(() => {
   const start = (unpaidMachinesPage.value - 1) * unpaidMachinesPageSize.value
   return unpaidMachinesList.value.slice(start, start + unpaidMachinesPageSize.value)
 })
 
 const productWisePage = ref(1)
-const productWisePageSize = ref(10)
+const productWisePageSize = ref(100)
 const paginatedProductWiseList = computed(() => {
   const start = (productWisePage.value - 1) * productWisePageSize.value
   return filteredProductWiseList.value.slice(start, start + productWisePageSize.value)
@@ -4773,14 +4773,14 @@ function handleSendReminder() {
 
 // ── Tab 3 Pagination ──────────────────────────────────────────
 const overduePage = ref(1)
-const overduePageSize = ref(5)
+const overduePageSize = ref(100)
 const paginatedOverdueInvoices = computed(() => {
   const start = (overduePage.value - 1) * overduePageSize.value
   return (dataStore.overdueInvoices || []).slice(start, start + overduePageSize.value)
 })
 
 const followUpPage = ref(1)
-const followUpPageSize = ref(5)
+const followUpPageSize = ref(100)
 const paginatedFollowUps = computed(() => {
   const start = (followUpPage.value - 1) * followUpPageSize.value
   return (dataStore.paymentFollowUps || []).slice(start, start + followUpPageSize.value)
@@ -4891,7 +4891,7 @@ function handleSaveCreditOverride() {
 
 // ── Tab 4 Pagination ──────────────────────────────────────────
 const customersPage = ref(1)
-const customersPageSize = ref(10)
+const customersPageSize = ref(100)
 const filteredCustomersList = computed(() => {
   let list = dataStore.customers || []
   const rawBranch = activeBranchFilter.value || dataStore.currentActiveBranch
@@ -4922,7 +4922,7 @@ watch([categoryFilter, creditStatusFilter], () => {
 
 // ── Tab 5 Pagination ──────────────────────────────────────────
 const blPage = ref(1)
-const blPageSize = ref(5)
+const blPageSize = ref(100)
 const paginatedBLList = computed(() => {
   const start = (blPage.value - 1) * blPageSize.value
   return (dataStore.blList || []).slice(start, start + blPageSize.value)
@@ -4944,21 +4944,27 @@ function getBLStatusBadge(status) {
 
 function getInvoiceBalance(inv) {
   if (!inv) return 0
-  if (inv.paymentStatus === 'Paid') return 0
+  if (inv.paymentStatus === 'Paid' || inv.status === 'Paid') return 0
   const total = Number(inv.grandTotal || 0)
   const paid = Number(inv.paidAmount || 0)
-  if (inv.outstandingBalance !== undefined && inv.outstandingBalance !== null && Number(inv.outstandingBalance) > 0) {
-    return Number(inv.outstandingBalance)
+  if (inv.outstandingBalance !== undefined && inv.outstandingBalance !== null) {
+    return Math.max(0, Number(inv.outstandingBalance))
   }
   return Math.max(0, total - paid)
 }
 
 function getPaymentStatusBadge(status) {
-  switch (status) {
+  const s = typeof status === 'object' && status
+    ? (status.paymentStatus || status.status || (status.paymentMethod === 'Cash Payment' ? 'Paid' : 'Unpaid'))
+    : String(status || '')
+  switch (s) {
+    case 'Paid':
     case 'Fully Paid':
       return 'badge-success'
+    case 'Partially Paid':
     case 'Partial Paid':
       return 'badge-warning'
+    case 'Unpaid':
     case 'Unpaid / On Credit':
       return 'badge-danger font-bold'
     default:
@@ -5223,36 +5229,8 @@ const posCustomerCredit = computed(() => {
 
 function getProductBranchStock(product, branchName) {
   if (!product) return 0
-  if (product.isSparePart) return Number(product.stockQty || 0)
-  const branch = (branchName || posForm.value.branch || authStore.userBranch || 'Lahore').toLowerCase()
-  
-  // 1. Direct serials count in that branch
-  const matchingSerials = (dataStore.serials || []).filter(s => {
-    const isProdMatch = s.productId === product.id || (product.sku && s.sku === product.sku)
-    if (!isProdMatch) return false
-    if (s.status !== 'Available') return false
-    const sCity = String(s.allocationCity || s.currentBranch || s.branch || '').toLowerCase()
-    return sCity.includes(branch) || branch.includes(sCity)
-  })
-  if (matchingSerials.length > 0) return matchingSerials.length
-
-  // 2. City quantities breakdown
-  if (product.cityQuantities) {
-    const key = Object.keys(product.cityQuantities).find(k => k.toLowerCase() === branch)
-    if (key && product.cityQuantities[key] !== undefined) return Number(product.cityQuantities[key])
-  }
-  if (product.cityAllocations) {
-    const key = Object.keys(product.cityAllocations).find(k => k.toLowerCase() === branch)
-    if (key && product.cityAllocations[key] !== undefined) return Number(product.cityAllocations[key])
-  }
-
-  // 3. Fallback: single city allocation
-  const allocStr = String(product.allocationCity || '').toLowerCase()
-  const allocList = Array.isArray(product.allocationCities) ? product.allocationCities.map(c => String(c).toLowerCase()) : []
-  if (allocStr.includes(branch) || allocList.some(c => c.includes(branch))) {
-    return product.stockQty || 0
-  }
-  return 0
+  const branch = branchName || posForm.value.branch || authStore.userBranch || 'Lahore'
+  return dataStore.getProductBranchStock(product, branch)
 }
 
 const availablePosCustomers = computed(() => {
@@ -5272,7 +5250,7 @@ const availableProducts = computed(() => {
   const standard = baseList.filter(p => getProductBranchStock(p, branch) > 0)
 
   const sparePartsAsProducts = (dataStore.workshopSpareParts || [])
-    .filter(part => Number(part.quantity || part.stockQty || 0) > 0)
+    .filter(part => Number(part.currentStock ?? part.quantity ?? part.stockQty ?? 0) > 0 && dataStore.matchesBranch(part.branch || part.allocationCity, branch))
     .map(part => ({
       id: `part-${part.id || part.partCode}`,
       _id: `part-${part.id || part.partCode}`,
@@ -5281,7 +5259,8 @@ const availableProducts = computed(() => {
       category: 'Workshop Spare Parts',
       sellingPrice: Number(part.salePrice || part.unitPrice || part.sellingPrice || 0),
       costPrice: Number(part.costPrice || part.purchaseCost || 0),
-      stockQty: Number(part.quantity || part.stockQty || 0),
+      stockQty: Number(part.currentStock ?? part.quantity ?? part.stockQty ?? 0),
+      branch: part.branch || part.allocationCity,
       isSparePart: true,
       partData: part
     }))

@@ -195,12 +195,16 @@
 
             <!-- Party Right Balance & Action -->
             <div class="flex items-center gap-2 shrink-0 text-right relative">
-              <div
-                class="font-mono font-bold text-xs"
-                :class="party.balance > 0 ? 'text-emerald-500 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-500'"
-                :style="{ color: party.balance > 0 ? '#10b981 !important' : '#ef4444 !important', fontWeight: '800 !important' }"
-              >
-                {{ formatVyaparBalance(party.balance) }}
+              <div class="flex flex-col items-end">
+                <div
+                  class="font-mono font-bold text-xs"
+                  :class="party.balance > 0 ? 'text-emerald-500 dark:text-emerald-400' : party.balance < 0 ? 'text-rose-600 dark:text-rose-500' : 'text-slate-500 dark:text-slate-400'"
+                  :style="{ color: party.balance > 0 ? '#10b981 !important' : party.balance < 0 ? '#ef4444 !important' : '#64748b !important', fontWeight: '800 !important' }"
+                >
+                  {{ formatVyaparBalance(Math.abs(party.balance)) }}
+                </div>
+                <span v-if="party.balance < 0" class="text-[9px] font-bold uppercase tracking-wider text-rose-500">Payable</span>
+                <span v-else-if="party.balance > 0" class="text-[9px] font-bold uppercase tracking-wider text-emerald-500">Receivable</span>
               </div>
 
               <!-- 3 Dots Options Menu Button & Popover -->
@@ -287,6 +291,24 @@
                   class="badge badge-danger font-mono font-bold text-[10px] py-0.5 px-2 rounded animate-pulse"
                 >
                   CREDIT LOCKED
+                </span>
+                <span
+                  v-if="selectedPartySummary.balance < 0"
+                  class="px-2.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700/60 text-rose-700 dark:text-rose-300 font-mono font-extrabold text-xs"
+                >
+                  Payable: {{ formatBalance(Math.abs(selectedPartySummary.balance)) }}
+                </span>
+                <span
+                  v-else-if="selectedPartySummary.balance > 0"
+                  class="px-2.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700/60 text-emerald-700 dark:text-emerald-300 font-mono font-extrabold text-xs"
+                >
+                  Receivable: {{ formatBalance(selectedPartySummary.balance) }}
+                </span>
+                <span
+                  v-else
+                  class="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-mono font-bold text-xs"
+                >
+                  Settled: {{ formatBalance(0) }}
                 </span>
               </div>
 
@@ -628,7 +650,9 @@
                     <tr
                       v-for="tx in paginatedPartyTransactions"
                       :key="tx.id"
-                      class="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
+                      @dblclick="openTransactionModal(tx)"
+                      class="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
+                      title="Double-click row to open Sale / Purchase modal"
                     >
                       <!-- Status Dot -->
                       <td class="py-3 px-3 text-center">
@@ -1821,14 +1845,27 @@ const allPartiesList = computed(() => {
   const map = new Map()
   const deletedSet = new Set((dataStore.deletedPartyNames || []).map(d => String(d).trim().toLowerCase()))
 
+  const computePartyNetBalance = (partyName, fallbackBal = 0, isSupplierHint = false) => {
+    const ledgerData = dataStore.getCustomerLedger(partyName)
+    const receivable = Number(ledgerData?.outstandingBalance || 0)
+    const payableSummary = dataStore.getSupplierPayableSummary(partyName)
+    const payable = Number(payableSummary?.payableBalance || 0)
+    if (receivable > 0 || payable > 0) {
+      return receivable - payable
+    }
+    const rawFallback = Number(fallbackBal || 0)
+    if (isSupplierHint && rawFallback > 0) return -rawFallback
+    return rawFallback
+  }
+
   // 1. Registered parties from MongoDB database
   ;(dataStore.customers || []).forEach(c => {
     if (!c.name) return
     const key = c.name.trim()
     const lower = key.toLowerCase()
     if (deletedSet.has(lower)) return
-    const ledgerData = dataStore.getCustomerLedger(key)
-    const balance = Number(ledgerData?.outstandingBalance ?? c.balance ?? 0)
+    const isSupp = c.category === 'SUPPLIER' || String(c.type || '').toLowerCase().includes('supplier') || String(c.partyType || '').toLowerCase().includes('supplier')
+    const balance = computePartyNetBalance(key, c.balance ?? c.openingBalance ?? 0, isSupp)
     map.set(lower, {
       id: c.id || c._id || `cust_${key}`,
       _id: c._id || c.id,
@@ -1837,7 +1874,7 @@ const allPartiesList = computed(() => {
       email: c.email || '',
       address: c.address || '',
       branch: c.branch || 'Lahore',
-      type: c.type || (c.category === 'SUPPLIER' ? 'Supplier' : 'Customer'),
+      type: c.type || (isSupp ? 'Supplier' : 'Customer'),
       category: c.category || 'REGULAR',
       balance: balance
     })
@@ -1849,8 +1886,7 @@ const allPartiesList = computed(() => {
     if (!key) return
     const lower = key.toLowerCase()
     if (deletedSet.has(lower)) return
-    const ledgerData = dataStore.getCustomerLedger(key)
-    const balance = Number(ledgerData?.outstandingBalance ?? 0)
+    const balance = computePartyNetBalance(key, 0, false)
     if (!map.has(lower)) {
       map.set(lower, {
         id: `cust_${lower.replace(/[^a-z0-9]/g, '_')}`,
@@ -1865,7 +1901,7 @@ const allPartiesList = computed(() => {
       })
     } else {
       const existing = map.get(lower)
-      if (balance > 0) existing.balance = balance
+      if (balance !== 0) existing.balance = balance
     }
   })
 
@@ -1875,6 +1911,7 @@ const allPartiesList = computed(() => {
     if (!key) return
     const lower = key.toLowerCase()
     if (deletedSet.has(lower)) return
+    const balance = computePartyNetBalance(key, po.balance ?? po.totalAmount ?? po.totalCost ?? 0, true)
     if (!map.has(lower)) {
       map.set(lower, {
         id: `supp_${lower.replace(/[^a-z0-9]/g, '_')}`,
@@ -1885,8 +1922,10 @@ const allPartiesList = computed(() => {
         branch: po.branch || 'Peshawar',
         type: 'Supplier',
         category: 'SUPPLIER',
-        balance: Number(po.balance || po.totalCost || 0)
+        balance: balance
       })
+    } else if (balance !== 0) {
+      map.get(lower).balance = balance
     }
   })
 
@@ -1895,6 +1934,7 @@ const allPartiesList = computed(() => {
     if (!key) return
     const lower = key.toLowerCase()
     if (deletedSet.has(lower)) return
+    const balance = computePartyNetBalance(key, bl.totalCostValue ?? bl.purchaseCost ?? 0, true)
     if (!map.has(lower)) {
       map.set(lower, {
         id: `supp_${lower.replace(/[^a-z0-9]/g, '_')}`,
@@ -1905,8 +1945,10 @@ const allPartiesList = computed(() => {
         branch: bl.branch || 'Peshawar',
         type: 'Supplier',
         category: 'SUPPLIER',
-        balance: Number(bl.purchaseCost || 0)
+        balance: balance
       })
+    } else if (balance !== 0) {
+      map.get(lower).balance = balance
     }
   })
 
@@ -1915,6 +1957,8 @@ const allPartiesList = computed(() => {
     if (!key) return
     const lower = key.toLowerCase()
     if (deletedSet.has(lower)) return
+    const rawBal = typeof s === 'object' ? Number(s.balance || 0) : 0
+    const balance = computePartyNetBalance(key, rawBal, true)
     if (!map.has(lower)) {
       map.set(lower, {
         id: `supp_${lower.replace(/[^a-z0-9]/g, '_')}`,
@@ -1925,8 +1969,10 @@ const allPartiesList = computed(() => {
         branch: typeof s === 'object' ? (s.branch || 'Peshawar') : 'Peshawar',
         type: 'Supplier',
         category: 'SUPPLIER',
-        balance: typeof s === 'object' ? Number(s.balance || 0) : 0
+        balance: balance
       })
+    } else if (balance !== 0 && map.get(lower).balance === 0) {
+      map.get(lower).balance = balance
     }
   })
 
@@ -1966,7 +2012,7 @@ const filteredPartiesList = computed(() => {
 
 // ── Party Directory Pagination ──
 const partyCurrentPage = ref(1)
-const partyPageSize = ref(10)
+const partyPageSize = ref(100)
 
 const partyTotalPages = computed(() => Math.ceil(filteredPartiesList.value.length / partyPageSize.value) || 1)
 
@@ -2136,29 +2182,69 @@ const partyTransactions = computed(() => {
 
   // 5. Purchase Orders & BL Consignments (for Supplier / Vendor parties)
   const partyLower = (selectedCustomerName.value || '').trim().toLowerCase()
-  ;(dataStore.purchaseOrders || []).filter(po => (po.supplier || po.supplierName || '').trim().toLowerCase() === partyLower).forEach(po => {
+  const partyPayOutVouchers = (dataStore.paymentOutVouchers || []).filter(v =>
+    (v.payee || v.supplier || '').trim().toLowerCase() === partyLower
+  )
+
+  ;(dataStore.purchaseOrders || []).filter(po => (po.supplier || po.supplierName || po.companyName || '').trim().toLowerCase() === partyLower).forEach(po => {
+    const poTotal = Number(po.totalAmount || po.totalCostValue || po.totalCost || 0)
+    const blRef = String(po.blNumber || '').trim().toLowerCase()
+    const poRef = String(po.poNumber || '').trim().toLowerCase()
+    const voucherPaid = partyPayOutVouchers
+      .filter(v => {
+        const r = String(v.refInvoiceNo || '').trim().toLowerCase()
+        return r && (r === blRef || r === poRef)
+      })
+      .reduce((s, v) => s + Number(v.amount || 0), 0)
+    const poPaid = Math.max(Number(po.paidAmount || 0), voucherPaid)
+    const poBal = po.balance !== undefined && po.balance !== null && Number(po.balance) > 0
+      ? Number(po.balance)
+      : Math.max(0, poTotal - poPaid)
+
     txList.push({
-      id: `po_${po.poNumber || po.id}`,
-      type: `Purchase Bill / PO [${po.status || 'Received'}]`,
+      id: `po_${po.poNumber || po.id || Date.now()}`,
+      type: `Purchase Bill / PO [${po.status || (poBal <= 0 && poTotal > 0 ? 'Paid' : 'Received')}]`,
       typeCategory: 'PURCHASE',
-      number: po.poNumber || 'PO-2026',
+      number: po.poNumber || po.blNumber || 'PO-2026',
       date: po.orderDate || po.date || '2026-08-10',
-      total: Number(po.totalCost || po.totalAmount || 0),
-      balance: Number(po.balance || 0),
+      total: poTotal,
+      balance: poBal,
       raw: po
     })
   })
 
-  ;(dataStore.blList || []).filter(bl => (bl.supplierName || bl.supplier || '').trim().toLowerCase() === partyLower).forEach(bl => {
+  ;(dataStore.blList || []).filter(bl => (bl.supplierName || bl.supplier || bl.companyName || '').trim().toLowerCase() === partyLower).forEach(bl => {
+    const blTotal = Number(bl.totalCostValue || bl.totalAmount || bl.purchaseCost || 0)
+    const blRef = String(bl.blNumber || bl.containerNo || '').trim().toLowerCase()
+    const voucherPaid = partyPayOutVouchers
+      .filter(v => String(v.refInvoiceNo || '').trim().toLowerCase() === blRef)
+      .reduce((s, v) => s + Number(v.amount || 0), 0)
+    const blPaid = Math.max(Number(bl.paidAmount || 0), voucherPaid)
+    const blBal = Math.max(0, blTotal - blPaid)
+
     txList.push({
-      id: `bl_${bl.blNumber}`,
+      id: `bl_${bl.id || bl.blNumber}`,
       type: `BL Consignment [${bl.blStatus || 'Processed'}]`,
       typeCategory: 'PURCHASE',
       number: bl.blNumber,
       date: bl.blDate || '2026-08-05',
-      total: Number(bl.purchaseCost || bl.landingCost || 0),
-      balance: 0,
+      total: blTotal,
+      balance: blBal,
       raw: bl
+    })
+  })
+
+  // 6. Purchase Returns (Debit Notes for Supplier parties)
+  ;(dataStore.purchaseReturns || []).filter(pr => (pr.supplier || pr.supplierName || '').trim().toLowerCase() === partyLower).forEach(pr => {
+    txList.push({
+      id: `pr_${pr.returnNo || pr.debitNoteNo || pr.id}`,
+      type: 'Purchase Return / Debit Note',
+      typeCategory: 'RETURN',
+      number: pr.debitNoteNo || pr.returnNo,
+      date: pr.returnDate || '2026-08-15',
+      total: Number(pr.totalReturnAmount || 0),
+      balance: 0,
+      raw: pr
     })
   })
 
@@ -2234,7 +2320,7 @@ const filteredPartyTransactions = computed(() => {
 
 // ── Party Transactions Pagination ──
 const txCurrentPage = ref(1)
-const txPageSize = ref(10)
+const txPageSize = ref(100)
 
 const txTotalPages = computed(() => Math.ceil(filteredPartyTransactions.value.length / txPageSize.value) || 1)
 
@@ -2686,8 +2772,59 @@ function openPartyOptionsMenu(party) {
   selectParty(party.name)
 }
 
-function viewTransactionDetails(tx) {
+function openTransactionModal(tx) {
+  if (!tx) return
+  if (tx.typeCategory === 'SALE' && tx.raw) {
+    uiStore.openSaleModal(tx.raw)
+    return
+  }
+  if (tx.typeCategory === 'PURCHASE') {
+    if (String(tx.id || '').startsWith('bl_') && tx.raw) {
+      uiStore.openPurchaseModal(tx.raw)
+      return
+    }
+    if (String(tx.id || '').startsWith('po_') && tx.raw) {
+      const po = tx.raw
+      const poSupp = (po.supplier || po.supplierName || '').trim().toLowerCase()
+      const linkedBl = (dataStore.blList || []).find(b =>
+        ((po.blNumber && b.blNumber === po.blNumber) || b.poNumber === po.poNumber) &&
+        (!poSupp || (b.supplierName || b.supplier || '').trim().toLowerCase() === poSupp)
+      )
+      if (linkedBl) {
+        uiStore.openPurchaseModal(linkedBl)
+      } else {
+        uiStore.openPurchaseModal({
+          ...po,
+          blNumber: po.blNumber || po.poNumber,
+          supplierName: po.supplier || po.supplierName || '',
+          blDate: po.orderDate || po.date,
+          purchaseCost: po.totalAmount || po.totalCost || 0
+        })
+      }
+      return
+    }
+    if (String(tx.id || '').startsWith('vou_')) {
+      uiStore.openPaymentOutModal()
+      return
+    }
+  }
+  if (tx.typeCategory === 'RETURN') {
+    if (String(tx.id || '').startsWith('pr_')) {
+      uiStore.openPurchaseReturnModal(tx.raw)
+    } else {
+      uiStore.openSaleReturnModal(tx.raw)
+    }
+    return
+  }
+  if (tx.typeCategory === 'PAYMENT') {
+    router.push(`/payments?customer=${encodeURIComponent(selectedCustomerName.value || '')}`)
+    return
+  }
   uiStore.showToast(`Viewing ${tx.type} #${tx.number || 'Tx'}`, 'info')
+}
+
+function viewTransactionDetails(tx) {
+  openTransactionModal(tx)
 }
 
 function toggleLock() {

@@ -966,6 +966,7 @@
               </button>
             </div>
             <select v-model="newItemForm.category" class="form-select w-full p-2 border rounded font-semibold">
+              <option value="">Select Category (Optional)</option>
               <option v-for="cat in dataStore.productCategories" :key="cat" :value="cat">
                 {{ cat }}
               </option>
@@ -1093,12 +1094,12 @@
           <!-- Purchase & Sale Price -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div class="form-group">
-              <label class="form-label font-bold mb-1 block">Purchase Price (PKR) *</label>
-              <input v-model.number="newItemForm.costPrice" type="number" required step="5000" class="form-input w-full p-2 border rounded font-mono font-bold" />
+              <label class="form-label font-bold mb-1 block">Purchase Price (PKR)</label>
+              <input v-model.number="newItemForm.costPrice" type="number" min="0" step="5000" placeholder="Optional" class="form-input w-full p-2 border rounded font-mono font-bold" />
             </div>
             <div class="form-group">
-              <label class="form-label font-bold mb-1 block">Sale Price (PKR) *</label>
-              <input v-model.number="newItemForm.sellingPrice" type="number" required step="5000" class="form-input w-full p-2 border rounded font-mono font-bold text-emerald-600 dark:text-emerald-400" />
+              <label class="form-label font-bold mb-1 block">Sale Price (PKR)</label>
+              <input v-model.number="newItemForm.sellingPrice" type="number" min="0" step="5000" placeholder="Optional" class="form-input w-full p-2 border rounded font-mono font-bold text-emerald-600 dark:text-emerald-400" />
             </div>
           </div>
 
@@ -1106,7 +1107,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div class="form-group">
               <label class="form-label font-bold mb-1 block">Opening Stock Quantity</label>
-              <input v-model.number="newItemForm.stockQty" type="number" min="0" class="form-input w-full p-2 border rounded font-mono font-bold" />
+              <input v-model.number="newItemForm.stockQty" type="number" min="0" placeholder="Optional" class="form-input w-full p-2 border rounded font-mono font-bold" />
             </div>
             <div class="form-group flex flex-col justify-end">
               <span class="text-[11px] text-slate-400">Default Allocation: <strong>{{ authStore.userBranch || 'Lahore Depot' }}</strong></span>
@@ -1810,10 +1811,10 @@ const newItemForm = ref({
   serialNumbersInput: '',
   serialNumbers: [],
   image: '',
-  category: 'Ultrasound Machines',
-  costPrice: 0,
-  sellingPrice: 0,
-  stockQty: 0,
+  category: '',
+  costPrice: '',
+  sellingPrice: '',
+  stockQty: '',
   hsnCode: ''
 })
 
@@ -1887,28 +1888,31 @@ function formatNumber(num) {
 // ── Item Catalog List Computation ───────────────────────────
 const allItemsList = computed(() => {
   const map = new Map()
+  const activeBranch = dataStore.currentActiveBranch || 'All'
 
-  // 1. Products from dataStore (Show stock for all branches as requested)
-  const rawProducts = dataStore.products || []
+  // 1. Products from dataStore (Branch-scoped stock so branches do not see each other's stock)
+  const rawProducts = dataStore.visibleProducts || dataStore.products || []
   const productSource = Array.isArray(rawProducts) ? rawProducts : []
   for (const p of productSource) {
     if (!p) continue
     const code = p.sku || p.id || `ITEM_${Math.random().toString(36).substring(2, 7)}`
+    const branchStock = dataStore.getProductBranchStock(p, activeBranch)
     map.set(code, {
       ...p,
       sku: code,
       name: p.name || code,
-      stockQty: p.stockQty !== undefined ? p.stockQty : 0,
+      stockQty: branchStock,
       costPrice: p.costPrice || 0,
       sellingPrice: p.sellingPrice || p.salePrice || 0,
       category: p.category || 'Equipment'
     })
   }
 
-  // 2. Workshop Spare Parts: seamlessly show specific parts with sale and purchase data
+  // 2. Workshop Spare Parts: branch-scoped when a branch is active
   const spareParts = Array.isArray(dataStore.workshopSpareParts) ? dataStore.workshopSpareParts : []
   for (const sp of spareParts) {
     if (!sp) continue
+    if (activeBranch !== 'All' && !dataStore.matchesBranch(sp.branch || sp.allocationCity, activeBranch)) continue
     const code = sp.partCode || sp.id || sp.partName
     if (code && !map.has(code)) {
       map.set(code, {
@@ -1954,7 +1958,7 @@ const filteredItemList = computed(() => {
 
 // ── Items Directory Pagination ──────────────────────────────
 const itemCurrentPage = ref(1)
-const itemPageSize = ref(10)
+const itemPageSize = ref(100)
 
 const itemTotalPages = computed(() => Math.ceil(filteredItemList.value.length / itemPageSize.value) || 1)
 
@@ -2143,7 +2147,7 @@ const filteredItemTransactions = computed(() => {
 
 // ── Item Transactions Pagination ────────────────────────────
 const itemTxCurrentPage = ref(1)
-const itemTxPageSize = ref(10)
+const itemTxPageSize = ref(100)
 
 const itemTxTotalPages = computed(() => Math.ceil(filteredItemTransactions.value.length / itemTxPageSize.value) || 1)
 
@@ -2227,6 +2231,7 @@ async function handleCreateItem() {
     || (cleanName ? cleanName.toUpperCase().replace(/[^A-Z0-9]/g, '-').slice(0, 15) : 'ITEM') + '-' + Date.now().toString().slice(-4)
   const generatedSku = (newItemForm.value.sku && newItemForm.value.sku.trim()) || fallbackSku
 
+  const qtyVal = Number(newItemForm.value.stockQty) || 0
   const item = {
     id: `prd_${Date.now()}`,
     name: cleanName,
@@ -2235,11 +2240,11 @@ async function handleCreateItem() {
     serialNumbers: serials,
     serialNumber: serials[0] || (newItemForm.value.machineCode ? `${newItemForm.value.machineCode}-001` : ''),
     image: newItemForm.value.image || '',
-    category: newItemForm.value.category,
-    costPrice: newItemForm.value.costPrice,
-    sellingPrice: newItemForm.value.sellingPrice,
-    stockQty: newItemForm.value.stockQty,
-    hsnCode: newItemForm.value.hsnCode || '9018.1200',
+    category: newItemForm.value.category || 'General Equipment',
+    costPrice: Number(newItemForm.value.costPrice) || 0,
+    sellingPrice: Number(newItemForm.value.sellingPrice) || 0,
+    stockQty: qtyVal,
+    hsnCode: newItemForm.value.hsnCode || '',
     minStock: 2,
     allocationCity: authStore.userBranch || 'Lahore',
     allocationCities: [authStore.userBranch || 'Lahore']
@@ -2258,10 +2263,10 @@ async function handleCreateItem() {
     serialNumbersInput: '',
     serialNumbers: [],
     image: '',
-    category: 'Ultrasound Machines',
-    costPrice: 0,
-    sellingPrice: 0,
-    stockQty: 0,
+    category: '',
+    costPrice: '',
+    sellingPrice: '',
+    stockQty: '',
     hsnCode: ''
   }
 

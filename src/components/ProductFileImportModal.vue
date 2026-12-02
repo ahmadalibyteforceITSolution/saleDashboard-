@@ -93,10 +93,8 @@
                   </td>
                   <td>
                     <select v-model="p.category" class="form-select text-xs py-1 px-2">
-                      <option value="Ultrasound Machines">Ultrasound</option>
-                      <option value="Laser Machines">Laser</option>
-                      <option value="ECG & Diagnostic Systems">ECG / Diag</option>
-                      <option value="Medical Equipment">General Med</option>
+                      <option value="">Select Category</option>
+                      <option v-for="cat in dataStore.productCategories" :key="cat" :value="cat">{{ cat }}</option>
                     </select>
                   </td>
                   <td>

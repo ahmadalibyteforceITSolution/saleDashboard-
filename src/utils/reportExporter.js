@@ -950,20 +950,20 @@ export function exportInvoicePrint(invoice, ledgerSummary = {}) {
             </div>
           </div>
 
-          <div class="invoice-title">OFFICIAL COMMERCIAL SALES INVOICE</div>
+          <div class="invoice-title">SALE INVOICE</div>
 
           <div class="meta-grid">
             <div class="meta-group">
               <div><span class="meta-label">Invoice Number:</span> <span class="meta-val" style="color: #4f46e5; font-family: monospace;">${invoice.invoiceNo}</span></div>
               <div><span class="meta-label">Customer / Dealer:</span> <span class="meta-val">${invoice.customer}</span></div>
               <div><span class="meta-label">Sales Branch:</span> <span class="meta-val">${invoice.branch || 'Peshawar'}</span></div>
-              <div><span class="meta-label">Bill of Lading (BL):</span> <span class="meta-val" style="font-family: monospace;">${invoice.blNumber || 'N/A'}</span></div>
+              <div><span class="meta-label">Warranty:</span> <span class="meta-val">${invoice.warranty || invoice.warrantyPeriod || invoice.description || '1 Year Standard Warranty'}</span></div>
             </div>
             <div class="meta-group">
               <div><span class="meta-label">Invoice Date:</span> <span class="meta-val font-mono">${invoice.saleDate || new Date().toISOString().substring(0, 10)}</span></div>
               <div><span class="meta-label">Delivery Date:</span> <span class="meta-val font-mono">${invoice.deliveryDate || invoice.saleDate || 'N/A'}</span></div>
-              <div><span class="meta-label">Payment Mode:</span> <span class="meta-val">${invoice.paymentMethod}</span></div>
-              <div><span class="meta-label">Status:</span> <span class="meta-val" style="color: ${invoice.paymentStatus === 'Paid' ? '#059669' : '#dc2626'};">${invoice.paymentStatus || 'Pending'}</span></div>
+              <div><span class="meta-label">Payment Mode:</span> <span class="meta-val">${invoice.paymentMethod || invoice.paymentType || 'Cash Payment'}</span></div>
+              <div><span class="meta-label">Status:</span> <span class="meta-val" style="color: ${(invoice.paymentStatus || invoice.status) === 'Paid' ? '#059669' : '#dc2626'};">${invoice.paymentStatus || invoice.status || 'Unpaid'}</span></div>
             </div>
           </div>
 
@@ -989,7 +989,7 @@ export function exportInvoicePrint(invoice, ledgerSummary = {}) {
                 <td style="text-align: right; font-family: monospace; font-weight: 600;">PKR ${(invoice.subtotal || 0).toLocaleString()}</td>
               </tr>
               <tr>
-                <td>Sales Tax (${invoice.taxRatio || 18}%)</td>
+                <td>Sales Tax (${invoice.taxRatio !== undefined && invoice.taxRatio !== null ? invoice.taxRatio : (invoice.tax > 0 && invoice.subtotal > 0 ? Math.round((invoice.tax / invoice.subtotal) * 100) : 0)}%)</td>
                 <td style="text-align: right; font-family: monospace; font-weight: 600;">PKR ${(invoice.tax || 0).toLocaleString()}</td>
               </tr>
               ${invoice.discount ? `<tr><td>Discount</td><td style="text-align: right; font-family: monospace; color: #dc2626;">- PKR ${invoice.discount.toLocaleString()}</td></tr>` : ''}

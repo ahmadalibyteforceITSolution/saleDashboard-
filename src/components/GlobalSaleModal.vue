@@ -304,9 +304,9 @@
                             <input
                               v-model="row.productSearchText"
                               type="text"
-                              @focus="activeSaleComboboxIndex = index"
-                              @click="activeSaleComboboxIndex = index"
-                              @input="activeSaleComboboxIndex = index"
+                              @focus="activeSaleComboboxIndex = (row.productSearchText || '').trim() ? index : null"
+                              @click="activeSaleComboboxIndex = (row.productSearchText || '').trim() ? index : null"
+                              @input="activeSaleComboboxIndex = (row.productSearchText || '').trim() ? index : null"
                               placeholder="Type or search equipment by name, SKU..."
                               autocomplete="off"
                               style="border: none !important; outline: none !important; box-shadow: none !important; background: transparent !important; padding: 0 !important; min-height: auto !important; height: auto !important; font-size: 12px !important;"
@@ -323,16 +323,16 @@
                             </button>
                             <button
                               type="button"
-                              @click.stop="activeSaleComboboxIndex = activeSaleComboboxIndex === index ? null : index"
+                              @click.stop="activeSaleComboboxIndex = (activeSaleComboboxIndex !== index && (row.productSearchText || '').trim()) ? index : null"
                               class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
                             >
-                              <ChevronDown :size="14" :class="{ 'rotate-180': activeSaleComboboxIndex === index }" class="transition-transform" />
+                              <ChevronDown :size="14" :class="{ 'rotate-180': activeSaleComboboxIndex === index && (row.productSearchText || '').trim() }" class="transition-transform" />
                             </button>
                           </div>
 
-                          <!-- Floating Searchable Results Dropdown -->
+                          <!-- Floating Searchable Results Dropdown (Only shows when user types) -->
                           <div
-                            v-if="activeSaleComboboxIndex === index"
+                            v-if="activeSaleComboboxIndex === index && (row.productSearchText || '').trim().length > 0"
                             class="absolute left-0 top-full mt-1.5 z-[99999] bg-white dark:bg-[#0f172a] border-2 border-emerald-500 rounded-xl shadow-2xl max-h-72 overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800 text-left w-full min-w-[420px]"
                             style="box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45); z-index: 99999 !important;"
                           >
@@ -355,18 +355,15 @@
                                 </div>
                               </div>
                               <div class="text-right shrink-0 flex flex-col items-end gap-0.5">
-                                <span :class="['badge text-[9px] font-mono py-0.2 px-1.5 font-bold', (p.stockQty || 0) > 0 ? 'badge-success' : 'badge-danger']">
-                                  {{ p.stockQty || 0 }} in Stock
-                                </span>
-                                <span class="text-slate-500 dark:text-slate-400 font-mono text-[9px]">
-                                  Sale: PKR {{ Number(p.sellingPrice || p.salePrice || 0).toLocaleString() }}
+                                <span :class="['badge text-[9px] font-mono py-0.2 px-1.5 font-bold', getSaleBranchStock(p) > 0 ? 'badge-success' : 'badge-danger']">
+                                  {{ getSaleBranchStock(p) }} in Stock
                                 </span>
                               </div>
                             </div>
 
                             <div v-if="getFilteredSaleProducts(row.productSearchText).length === 0" class="p-3 text-center space-y-1.5">
                               <div class="text-xs text-slate-500 dark:text-slate-400 italic">
-                                No equipment found for "{{ row.productSearchText }}"
+                                No in-stock equipment in {{ posForm.branch }} matching "{{ row.productSearchText }}"
                               </div>
                               <button
                                 type="button"
@@ -385,10 +382,7 @@
                               {{ (row.productObj || getRowProduct(row)).sku }}
                             </span>
                             <span class="badge badge-info text-[9px] font-mono py-0.2 px-1.5 font-bold">
-                              {{ (row.productObj || getRowProduct(row)).stockQty !== undefined ? (row.productObj || getRowProduct(row)).stockQty : 0 }} in Stock
-                            </span>
-                            <span class="text-slate-500 dark:text-slate-400 font-mono text-[9px] ml-auto">
-                              Purchase: PKR {{ Number((row.productObj || getRowProduct(row)).costPrice || 0).toLocaleString() }} • Sale: PKR {{ Number((row.productObj || getRowProduct(row)).sellingPrice || (row.productObj || getRowProduct(row)).salePrice || 0).toLocaleString() }}
+                              {{ getSaleBranchStock(row.productObj || getRowProduct(row)) }} in Stock
                             </span>
                           </div>
                         </div>
@@ -448,9 +442,8 @@
                       <input
                         v-model.number="row.qty"
                         type="number"
-                        min="1"
+                        min="0"
                         max="1000"
-                        required
                         @input="onSaleQtyChange(row)"
                         class="w-20 text-center bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1.5 text-slate-900 dark:text-white font-mono font-bold text-xs focus:border-emerald-500 focus:outline-none"
                       />
@@ -543,7 +536,7 @@
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center font-mono">
                   <div class="p-2.5 bg-slate-50 dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-slate-800">
                     <span class="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">Previous Balance</span>
-                    <span class="text-xs font-bold text-slate-900 dark:text-white block mt-0.5">PKR {{ (selectedPosCustomerObj?.balance || 0).toLocaleString() }}</span>
+                    <span class="text-xs font-bold text-slate-900 dark:text-white block mt-0.5">PKR {{ previousCustomerLedgerBalance.toLocaleString() }}</span>
                   </div>
                   <div class="p-2.5 bg-slate-50 dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-slate-800">
                     <span class="text-[10px] uppercase font-bold text-blue-600 dark:text-blue-400 block">(+) This Invoice</span>
@@ -1421,15 +1414,8 @@
                   v-model="newProductObj.category"
                   class="w-full rounded-lg px-3.5 py-2.5 bg-slate-50 dark:bg-[#1e293b] text-slate-900 dark:text-white font-bold text-xs border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-emerald-500 cursor-pointer"
                 >
-                  <option value="Ultrasound Machines">Ultrasound Machines</option>
-                  <option value="Laser Systems">Laser Systems</option>
-                  <option value="X-Ray & Radiology">X-Ray & Radiology</option>
-                  <option value="Patient Monitors">Patient Monitors</option>
-                  <option value="Cardiology Equipment">Cardiology Equipment</option>
-                  <option value="Surgical Equipment">Surgical Equipment</option>
-                  <option value="Neonatal Care Equipment">Neonatal Care Equipment</option>
-                  <option value="Hospital Furniture">Hospital Furniture</option>
-                  <option value="General Equipment">General Equipment</option>
+                  <option value="">Select Category (Optional)</option>
+                  <option v-for="cat in dataStore.productCategories" :key="cat" :value="cat">{{ cat }}</option>
                 </select>
               </div>
             </div>
@@ -1510,13 +1496,13 @@ const showAddProductModal = ref(false)
 const activeProductRowIndex = ref(0)
 const newProductObj = ref({
   name: '',
-  category: 'Ultrasound Machines',
+  category: '',
   sku: '',
-  costPrice: 100000,
-  sellingPrice: 150000,
-  stockQty: 5,
-  minStock: 2,
-  branch: 'Lahore'
+  costPrice: '',
+  sellingPrice: '',
+  stockQty: '',
+  minStock: '',
+  branch: ''
 })
 
 function openAddPartyModal() {
@@ -1539,12 +1525,12 @@ function openAddProductModal(rowIndex = 0) {
   const currentBranch = posForm.value.branch || authStore.userBranch || (authStore.isSuperAdmin ? 'Peshawar' : 'Lahore')
   newProductObj.value = {
     name: '',
-    category: 'Ultrasound Machines',
-    sku: `SKU-${Date.now().toString().slice(-4)}`,
-    costPrice: 100000,
-    sellingPrice: 150000,
-    stockQty: 5,
-    minStock: 2,
+    category: '',
+    sku: '',
+    costPrice: '',
+    sellingPrice: '',
+    stockQty: '',
+    minStock: '',
     branch: currentBranch
   }
   showAddProductModal.value = true
@@ -1568,64 +1554,30 @@ function handleSaveNewProduct() {
     id: `prd_${Date.now()}`,
     sku: cleanSku,
     name: name,
-    category: newProductObj.value.category || 'Ultrasound Machines',
+    category: newProductObj.value.category || 'General Equipment',
     division: 'Medimage Services',
     hsnCode: '9018.9000',
     taxRatio: 18,
     allocationCity: targetBranch,
     allocationCities: [targetBranch],
     storageBin: `BIN-${cleanSku}-01`,
-    costPrice: Number(newProductObj.value.costPrice) || 100000,
-    sellingPrice: Number(newProductObj.value.sellingPrice) || 150000,
-    stockQty: Number(newProductObj.value.stockQty) || 1,
-    minStock: Number(newProductObj.value.minStock) || 2,
+    costPrice: Number(newProductObj.value.costPrice) || 0,
+    sellingPrice: Number(newProductObj.value.sellingPrice) || 0,
+    stockQty: Number(newProductObj.value.stockQty) || 0,
+    minStock: Number(newProductObj.value.minStock) || 0,
     image: 'https://images.unsplash.com/photo-1516549655169-df83a0774514?auto=format&fit=crop&w=300&q=80'
-  }
-
-  // Generate serials for initial stock
-  const generatedSerials = []
-  for (let i = 1; i <= createdProd.stockQty; i++) {
-    const sCode = `${cleanSku}-${String(Date.now()).slice(-4)}${i}`
-    const mCode = `MC-${Math.floor(100 + Math.random() * 900)}`
-    const sDoc = {
-      serialCode: sCode,
-      machineCode: mCode,
-      productId: createdProd.id,
-      sku: cleanSku,
-      status: 'Available',
-      allocationCity: targetBranch,
-      binLocation: createdProd.storageBin,
-      registeredDate: new Date().toISOString().substring(0, 10),
-      soldDate: null,
-      customer: null,
-      invoiceNo: null,
-      paymentStatus: 'Pending',
-      hsnCode: createdProd.hsnCode,
-      taxRatio: 18,
-      salePrice: createdProd.sellingPrice
-    }
-    dataStore.serials.unshift(sDoc)
-    generatedSerials.push(sDoc)
   }
 
   dataStore.products.unshift(createdProd)
   dataStore.saveState()
 
-  // API Call to save product and serials in MongoDB
+  // API Call to save product in MongoDB
   try {
     fetch('/api/products', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(createdProd)
     }).catch(() => {})
-
-    if (generatedSerials.length > 0) {
-      fetch('/api/serials/bulk', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(generatedSerials)
-      }).catch(() => {})
-    }
   } catch (e) {}
 
   if (saleRows.value[activeProductRowIndex.value]) {
@@ -1814,7 +1766,12 @@ watch(() => uiStore.showGlobalSaleModal, (isOpen) => {
 
           const qty = Number(it.qty || it.quantity || 1)
           const unitPrice = Number(it.unitPrice || it.sellingPrice || it.rate || (prod ? (prod.sellingPrice || prod.salePrice) : 650000))
-          const taxRate = Number(it.taxRatio !== undefined ? it.taxRatio : (it.taxRate !== undefined ? it.taxRate : 18))
+          const rawTaxRate = it.taxRatio !== undefined && it.taxRatio !== null
+            ? it.taxRatio
+            : (it.taxRate !== undefined && it.taxRate !== null
+              ? it.taxRate
+              : (edit.taxRatio !== undefined && edit.taxRatio !== null ? edit.taxRatio : (Number(edit.tax || 0) === 0 ? 0 : 18)))
+          const taxRate = Number(rawTaxRate)
           const taxAmount = Math.round((qty * unitPrice * taxRate) / 100)
           const amount = it.total || it.amount || (qty * unitPrice + taxAmount)
           const serials = (it.serials || []).map((s, sIdx) => {
@@ -1894,20 +1851,34 @@ watch(() => uiStore.showGlobalSaleModal, (isOpen) => {
   }
 })
 
-const branchProducts = computed(() => {
-  // Show stock for all branches as requested: "make sure stoke show all branch"
-  const prods = dataStore.products || []
+function getSaleBranchStock(product) {
+  if (!product) return 0
+  const branch = posForm.value.branch || authStore.userBranch || 'Peshawar'
+  return dataStore.getProductBranchStock(product, branch)
+}
 
-  // Workshop Spare Parts integration: enable selling spare parts with sale & purchase data
-  const parts = (dataStore.workshopSpareParts || []).map(sp => ({
-    id: 'part_' + (sp.partCode || sp.id || sp.partName),
-    name: `⚙️ [SPARE PART] ${sp.partName || sp.name} (${sp.partCode || 'SP'})`,
-    sellingPrice: Number(sp.sellingPrice || sp.unitCost || 0),
-    costPrice: Number(sp.purchasePrice || sp.costPrice || sp.unitCost || 0),
-    stockQty: Number(sp.currentStock ?? sp.stockQty ?? 0),
-    sku: sp.partCode || 'SP',
-    isSparePart: true
-  }))
+const branchProducts = computed(() => {
+  const branch = posForm.value.branch || authStore.userBranch || 'Peshawar'
+  const prods = (dataStore.products || [])
+    .map(p => ({ ...p, stockQty: dataStore.getProductBranchStock(p, branch) }))
+    .filter(p => p.stockQty > 0)
+
+  // Workshop Spare Parts integration: branch-scoped and stock > 0
+  const parts = (dataStore.workshopSpareParts || [])
+    .filter(sp => {
+      const spQty = Number(sp.currentStock ?? sp.stockQty ?? 0)
+      return spQty > 0 && dataStore.matchesBranch(sp.branch || sp.allocationCity, branch)
+    })
+    .map(sp => ({
+      id: 'part_' + (sp.partCode || sp.id || sp.partName),
+      name: `⚙️ [SPARE PART] ${sp.partName || sp.name} (${sp.partCode || 'SP'})`,
+      sellingPrice: Number(sp.sellingPrice || sp.unitCost || 0),
+      costPrice: Number(sp.purchasePrice || sp.costPrice || sp.unitCost || 0),
+      stockQty: Number(sp.currentStock ?? sp.stockQty ?? 0),
+      sku: sp.partCode || 'SP',
+      branch: sp.branch || sp.allocationCity,
+      isSparePart: true
+    }))
 
   return [...prods, ...parts]
 })
@@ -2122,10 +2093,11 @@ function getRowProduct(row) {
 }
 
 function getFilteredSaleProducts(query) {
+  if (!query || !query.trim()) return []
   const list = branchProducts.value || []
-  if (!query || !query.trim()) return list.slice(0, 50)
   const q = query.trim().toLowerCase()
   return list.filter(p => {
+    if (getSaleBranchStock(p) <= 0) return false
     return (p.name && p.name.toLowerCase().includes(q)) ||
       (p.sku && p.sku.toLowerCase().includes(q)) ||
       (p.category && p.category.toLowerCase().includes(q)) ||
@@ -2329,12 +2301,11 @@ const availableSerialsForActiveRow = computed(() => {
   if (!activeSaleRow.value?.productId) return []
   const prod = (dataStore.products || []).find(p => p.id === activeSaleRow.value.productId)
   if (!prod) return []
-  const branch = (posForm.value.branch || authStore.userBranch || (authStore.isSuperAdmin ? 'Peshawar' : 'Lahore')).toLowerCase()
+  const branch = posForm.value.branch || authStore.userBranch || (authStore.isSuperAdmin ? 'Peshawar' : 'Lahore')
   return (dataStore.serials || []).filter(s => {
     const isAvail = s.status === 'Available'
-    const isProd = s.productId === prod.id || s.sku === prod.sku
-    const sCity = String(s.allocationCity || s.branch || '').toLowerCase()
-    const isBranch = sCity.includes(branch) || branch.includes(sCity) || authStore.isSuperAdmin
+    const isProd = s.productId === prod.id || (prod.sku && s.sku === prod.sku)
+    const isBranch = dataStore.matchesBranch(s.allocationCity || s.currentBranch || s.branch, branch)
     return isAvail && isProd && isBranch
   })
 })
@@ -2447,11 +2418,9 @@ function saveSaleSerialModal() {
     commitSaleNewSerial()
   }
   const row = activeSaleRow.value
-  if (row && row.serials && row.serials.length > 0) {
-    if (Number(row.qty || 0) < row.serials.length) {
-      row.qty = row.serials.length
-      calculateSaleRow(row)
-    }
+  if (row) {
+    row.qty = (row.serials || []).length
+    calculateSaleRow(row)
   }
   showSaleSerialModal.value = false
   newSaleSerialInputText.value = ''
@@ -2486,11 +2455,9 @@ function toggleSaleSerialItem(sDoc) {
     row.serials.splice(existingIdx, 1)
   } else {
     row.serials.push({ serialCode: sCode, machineCode: mCode })
-    if (row.serials.length > row.qty) {
-      row.qty = row.serials.length
-      calculateSaleRow(row)
-    }
   }
+  row.qty = row.serials.length
+  calculateSaleRow(row)
   updateNextSaleMachineCode()
 }
 
@@ -2498,6 +2465,8 @@ function removeSaleSerialItem(idx) {
   const row = activeSaleRow.value
   if (row && row.serials) {
     row.serials.splice(idx, 1)
+    row.qty = row.serials.length
+    calculateSaleRow(row)
     updateNextSaleMachineCode()
   }
 }
@@ -2511,7 +2480,10 @@ function commitSaleNewSerial() {
   const autoMCode = calculateSaleMachineCodeForIndex(row.serials.length)
   const mCode = newSaleMachineCodeInputText.value.trim() || autoMCode
 
-  if (!sCode && !mCode) return
+  if (!sCode) {
+    uiStore.showModal('Serial Number Required', 'Please add serial number before adding unit.', 'warning')
+    return
+  }
 
   // Check if there is an existing unit generated in auto-range with empty serial number
   const emptySerialUnit = row.serials.find(u => {
@@ -2523,6 +2495,8 @@ function commitSaleNewSerial() {
       emptySerialUnit.serialCode = sCode
       if (mCode && !emptySerialUnit.machineCode) emptySerialUnit.machineCode = mCode
     }
+    row.qty = row.serials.length
+    calculateSaleRow(row)
     newSaleSerialInputText.value = ''
     updateNextSaleMachineCode()
     nextTick(() => {
@@ -2532,7 +2506,7 @@ function commitSaleNewSerial() {
   }
 
   const finalMCode = mCode || autoMCode
-  const finalSCode = sCode || (finalMCode ? `SN-${finalMCode}` : '')
+  const finalSCode = sCode
 
   const alreadyExists = row.serials.some(s => {
     const code = typeof s === 'string' ? s : s.serialCode
@@ -2541,24 +2515,8 @@ function commitSaleNewSerial() {
 
   if (!alreadyExists) {
     row.serials.push({ serialCode: finalSCode, machineCode: finalMCode })
-    if (row.serials.length > row.qty) {
-      row.qty = row.serials.length
-      calculateSaleRow(row)
-    }
-
-    const existingInStore = (dataStore.serials || []).find(s => s.serialCode === finalSCode)
-    if (!existingInStore) {
-      const prod = (dataStore.products || []).find(p => p.id === row.productId)
-      dataStore.serials.unshift({
-        serialCode: finalSCode,
-        machineCode: finalMCode,
-        productId: row.productId,
-        sku: prod?.sku || 'MED',
-        status: 'Available',
-        allocationCity: posForm.value.branch,
-        registeredDate: posForm.value.deliveryDate
-      })
-    }
+    row.qty = row.serials.length
+    calculateSaleRow(row)
   }
 
   newSaleSerialInputText.value = ''
@@ -2590,10 +2548,8 @@ function generateSaleSequentialSerials() {
   }
 
   row.serials = list
-  if (row.qty < list.length) {
-    row.qty = list.length
-    calculateSaleRow(row)
-  }
+  row.qty = list.length
+  calculateSaleRow(row)
   updateNextSaleMachineCode()
   uiStore.showToast(`Generated ${list.length} units with machine codes (${saleSerialGenerator.value.startCode} → ${saleSerialGenerator.value.endCode})!`, 'success')
 }
@@ -2634,10 +2590,8 @@ function handleSaleCameraBarcodeScanned(payload) {
 
       if (!alreadyExists) {
         row.serials.push({ serialCode: serialToAdd, machineCode: machineToAdd })
-        if (row.serials.length > row.qty) {
-          row.qty = row.serials.length
-          calculateSaleRow(row)
-        }
+        row.qty = row.serials.length
+        calculateSaleRow(row)
       }
       uiStore.showToast(`Camera Scanned Unit: MC ${machineToAdd} / SN ${serialToAdd}`, 'success')
     }
@@ -2734,8 +2688,14 @@ const isSaleFullyPaidChecked = computed({
   }
 })
 
+const previousCustomerLedgerBalance = computed(() => {
+  if (!posForm.value.customer) return 0
+  const excludeInv = uiStore.editingSaleData?.invoiceNo || null
+  return Number(dataStore.getCustomerLedgerBalance(posForm.value.customer, excludeInv) || 0)
+})
+
 const calculatedFinalBalance = computed(() => {
-  const prev = Number(selectedPosCustomerObj.value?.balance || 0)
+  const prev = previousCustomerLedgerBalance.value
   const inv = Number(computedSaleGrandTotal.value || 0)
   const paid = Number(posForm.value.receivedAmount || 0)
   return Math.max(0, prev + inv - paid)
@@ -2752,32 +2712,68 @@ async function handleProcessSale() {
     return
   }
 
+  // Validate equipment selection, quantity, and serial numbers (No auto-generation!)
+  for (const r of saleRows.value) {
+    if (!r.productId && !(r.productSearchText || '').trim()) {
+      uiStore.showModal('Validation Error', 'Please select an Equipment Item for all rows.', 'warning')
+      return
+    }
+    const rowQty = Number(r.qty || 0)
+    if (rowQty <= 0) {
+      uiStore.showModal('Serial Number Required', 'Please add serial number and quantity before saving.', 'warning')
+      return
+    }
+    if (!r.isSparePart) {
+      const validSerials = (r.serials || []).filter(s => {
+        const code = typeof s === 'string' ? s : (s?.serialCode || '')
+        return String(code).trim() !== ''
+      })
+      if (validSerials.length === 0 || validSerials.length < rowQty) {
+        uiStore.showModal('Serial Number Required', 'Please add serial number for all items before saving.', 'warning')
+        return
+      }
+    }
+  }
+
+  const paidAmt = Number(posForm.value.receivedAmount || 0)
+  const grandTotal = Number(computedSaleGrandTotal.value || 0)
+  const resolvedStatus = paidAmt >= grandTotal && grandTotal > 0
+    ? 'Paid'
+    : paidAmt > 0
+    ? 'Partially Paid'
+    : 'Unpaid'
+
   if (uiStore.editingSaleData) {
     const editInvNo = posForm.value.invoiceNo || uiStore.editingSaleData.invoiceNo || uiStore.editingSaleData.id
     const items = saleRows.value.map(r => {
-      const prod = (dataStore.products || []).find(p => p.id === r.productId)
+      const prod = (dataStore.products || []).find(p => p.id === r.productId) || r.productObj
       const serialCodes = (r.serials || []).map(s => typeof s === 'string' ? s : s.serialCode)
       const machineCodes = (r.serials || []).map((s, idx) => {
         if (typeof s === 'object' && s.machineCode) return s.machineCode
         const sStr = typeof s === 'string' ? s : s.serialCode
         const sDoc = (dataStore.serials || []).find(d => d.serialCode === sStr || d.serialNumber === sStr)
-        return sDoc?.machineCode || `MC-${sStr || idx + 1}`
+        return sDoc?.machineCode || ''
       })
       return {
         productId: r.productId,
-        productName: prod ? prod.name : 'Medical Equipment',
+        productName: prod ? prod.name : (r.productName || 'Medical Equipment'),
         sku: prod ? prod.sku : 'MED',
         qty: Number(r.qty),
         serials: serialCodes,
         machineCodes: machineCodes,
         unitPrice: Number(r.unitPrice),
-        taxRatio: r.taxRate || 18,
+        taxRatio: r.taxRate !== undefined && r.taxRate !== null && r.taxRate !== '' ? Number(r.taxRate) : 0,
         total: r.amount
       }
     })
 
+    const effectiveEditTaxRatio = computedSaleSubtotal.value > 0
+      ? Number(((computedSaleTaxTotal.value / computedSaleSubtotal.value) * 100).toFixed(2))
+      : (saleRows.value[0]?.taxRate !== undefined && saleRows.value[0]?.taxRate !== null && saleRows.value[0]?.taxRate !== '' ? Number(saleRows.value[0].taxRate) : 0)
+
     await dataStore.updateSalesInvoice(editInvNo, {
       customer: posForm.value.customer,
+      partyName: posForm.value.partyName || posForm.value.customer,
       date: posForm.value.deliveryDate,
       deliveryDate: posForm.value.deliveryDate,
       branch: posForm.value.branch,
@@ -2788,29 +2784,25 @@ async function handleProcessSale() {
       items,
       subtotal: computedSaleSubtotal.value,
       tax: computedSaleTaxTotal.value,
+      taxRatio: effectiveEditTaxRatio,
       discount: Number(posForm.value.discount || 0),
-      grandTotal: computedSaleGrandTotal.value,
-      totalAmount: computedSaleGrandTotal.value,
-      paidAmount: Number(posForm.value.receivedAmount || 0),
-      status: posForm.value.receivedAmount >= computedSaleGrandTotal.value ? 'Paid' : posForm.value.receivedAmount > 0 ? 'Partially Paid' : 'Unpaid'
+      grandTotal: grandTotal,
+      totalAmount: grandTotal,
+      paidAmount: paidAmt,
+      paymentStatus: resolvedStatus,
+      status: resolvedStatus
     }, authStore.user)
-
-    const targetCust = String(posForm.value.customer || '').trim().toLowerCase()
-    const cust = (dataStore.customers || []).find(c => (c?.name || '').trim().toLowerCase() === targetCust)
-    if (cust) {
-      cust.balance = calculatedFinalBalance.value
-    }
 
     uiStore.closeSaleModal()
     uiStore.showModal(
       'Sale Invoice Updated',
-      `Invoice ${editInvNo} for ${posForm.value.customer} updated successfully! (PKR ${computedSaleGrandTotal.value.toLocaleString()})`,
+      `Invoice ${editInvNo} for ${posForm.value.customer} updated (${resolvedStatus} — PKR ${grandTotal.toLocaleString()})!`,
       'success'
     )
     return
   }
 
-  const invoiceNo = `INV-2026-${Math.floor(1000 + Math.random() * 9000)}`
+  const invoiceNo = (posForm.value.invoiceNo || '').trim() || `INV-2026-${Math.floor(1000 + Math.random() * 9000)}`
   const allSerialsUsed = saleRows.value.flatMap(it => (it.serials || []).map(s => typeof s === 'string' ? s : s.serialCode))
 
   // Mark serials as sold in dataStore
@@ -2821,31 +2813,61 @@ async function handleProcessSale() {
       sObj.customer = posForm.value.customer
       sObj.invoiceNo = invoiceNo
       sObj.soldDate = posForm.value.deliveryDate
+      if (resolvedStatus === 'Paid') {
+        sObj.paymentStatus = 'Paid'
+        sObj.paymentDate = posForm.value.deliveryDate
+      }
+    }
+  })
+
+  // Decrement stockQty on sold products & spare parts
+  saleRows.value.forEach(r => {
+    if (r.isSparePart) {
+      const sp = (dataStore.workshopSpareParts || []).find(p => ('part_' + (p.partCode || p.id || p.partName)) === r.productId)
+      if (sp) {
+        const cur = Number(sp.currentStock ?? sp.stockQty ?? 0)
+        const nextStock = Math.max(0, cur - Number(r.qty || 0))
+        sp.currentStock = nextStock
+        sp.stockQty = nextStock
+      }
+    } else {
+      const prod = (dataStore.products || []).find(p => p.id === r.productId)
+      if (prod) {
+        prod.stockQty = Math.max(0, Number(prod.stockQty || 0) - Number(r.qty || 0))
+      }
     }
   })
 
   // Format line items
   const items = saleRows.value.map(r => {
-    const prod = (dataStore.products || []).find(p => p.id === r.productId)
+    const prod = (dataStore.products || []).find(p => p.id === r.productId) || r.productObj
     const serialCodes = (r.serials || []).map(s => typeof s === 'string' ? s : s.serialCode)
-    const machineCodes = (r.serials || []).map((s, idx) => {
+    const machineCodes = (r.serials || []).map((s) => {
       if (typeof s === 'object' && s.machineCode) return s.machineCode
       const sStr = typeof s === 'string' ? s : s.serialCode
       const sDoc = (dataStore.serials || []).find(d => d.serialCode === sStr || d.serialNumber === sStr)
-      return sDoc?.machineCode || `MC-${sStr || idx + 1}`
+      return sDoc?.machineCode || ''
     })
     return {
       productId: r.productId,
-      productName: prod ? prod.name : 'Medical Equipment',
+      productName: prod ? prod.name : (r.productName || 'Medical Equipment'),
       sku: prod ? prod.sku : 'MED',
       qty: Number(r.qty),
       serials: serialCodes,
       machineCodes: machineCodes,
       unitPrice: Number(r.unitPrice),
-      taxRatio: r.taxRate || 18,
-      total: r.amount
+      taxRatio: r.taxRate !== undefined && r.taxRate !== null && r.taxRate !== '' ? Number(r.taxRate) : 0,
+      total: r.amount,
+      paidAmount: resolvedStatus === 'Paid' ? r.amount : 0,
+      balance: resolvedStatus === 'Paid' ? 0 : r.amount,
+      paymentStatus: resolvedStatus
     }
   })
+
+  const remainingBal = resolvedStatus === 'Paid' ? 0 : Math.max(0, grandTotal - paidAmt)
+  const effectiveNewTaxRatio = computedSaleSubtotal.value > 0
+    ? Number(((computedSaleTaxTotal.value / computedSaleSubtotal.value) * 100).toFixed(2))
+    : (saleRows.value[0]?.taxRate !== undefined && saleRows.value[0]?.taxRate !== null && saleRows.value[0]?.taxRate !== '' ? Number(saleRows.value[0].taxRate) : 0)
 
   // Add invoice
   const newInvoice = {
@@ -2861,17 +2883,70 @@ async function handleProcessSale() {
     branch: posForm.value.branch,
     salesPerson: authStore.user?.name || 'Executive Officer',
     paymentTerms: posForm.value.paymentTerms,
+    paymentMethod: posForm.value.paymentType || 'Cash Payment',
+    paymentType: posForm.value.paymentType || 'Cash Payment',
     blNumber: posForm.value.blNumber || 'Consolidated Depot Stock',
+    description: posForm.value.description || '',
     items,
     subtotal: computedSaleSubtotal.value,
     tax: computedSaleTaxTotal.value,
+    taxRatio: effectiveNewTaxRatio,
     discount: Number(posForm.value.discount || 0),
-    totalAmount: computedSaleGrandTotal.value,
-    grandTotal: computedSaleGrandTotal.value,
-    paidAmount: Number(posForm.value.receivedAmount || 0),
-    status: posForm.value.receivedAmount >= computedSaleGrandTotal.value ? 'Paid' : posForm.value.receivedAmount > 0 ? 'Partially Paid' : 'Unpaid'
+    totalAmount: grandTotal,
+    grandTotal: grandTotal,
+    paidAmount: paidAmt,
+    paymentReceived: paidAmt,
+    outstandingBalance: remainingBal,
+    previousBalance: previousCustomerLedgerBalance.value,
+    finalOutstandingBalance: calculatedFinalBalance.value,
+    paymentStatus: resolvedStatus,
+    status: resolvedStatus
   }
   dataStore.salesInvoices.unshift(newInvoice)
+
+  // Record Payment Receipt when receivedAmount > 0 so Customer Ledger reconciles accurately!
+  if (paidAmt > 0) {
+    const receiptNo = `RCT-2026-${String((dataStore.paymentReceipts?.length || 0) + 1).padStart(3, '0')}`
+    const paidSerialsList = []
+    items.forEach(it => {
+      ;(it.serials || []).forEach(sCode => {
+        const sObj = (dataStore.serials || []).find(s => s.serialCode === sCode)
+        if (sObj && resolvedStatus === 'Paid') {
+          sObj.paymentReceiptNo = receiptNo
+          sObj.paymentAmount = Number(it.unitPrice || 0)
+        }
+        paidSerialsList.push({
+          serialCode: sCode,
+          machineCode: sObj?.machineCode || '',
+          productName: it.productName,
+          amountAllocated: Number(it.unitPrice || 0)
+        })
+      })
+    })
+    const newReceipt = {
+      receiptNo,
+      invoiceNo,
+      refInvoiceNo: invoiceNo,
+      customer: newInvoice.customer,
+      paymentDate: posForm.value.deliveryDate,
+      paymentType: posForm.value.paymentType || 'Cash Payment',
+      paymentMethod: posForm.value.paymentType || 'Cash Payment',
+      amount: paidAmt,
+      branch: posForm.value.branch,
+      division: 'Medimage Services',
+      description: `Payment received on Sale Invoice ${invoiceNo}`,
+      paidSerials: paidSerialsList,
+      receivedBy: authStore.user?.name || 'Executive Officer'
+    }
+    dataStore.paymentReceipts.unshift(newReceipt)
+    try {
+      fetch('/api/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newReceipt)
+      }).catch(() => {})
+    } catch (e) {}
+  }
 
   // API Call: Save Sale Invoice in MongoDB Database
   try {
@@ -2892,22 +2967,24 @@ async function handleProcessSale() {
           status: 'Sold',
           customer: posForm.value.customer,
           invoiceNo: invoiceNo,
-          soldDate: posForm.value.deliveryDate
+          soldDate: posForm.value.deliveryDate,
+          paymentStatus: resolvedStatus === 'Paid' ? 'Paid' : 'Pending'
         })
       }).catch(() => {})
     } catch (e) {}
   })
 
-  // Update customer balance
+  // Update customer balance from ledger
   const targetCust = String(posForm.value.customer || '').trim().toLowerCase()
   const cust = (dataStore.customers || []).find(c => (c?.name || '').trim().toLowerCase() === targetCust)
+  const updatedLedgerBal = dataStore.getCustomerLedgerBalance(posForm.value.customer)
   if (cust) {
-    cust.balance = calculatedFinalBalance.value
+    cust.balance = updatedLedgerBal
     try {
-      fetch(`/api/customers/${encodeURIComponent(cust.id || cust.name)}`, {
+      fetch(`/api/customers/${encodeURIComponent(cust.id || cust._id || cust.name)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ balance: calculatedFinalBalance.value })
+        body: JSON.stringify({ balance: updatedLedgerBal })
       }).catch(() => {})
     } catch (e) {}
   }
@@ -2916,7 +2993,7 @@ async function handleProcessSale() {
 
   uiStore.showModal(
     'Invoice Saved Successfully',
-    `Sales Invoice ${invoiceNo} generated for ${posForm.value.customer} (PKR ${computedSaleGrandTotal.value.toLocaleString()}) under ${posForm.value.branch} Depot.`,
+    `Sales Invoice ${invoiceNo} generated for ${posForm.value.customer} (${resolvedStatus} — PKR ${grandTotal.toLocaleString()}) under ${posForm.value.branch} Depot.`,
     'success'
   )
 

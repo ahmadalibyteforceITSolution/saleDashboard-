@@ -510,7 +510,7 @@ function triggerPrint() {
 }
 
 const currentPage = ref(1)
-const pageSize = ref(10)
+const pageSize = ref(100)
 
 watch([searchQuery, selectedCity, selectedStatus, selectedPaymentStatus, dateFrom, dateTo], () => {
   currentPage.value = 1

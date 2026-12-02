@@ -155,10 +155,16 @@ export const useDataStore = defineStore('data', () => {
   const initialProductCategories = [
     'Ultrasound Machines',
     'Laser Systems',
+    'ECG & Diagnostic Systems',
+    'X-Ray & Radiology Devices',
+    'Patient Monitors',
     'Cardiology Equipment',
     'Neonatal Care Equipment',
     'Surgical Equipment',
     'Hospital Furniture',
+    'Laboratory Equipment',
+    'Parts & Accessories',
+    'Consumables & Supplies',
     'General Equipment'
   ]
 
@@ -263,10 +269,68 @@ export const useDataStore = defineStore('data', () => {
     return matchesBranch(itemBranch, currentActiveBranch.value)
   }
 
+  // Helper: compute exact stock for a product or spare part scoped strictly to a branch
+  function getProductBranchStock(product, branchName = currentActiveBranch.value) {
+    if (!product) return 0
+    const branch = branchName || currentActiveBranch.value || 'All'
+    if (product.isSparePart) {
+      if (!branch || branch === 'All') return Number(product.stockQty ?? product.currentStock ?? 0)
+      return matchesBranch(product.branch || product.allocationCity, branch)
+        ? Number(product.stockQty ?? product.currentStock ?? 0)
+        : 0
+    }
+
+    const allProductSerials = (serials.value || []).filter(s =>
+      s.productId === product.id ||
+      (product._id && s.productId === product._id) ||
+      (product.sku && s.sku && String(s.sku).toUpperCase() === String(product.sku).toUpperCase())
+    )
+
+    if (!branch || branch === 'All') {
+      if (allProductSerials.length > 0) {
+        return allProductSerials.filter(s => s.status === 'Available').length
+      }
+      return Number(product.stockQty || 0)
+    }
+
+    // If this product is serial-tracked, strictly count Available serials in the requested branch
+    if (allProductSerials.length > 0) {
+      return allProductSerials.filter(s =>
+        s.status === 'Available' &&
+        matchesBranch(s.allocationCity || s.currentBranch || s.branch, branch)
+      ).length
+    }
+
+    // Non-serialized fallback: city breakdown dictionaries
+    if (product.cityQuantities) {
+      const key = Object.keys(product.cityQuantities).find(k => matchesBranch(k, branch))
+      if (key && product.cityQuantities[key] !== undefined) return Number(product.cityQuantities[key])
+    }
+    if (product.cityAllocations) {
+      const key = Object.keys(product.cityAllocations).find(k => matchesBranch(k, branch))
+      if (key && product.cityAllocations[key] !== undefined) return Number(product.cityAllocations[key])
+    }
+
+    if (matchesBranch(product.allocationCity || product.branch || product.city, branch)) {
+      return Number(product.stockQty || 0)
+    }
+    return 0
+  }
+
   // Reactive downward & branch filtered collections:
   const visibleProducts = computed(() => {
-    // Show stock for all branches as requested: "make sure stoke show all branch"
-    return products.value || []
+    const branch = currentActiveBranch.value
+    const list = products.value || []
+    if (!branch || branch === 'All') return list
+    return list.filter(p => {
+      const bStock = getProductBranchStock(p, branch)
+      if (bStock > 0) return true
+      const hasAnyBranchSerial = (serials.value || []).some(s =>
+        (s.productId === p.id || (p.sku && s.sku === p.sku)) &&
+        matchesBranch(s.allocationCity || s.currentBranch || s.branch, branch)
+      )
+      return hasAnyBranchSerial || matchesBranch(p.allocationCity || p.branch, branch)
+    })
   })
 
   const visibleSerials = computed(() => {
@@ -1325,6 +1389,73 @@ export const useDataStore = defineStore('data', () => {
     return Math.max(0, totalInvoiced - totalPaid - totalReturned + totalDisbursed)
   }
 
+  // Supplier Payable Balance Summary (deduplicating linked PO + BL pairs by blNumber)
+  function getSupplierPayableSummary(supplierName) {
+    if (!supplierName) return { totalPurchases: 0, totalPaidOut: 0, totalReturned: 0, payableBalance: 0 }
+    const sNameClean = supplierName.trim().toLowerCase()
+
+    const matchingPOs = (purchaseOrders.value || []).filter(po =>
+      ((po.supplier || po.supplierName || po.companyName || '').trim().toLowerCase() === sNameClean)
+    )
+    const matchingBLs = (blList.value || []).filter(bl =>
+      ((bl.supplierName || bl.supplier || bl.companyName || '').trim().toLowerCase() === sNameClean)
+    )
+    const matchingPayOut = (paymentOutVouchers.value || []).filter(v =>
+      ((v.payee || v.supplier || '').trim().toLowerCase() === sNameClean) &&
+      v.category !== 'Customer Refund'
+    )
+    const matchingReturns = (purchaseReturns.value || []).filter(pr =>
+      ((pr.supplier || pr.supplierName || '').trim().toLowerCase() === sNameClean)
+    )
+
+    // Deduplicate PO and BL sharing the same blNumber so totalPurchases is not double-counted
+    const seenKeys = new Set()
+    let totalPurchases = 0
+    let directPaidFromDocs = 0
+
+    matchingPOs.forEach(po => {
+      const blKey = String(po.blNumber || po.poNumber || po.id || '').trim().toLowerCase()
+      if (blKey) seenKeys.add(blKey)
+      totalPurchases += Number(po.totalAmount || po.totalCostValue || po.totalCost || 0)
+      const poPaid = Number(po.paidAmount || 0)
+      // Only count po.paidAmount directly if no paymentOutVoucher already references this BL/PO
+      const hasVoucher = matchingPayOut.some(v => {
+        const ref = String(v.refInvoiceNo || '').trim().toLowerCase()
+        return ref && (ref === blKey || ref === String(po.poNumber || '').trim().toLowerCase())
+      })
+      if (!hasVoucher && poPaid > 0) {
+        directPaidFromDocs += poPaid
+      }
+    })
+
+    matchingBLs.forEach(bl => {
+      const blKey = String(bl.blNumber || bl.containerNo || bl.id || '').trim().toLowerCase()
+      if (blKey && seenKeys.has(blKey)) return
+      if (blKey) seenKeys.add(blKey)
+      totalPurchases += Number(bl.totalCostValue || bl.totalAmount || bl.purchaseCost || 0)
+      const blPaid = Number(bl.paidAmount || 0)
+      const hasVoucher = matchingPayOut.some(v => {
+        const ref = String(v.refInvoiceNo || '').trim().toLowerCase()
+        return ref && ref === blKey
+      })
+      if (!hasVoucher && blPaid > 0) {
+        directPaidFromDocs += blPaid
+      }
+    })
+
+    const vouchersPaid = matchingPayOut.reduce((acc, v) => acc + Number(v.amount || 0), 0)
+    const totalPaidOut = vouchersPaid + directPaidFromDocs
+    const totalReturned = matchingReturns.reduce((acc, pr) => acc + Number(pr.totalReturnAmount || 0), 0)
+    const payableBalance = Math.max(0, totalPurchases - totalPaidOut - totalReturned)
+
+    return {
+      totalPurchases,
+      totalPaidOut,
+      totalReturned,
+      payableBalance
+    }
+  }
+
   // Requirement 46: Dealer-Wise Previous Sale Price Auto Suggestion
   function getDealerPreviousSalePrice(customerName, productIdOrSku) {
     if (!customerName || !productIdOrSku) return null
@@ -1697,18 +1828,13 @@ export const useDataStore = defineStore('data', () => {
         })
         product.allocationCity = product.allocationCities.join(', ')
 
-        if (!poData.generatedSerials || poData.generatedSerials.length === 0) {
+        if ((!poData.generatedSerials || poData.generatedSerials.length === 0) && Array.isArray(item.serialList) && item.serialList.length > 0) {
           const startMachineCodeNum = Number(item.startMachineCodeNum) || (serials.value.length + 101)
 
-          for (let i = 1; i <= item.qty; i++) {
+          for (let i = 1; i <= item.serialList.length; i++) {
             const assignedCity = targetCities[(i - 1) % targetCities.length]
-            
-            let serialCode = ''
-            if (item.serialList && item.serialList[i - 1]) {
-              serialCode = stripSn(item.serialList[i - 1])
-            } else {
-              serialCode = `${product.sku}-${Date.now().toString().slice(-4)}${i}`
-            }
+            const serialCode = stripSn(item.serialList[i - 1])
+            if (!serialCode) continue
 
             const machineCode = item.machineCodeList && item.machineCodeList[i - 1] 
               ? item.machineCodeList[i - 1].trim()
@@ -1727,7 +1853,7 @@ export const useDataStore = defineStore('data', () => {
                 purchaseInvoiceNo: poNumber,
                 purchaseDate: poData.orderDate || new Date().toISOString().substring(0, 10),
                 soldDate: null,
-                customer: null,
+                customer: item.customer || null,
                 invoiceNo: null,
                 paymentStatus: 'Pending',
                 hsnCode: item.hsnCode || product.hsnCode || '9018.1200',
@@ -1907,7 +2033,7 @@ export const useDataStore = defineStore('data', () => {
         unitPrice,
         unitCost: product ? (product.costPrice || 0) : 0,
         hsnCode: item.hsnCode || (product ? product.hsnCode : '9018.1200'),
-        taxRatio: item.taxRatio || (product ? product.taxRatio : 18),
+        taxRatio: item.taxRatio !== undefined && item.taxRatio !== null ? Number(item.taxRatio) : (product && product.taxRatio !== undefined && product.taxRatio !== null ? Number(product.taxRatio) : 0),
         total: lineTotal,
         serials: serialsList,
         machineCodes: assignedMachineCodes,
@@ -1917,7 +2043,7 @@ export const useDataStore = defineStore('data', () => {
       }
     })
 
-    const invoiceTaxRatio = Number(saleData.taxRatio || 18)
+    const invoiceTaxRatio = Number(saleData.taxRatio !== undefined && saleData.taxRatio !== null ? saleData.taxRatio : 18)
     const tax = (subtotal * invoiceTaxRatio) / 100
     const discount = Number(saleData.discount || 0)
     const grandTotal = (subtotal + tax) - discount
@@ -2070,30 +2196,70 @@ export const useDataStore = defineStore('data', () => {
       }
     })
 
-    const invoiceTaxRatio = Number(updatedData.taxRatio !== undefined ? updatedData.taxRatio : (existing.taxRatio || 18))
-    const tax = (subtotal * invoiceTaxRatio) / 100
+    const tax = updatedData.tax !== undefined && updatedData.tax !== null
+      ? Number(updatedData.tax)
+      : items.reduce((acc, it) => {
+          const r = it.taxRatio !== undefined && it.taxRatio !== null
+            ? Number(it.taxRatio)
+            : Number(updatedData.taxRatio !== undefined && updatedData.taxRatio !== null ? updatedData.taxRatio : (existing.taxRatio !== undefined && existing.taxRatio !== null ? existing.taxRatio : 18))
+          return acc + ((Number(it.total || 0) * r) / 100)
+        }, 0)
+    const invoiceTaxRatio = updatedData.taxRatio !== undefined && updatedData.taxRatio !== null
+      ? Number(updatedData.taxRatio)
+      : (updatedData.tax !== undefined && updatedData.tax !== null
+        ? (subtotal > 0 ? Number(((tax / subtotal) * 100).toFixed(2)) : 0)
+        : Number(existing.taxRatio !== undefined && existing.taxRatio !== null ? existing.taxRatio : 18))
     const discount = Number(updatedData.discount !== undefined ? updatedData.discount : (existing.discount || 0))
-    const grandTotal = (subtotal + tax) - discount
+    const grandTotal = updatedData.grandTotal !== undefined && updatedData.grandTotal !== null
+      ? Number(updatedData.grandTotal)
+      : Math.max(0, (subtotal + tax) - discount)
     const netProfit = subtotal - discount - totalCost
     const marginPercent = subtotal ? ((netProfit / subtotal) * 100) : 0
 
     const isFullCash = (updatedData.paymentMethod || existing.paymentMethod) === 'Cash Payment'
-    const paymentReceived = isFullCash ? grandTotal : Number(updatedData.paidAmount !== undefined ? updatedData.paidAmount : (existing.paidAmount || 0))
+    const paymentReceived = updatedData.paidAmount !== undefined
+      ? Number(updatedData.paidAmount || 0)
+      : (isFullCash ? grandTotal : Number(existing.paidAmount || 0))
+    const resolvedPaymentStatus = updatedData.paymentStatus || (
+      paymentReceived >= grandTotal && grandTotal > 0 ? 'Paid'
+      : paymentReceived > 0 ? 'Partially Paid'
+      : 'Unpaid'
+    )
+    const remainingOut = resolvedPaymentStatus === 'Paid' ? 0 : Math.max(0, grandTotal - paymentReceived)
+    const prevPaid = Number(existing.paidAmount || 0)
+    const incrementalPaid = Math.max(0, paymentReceived - prevPaid)
+    const updatedCustomer = updatedData.customer || existing.customer
+    const updatedBranch = updatedData.branch || existing.branch
+
+    const updatedItems = items.map(it => ({
+      ...it,
+      paidAmount: resolvedPaymentStatus === 'Paid' ? it.total : (it.paidAmount || 0),
+      balance: resolvedPaymentStatus === 'Paid' ? 0 : it.total,
+      paymentStatus: resolvedPaymentStatus
+    }))
+
+    const prevCustBalance = getCustomerLedgerBalance(updatedCustomer, invoiceNo)
 
     salesInvoices.value[idx] = {
       ...existing,
       ...updatedData,
-      customer: updatedData.customer || existing.customer,
-      branch: updatedData.branch || existing.branch,
+      customer: updatedCustomer,
+      branch: updatedBranch,
       deliveryDate: invoiceDeliveryDate,
       paymentMethod: updatedData.paymentMethod || existing.paymentMethod,
+      paymentStatus: resolvedPaymentStatus,
+      status: resolvedPaymentStatus,
       paidAmount: paymentReceived,
-      outstandingBalance: isFullCash ? 0 : Math.max(0, grandTotal - paymentReceived),
-      items,
+      paymentReceived: paymentReceived,
+      outstandingBalance: remainingOut,
+      finalOutstandingBalance: Math.max(0, prevCustBalance + remainingOut),
+      items: updatedItems,
       subtotal,
       tax,
+      taxRatio: invoiceTaxRatio,
       discount,
       grandTotal,
+      totalAmount: grandTotal,
       totalCost,
       netProfit,
       marginPercent: Number(marginPercent.toFixed(2)),
@@ -2101,7 +2267,84 @@ export const useDataStore = defineStore('data', () => {
       lastModifiedDate: new Date().toISOString().substring(0, 10)
     }
 
-    addAuditLog(uName, uRole, 'SALES', `Updated Sale Invoice ${invoiceNo}`, `Customer: ${salesInvoices.value[idx].customer}, Grand Total: PKR ${grandTotal.toLocaleString()}`)
+    // Record Payment Receipt for any incremental payment received during edit (matches Workshop behavior)
+    if (incrementalPaid > 0) {
+      const receiptNo = `RCT-2026-${String(paymentReceipts.value.length + 1).padStart(3, '0')}`
+      const paidSerialsList = []
+      updatedItems.forEach(it => {
+        ;(it.serials || []).forEach(sn => {
+          const sCode = typeof sn === 'string' ? sn : sn.serialCode
+          const serialObj = serials.value.find(s => s.serialCode === sCode)
+          if (serialObj) {
+            if (resolvedPaymentStatus === 'Paid') {
+              serialObj.paymentStatus = 'Paid'
+              serialObj.paymentReceiptNo = receiptNo
+              serialObj.paymentDate = new Date().toISOString().substring(0, 10)
+              serialObj.paymentAmount = Number(it.unitPrice || serialObj.salePrice || 0)
+            }
+            paidSerialsList.push({
+              serialCode: sCode,
+              machineCode: serialObj.machineCode,
+              productName: it.productName,
+              amountAllocated: Number(it.unitPrice || 0)
+            })
+          }
+        })
+      })
+
+      const pMethod = updatedData.paymentMethod || existing.paymentMethod || 'Cash Payment'
+      const newReceipt = {
+        receiptNo,
+        invoiceNo,
+        refInvoiceNo: invoiceNo,
+        customer: updatedCustomer,
+        paymentDate: new Date().toISOString().substring(0, 10),
+        paymentType: pMethod,
+        paymentMethod: pMethod,
+        amount: incrementalPaid,
+        branch: updatedBranch,
+        division: 'Medimage Services',
+        description: `Payment updated for Sale Invoice ${invoiceNo}`,
+        paidSerials: paidSerialsList,
+        receivedBy: uName
+      }
+      paymentReceipts.value.unshift(newReceipt)
+      try {
+        fetch('/api/payments', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(newReceipt)
+        }).catch(() => {})
+      } catch (e) {}
+    } else if (resolvedPaymentStatus === 'Paid') {
+      updatedItems.forEach(it => {
+        ;(it.serials || []).forEach(sn => {
+          const sCode = typeof sn === 'string' ? sn : sn.serialCode
+          const serialObj = serials.value.find(s => s.serialCode === sCode)
+          if (serialObj && serialObj.paymentStatus !== 'Paid') {
+            serialObj.paymentStatus = 'Paid'
+            serialObj.paymentDate = new Date().toISOString().substring(0, 10)
+            serialObj.paymentAmount = Number(it.unitPrice || serialObj.salePrice || 0)
+          }
+        })
+      })
+    }
+
+    // Re-sync customer balance with ledger
+    const custClean = String(updatedCustomer || '').trim().toLowerCase()
+    const custObj = customers.value.find(c => (c.name || '').trim().toLowerCase() === custClean)
+    if (custObj) {
+      custObj.balance = getCustomerLedgerBalance(updatedCustomer)
+      try {
+        fetch(`/api/customers/${encodeURIComponent(custObj.id || custObj._id || custObj.name)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ balance: custObj.balance })
+        }).catch(() => {})
+      } catch (e) {}
+    }
+
+    addAuditLog(uName, uRole, 'SALES', `Updated Sale Invoice ${invoiceNo}`, `Customer: ${salesInvoices.value[idx].customer}, Status: ${resolvedPaymentStatus}, Grand Total: PKR ${grandTotal.toLocaleString()}`)
     saveState()
 
     try {
@@ -2974,16 +3217,19 @@ export const useDataStore = defineStore('data', () => {
   // REQUIREMENT 1, 2, 3: BILL OF LADING (BL) & BL CLOSING ENGINE
   // ══════════════════════════════════════════════════════════════════
   const blList = computed(() => {
-    // 1. Gather all containers
+    // 1. Gather all containers (composite key by BL + supplier so same BL with different customer/supplier stays distinct)
     const combined = [...containers.value]
+    const makeBlCompositeKey = (bl, supp) => `${String(bl || '').toLowerCase().trim()}::${String(supp || '').toLowerCase().trim()}`
     const existingKeys = new Set(
-      containers.value.map(c => String(c.blNumber || c.containerNo || c.id || c._id || c.poNumber || '').toLowerCase().trim()).filter(Boolean)
+      containers.value.map(c => makeBlCompositeKey(c.blNumber || c.containerNo || c.id || c._id || c.poNumber, c.supplierName || c.supplier || c.companyName)).filter(Boolean)
     )
 
     // 2. Also incorporate any purchaseOrders from DB that aren't already represented in containers
     for (const po of (purchaseOrders.value || [])) {
-      const key = String(po.blNumber || po.poNumber || po.containerNo || po.id || po._id || '').toLowerCase().trim()
-      if (key && !existingKeys.has(key)) {
+      const blVal = po.blNumber || po.poNumber || po.containerNo || po.id || po._id || ''
+      const suppVal = po.supplierName || po.supplier || po.companyName || ''
+      const key = makeBlCompositeKey(blVal, suppVal)
+      if (blVal && !existingKeys.has(key)) {
         combined.push({
           id: po.id || (po._id ? po._id.toString() : `po_${po.poNumber || Date.now()}`),
           blNumber: po.blNumber || po.poNumber,
@@ -3003,6 +3249,7 @@ export const useDataStore = defineStore('data', () => {
           landingCost: Number(po.landingCost || 0),
           totalCostValue: Number(po.totalCostValue || po.totalAmount || 0),
           totalAmount: Number(po.totalAmount || po.totalCostValue || 0),
+          paidAmount: Number(po.paidAmount || 0),
           status: po.status || 'Received',
           blStatus: po.blStatus || 'In Stock',
           items: po.items || [],
@@ -6265,6 +6512,8 @@ export const useDataStore = defineStore('data', () => {
     searchMachineJourney,
     getCustomerLedger,
     getCustomerLedgerBalance,
+    getSupplierPayableSummary,
+    getProductBranchStock,
     getDealerPreviousSalePrice,
     getHistoricalStock,
     getSalesMetrics,

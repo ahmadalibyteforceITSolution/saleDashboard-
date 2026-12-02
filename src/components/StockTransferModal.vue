@@ -427,7 +427,7 @@ const productSearch = ref('')
 const selectedProductId = ref('ALL')
 const transferQty = ref(0)
 const currentPage = ref(1)
-const pageSize = ref(50)
+const pageSize = ref(100)
 
 const transferForm = ref({
   fromBranch: 'Peshawar',

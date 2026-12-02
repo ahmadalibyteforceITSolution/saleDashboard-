@@ -2000,7 +2000,7 @@
                   :key="(p.partCode || '') + '_' + (p.partName || '')"
                   :value="p.partName"
                 >
-                  [{{ p.badgeType }}] {{ p.partCode }} • {{ p.partName }} • Stock: {{ p.availableStock }} ({{ p.locationRack }}) • Sale: PKR {{ (p.unitPrice || 0).toLocaleString() }}
+                  [{{ p.badgeType }}] {{ p.partCode }} • {{ p.partName }} • {{ p.availableStock }} in Stock ({{ p.locationRack }})
                 </option>
               </datalist>
 
@@ -2062,9 +2062,9 @@
                             <input
                               v-model="p.partName"
                               type="text"
-                              @focus="activePartComboboxIndex = pIdx"
-                              @click="activePartComboboxIndex = pIdx"
-                              @input="activePartComboboxIndex = pIdx; p.isCustom = true"
+                              @focus="activePartComboboxIndex = (p.partName || '').trim() ? pIdx : null"
+                              @click="activePartComboboxIndex = (p.partName || '').trim() ? pIdx : null"
+                              @input="activePartComboboxIndex = (p.partName || '').trim() ? pIdx : null; p.isCustom = true"
                               placeholder="Type or search part code, name, rack..."
                               autocomplete="off"
                               class="flex-1 bg-transparent text-slate-900 dark:text-white font-bold focus:outline-none min-w-0 text-xs"
@@ -2079,16 +2079,16 @@
                             >✕</button>
                             <button
                               type="button"
-                              @click.stop="activePartComboboxIndex = activePartComboboxIndex === pIdx ? null : pIdx"
+                              @click.stop="activePartComboboxIndex = (activePartComboboxIndex !== pIdx && (p.partName || '').trim()) ? pIdx : null"
                               class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
                             >
-                              <ChevronDown :size="14" :class="{ 'rotate-180': activePartComboboxIndex === pIdx }" class="transition-transform" />
+                              <ChevronDown :size="14" :class="{ 'rotate-180': activePartComboboxIndex === pIdx && (p.partName || '').trim() }" class="transition-transform" />
                             </button>
                           </div>
 
-                          <!-- Floating Live Search Dropdown (Matches Catalog Format from Image 2) -->
+                          <!-- Floating Live Search Dropdown (Only shows when user types) -->
                           <div
-                            v-if="activePartComboboxIndex === pIdx"
+                            v-if="activePartComboboxIndex === pIdx && (p.partName || '').trim().length > 0"
                             class="absolute left-0 top-full mt-1.5 z-[99999] bg-white dark:bg-[#0f172a] border-2 border-teal-500 rounded-xl shadow-2xl max-h-72 overflow-y-auto w-full min-w-[380px] divide-y divide-slate-100 dark:divide-slate-800 text-left"
                             style="box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); z-index: 99999 !important;"
                           >
@@ -2111,9 +2111,6 @@
                                   </span>
                                   <span class="text-slate-400 font-mono truncate">{{ item.itemCategory || item.category || 'General' }}</span>
                                 </div>
-                                <span class="font-mono text-slate-600 dark:text-slate-300 shrink-0">
-                                  Purchase: PKR {{ (item.purchasePrice || item.costPrice || 0).toLocaleString() }} · Sale: PKR {{ (item.unitPrice || 0).toLocaleString() }}
-                                </span>
                               </div>
                             </div>
                             <div v-if="getFilteredUnifiedParts(p.partName).length === 0" class="p-3 text-center text-xs text-slate-400 space-y-1">
@@ -2122,7 +2119,7 @@
                             </div>
                           </div>
 
-                          <div v-if="p.partCode || p.brand || p.model || p.unitPrice !== undefined" class="mt-1 flex items-center gap-1.5 flex-wrap text-[10px]">
+                          <div v-if="p.partCode || p.brand || p.model" class="mt-1 flex items-center gap-1.5 flex-wrap text-[10px]">
                             <span v-if="p.partCode" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">
                               {{ p.partCode }}
                             </span>
@@ -2131,9 +2128,6 @@
                             </span>
                             <span v-if="p.brand || p.model" class="text-slate-400 font-mono truncate">
                               {{ p.brand }} {{ p.model }}
-                            </span>
-                            <span class="text-slate-500 dark:text-slate-400 font-mono text-[9px] ml-auto">
-                              Sale: PKR {{ Number(p.unitPrice || 0).toLocaleString() }}
                             </span>
                           </div>
                         </div>
@@ -2989,7 +2983,7 @@
                       :key="(p.partCode || '') + '_' + (p.partName || '')"
                       :value="p.partName"
                     >
-                      [{{ p.badgeType }}] {{ p.partCode }} • {{ p.partName }} • Stock: {{ p.availableStock }} ({{ p.locationRack }}) • Cost: PKR {{ (p.purchasePrice || 0).toLocaleString() }} • Sale: PKR {{ (p.unitPrice || 0).toLocaleString() }}
+                      [{{ p.badgeType }}] {{ p.partCode }} • {{ p.partName }} • {{ p.availableStock }} in Stock ({{ p.locationRack }})
                     </option>
                   </datalist>
                 </div>
@@ -4553,9 +4547,9 @@
                             <input
                               v-model="row.partName"
                               type="text"
-                              @focus="activeInvoicePartComboboxIndex = index"
-                              @click="activeInvoicePartComboboxIndex = index"
-                              @input="activeInvoicePartComboboxIndex = index; row.isCustom = true"
+                              @focus="activeInvoicePartComboboxIndex = (row.partName || '').trim() ? index : null"
+                              @click="activeInvoicePartComboboxIndex = (row.partName || '').trim() ? index : null"
+                              @input="activeInvoicePartComboboxIndex = (row.partName || '').trim() ? index : null; row.isCustom = true"
                               placeholder="Type or search part code, name, rack..."
                               autocomplete="off"
                               class="flex-1 bg-transparent text-slate-900 dark:text-white font-bold focus:outline-none min-w-0 text-xs"
@@ -4570,16 +4564,16 @@
                             >✕</button>
                             <button
                               type="button"
-                              @click.stop="activeInvoicePartComboboxIndex = activeInvoicePartComboboxIndex === index ? null : index"
+                              @click.stop="activeInvoicePartComboboxIndex = (activeInvoicePartComboboxIndex !== index && (row.partName || '').trim()) ? index : null"
                               class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
                             >
-                              <ChevronDown :size="14" :class="{ 'rotate-180': activeInvoicePartComboboxIndex === index }" class="transition-transform" />
+                              <ChevronDown :size="14" :class="{ 'rotate-180': activeInvoicePartComboboxIndex === index && (row.partName || '').trim() }" class="transition-transform" />
                             </button>
                           </div>
 
-                          <!-- Floating Live Search Dropdown (Matches Catalog Format from Image 2) -->
+                          <!-- Floating Live Search Dropdown (Only shows when user types) -->
                           <div
-                            v-if="activeInvoicePartComboboxIndex === index"
+                            v-if="activeInvoicePartComboboxIndex === index && (row.partName || '').trim().length > 0"
                             class="absolute left-0 top-full mt-1.5 z-[99999] bg-white dark:bg-[#0f172a] border-2 border-teal-500 rounded-xl shadow-2xl max-h-72 overflow-y-auto w-full min-w-[380px] divide-y divide-slate-100 dark:divide-slate-800 text-left"
                             style="box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); z-index: 99999 !important;"
                           >
@@ -4602,9 +4596,6 @@
                                   </span>
                                   <span class="text-slate-400 font-mono truncate">{{ item.itemCategory || item.category || 'General' }}</span>
                                 </div>
-                                <span class="font-mono text-slate-600 dark:text-slate-300 shrink-0">
-                                  Purchase: PKR {{ (item.purchasePrice || item.costPrice || 0).toLocaleString() }} · Sale: PKR {{ (item.unitPrice || 0).toLocaleString() }}
-                                </span>
                               </div>
                             </div>
                             <div v-if="getFilteredUnifiedParts(row.partName).length === 0" class="p-3 text-center text-xs text-slate-400 space-y-1">
@@ -4613,7 +4604,7 @@
                             </div>
                           </div>
 
-                          <div v-if="row.partCode || row.brand || row.model || row.purchasePrice || row.unitPrice" class="flex items-center gap-1.5 flex-wrap text-[10px] mt-1">
+                          <div v-if="row.partCode || row.brand || row.model" class="flex items-center gap-1.5 flex-wrap text-[10px] mt-1">
                             <span v-if="row.partCode" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">
                               {{ row.partCode }}
                             </span>
@@ -4622,9 +4613,6 @@
                             </span>
                             <span v-if="row.brand || row.model" class="text-slate-400 font-mono truncate">
                               {{ row.brand }} {{ row.model }}
-                            </span>
-                            <span v-if="row.unitPrice" class="text-slate-500 dark:text-slate-400 font-mono text-[9px] ml-auto">
-                              Sale: PKR {{ Number(row.unitPrice || 0).toLocaleString() }}
                             </span>
                           </div>
                         </div>
@@ -5795,7 +5783,7 @@ const jobsStatusFilter = ref('ALL')
 const jobsCustomerTypeFilter = ref('ALL')
 const jobsTechnicianFilter = ref('ALL')
 const jobsPage = ref(1)
-const jobsPageSize = ref(10)
+const jobsPageSize = ref(100)
 
 const filteredJobCards = computed(() => {
   return branchJobCards.value.filter(j => {
@@ -6025,37 +6013,45 @@ function addJobSparePartLine() {
   })
 }
 
-// Unified Spare Parts & Inventory Items Catalog: merges rack spare parts and equipment items
+// Unified Spare Parts & Inventory Items Catalog: strictly branch-scoped and only in-stock (> 0)
 const allUnifiedPartsAndItems = computed(() => {
-  const parts = (dataStore.workshopSpareParts || []).map(p => ({
-    partCode: p.partCode || 'SP',
-    partName: p.partName || p.name || 'Spare Part',
-    brand: p.brand || '',
-    model: p.model || '',
-    availableStock: Number(p.currentStock ?? p.stockQty ?? 0),
-    locationRack: p.locationRack || p.location || 'Rack A',
-    purchasePrice: Number(p.purchasePrice ?? p.costPrice ?? p.unitCost ?? 0),
-    unitPrice: Number(p.sellingPrice ?? p.unitCost ?? 0),
-    image: p.image || '',
-    isCustom: false,
-    itemCategory: 'Spare Part',
-    badgeType: 'Part'
-  }))
+  const branch = dataStore.currentActiveBranch || authStore.userBranch || 'All'
+  const parts = (dataStore.workshopSpareParts || [])
+    .filter(p => {
+      const qty = Number(p.currentStock ?? p.stockQty ?? 0)
+      return qty > 0 && (!branch || branch === 'All' || dataStore.matchesBranch(p.branch || p.allocationCity, branch))
+    })
+    .map(p => ({
+      partCode: p.partCode || 'SP',
+      partName: p.partName || p.name || 'Spare Part',
+      brand: p.brand || '',
+      model: p.model || '',
+      availableStock: Number(p.currentStock ?? p.stockQty ?? 0),
+      locationRack: p.locationRack || p.location || 'Rack A',
+      purchasePrice: Number(p.purchasePrice ?? p.costPrice ?? p.unitCost ?? 0),
+      unitPrice: Number(p.sellingPrice ?? p.unitCost ?? 0),
+      image: p.image || '',
+      isCustom: false,
+      itemCategory: 'Spare Part',
+      badgeType: 'Part'
+    }))
 
-  const products = (dataStore.products || []).map(p => ({
-    partCode: p.sku || p.machineCode || ('SKU-' + p.id),
-    partName: p.name || 'Equipment Item',
-    brand: p.brand || p.category || '',
-    model: p.model || p.machineCode || '',
-    availableStock: Number(p.stockQty ?? 0),
-    locationRack: p.location || 'Warehouse Depot',
-    purchasePrice: Number(p.costPrice ?? 0),
-    unitPrice: Number(p.sellingPrice ?? p.salePrice ?? 0),
-    image: p.image || '',
-    isCustom: false,
-    itemCategory: p.category || 'Equipment',
-    badgeType: 'Item'
-  }))
+  const products = (dataStore.products || [])
+    .map(p => ({
+      partCode: p.sku || p.machineCode || ('SKU-' + p.id),
+      partName: p.name || 'Equipment Item',
+      brand: p.brand || p.category || '',
+      model: p.model || p.machineCode || '',
+      availableStock: dataStore.getProductBranchStock(p, branch),
+      locationRack: p.location || 'Warehouse Depot',
+      purchasePrice: Number(p.costPrice ?? 0),
+      unitPrice: Number(p.sellingPrice ?? p.salePrice ?? 0),
+      image: p.image || '',
+      isCustom: false,
+      itemCategory: p.category || 'Equipment',
+      badgeType: 'Item'
+    }))
+    .filter(p => p.availableStock > 0)
 
   return [...parts, ...products]
 })
@@ -6159,8 +6155,9 @@ const activeInvoicePartComboboxIndex = ref(null)
 
 function getFilteredUnifiedParts(query = '') {
   const q = String(query || '').trim().toLowerCase()
-  if (!q) return allUnifiedPartsAndItems.value.slice(0, 50)
+  if (!q) return []
   const filtered = allUnifiedPartsAndItems.value.filter(p => {
+    if (Number(p.availableStock || 0) <= 0) return false
     const name = String(p.partName || p.name || '').toLowerCase()
     const code = String(p.partCode || p.sku || '').toLowerCase()
     const brand = String(p.brand || '').toLowerCase()
@@ -6168,10 +6165,6 @@ function getFilteredUnifiedParts(query = '') {
     const loc = String(p.locationRack || p.location || '').toLowerCase()
     return name.includes(q) || code.includes(q) || brand.includes(q) || supp.includes(q) || loc.includes(q)
   })
-  // If exact single match found (e.g. user selected part and re-opened dropdown to switch), show full list so user can browse other parts
-  if (filtered.length <= 1 && allUnifiedPartsAndItems.value.length > 1) {
-    return allUnifiedPartsAndItems.value.slice(0, 50)
-  }
   return filtered.slice(0, 50)
 }
 

@@ -270,10 +270,9 @@
               @change="currentPage = 1"
               class="form-select text-xs py-1 px-2 h-8 bg-slate-950 border border-slate-700 rounded-lg text-white font-bold cursor-pointer focus:ring-1 focus:ring-emerald-500"
             >
-              <option :value="10">10</option>
-              <option :value="25">25</option>
-              <option :value="50">50</option>
               <option :value="100">100</option>
+              <option :value="500">500</option>
+              <option :value="1000">1000</option>
               <option :value="999999">All</option>
             </select>
           </div>
@@ -957,7 +956,7 @@ const displayedList = computed(() => {
 
 // ── Docked ERP Pagination ──
 const currentPage = ref(1)
-const pageSize = ref(10)
+const pageSize = ref(100)
 
 const totalPages = computed(() => Math.ceil(displayedList.value.length / pageSize.value) || 1)
 
