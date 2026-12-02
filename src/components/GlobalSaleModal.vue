@@ -119,7 +119,7 @@
             />
             <datalist id="global-sale-party-suggestions">
               <option v-for="c in filteredPosPartyList" :key="c.name" :value="c.name">
-                {{ c.name }} ({{ c.category || 'REGULAR' }} — Bal: PKR {{ (c.balance || 0).toLocaleString() }})
+                {{ c.name }} ({{ c.category || 'REGULAR' }} — {{ getSalePartyLiveBalance(c.name, c.balance).label }})
               </option>
             </datalist>
           </div>
@@ -1917,6 +1917,25 @@ const filteredPosPartyList = computed(() => {
   }
   return list
 })
+
+function getSalePartyLiveBalance(partyName, fallbackBal = 0) {
+  const name = String(partyName || '').trim()
+  if (!name) return { amount: 0, label: 'Bal: PKR 0', kind: 'zero' }
+  const ledgerData = dataStore.getCustomerLedger(name)
+  const receivable = Number(ledgerData?.outstandingBalance || 0)
+  const payableSummary = dataStore.getSupplierPayableSummary(name)
+  const payable = Number(payableSummary?.payableBalance || 0)
+  if (receivable > 0 || payable > 0) {
+    const net = receivable - payable
+    if (net > 0) return { amount: net, label: `Bal: PKR ${net.toLocaleString()}`, kind: 'receivable' }
+    if (net < 0) return { amount: Math.abs(net), label: `Payable: PKR ${Math.abs(net).toLocaleString()}`, kind: 'payable' }
+    return { amount: 0, label: 'Bal: PKR 0', kind: 'zero' }
+  }
+  const fb = Number(fallbackBal || 0)
+  if (fb > 0) return { amount: fb, label: `Bal: PKR ${fb.toLocaleString()}`, kind: 'receivable' }
+  if (fb < 0) return { amount: Math.abs(fb), label: `Payable: PKR ${Math.abs(fb).toLocaleString()}`, kind: 'payable' }
+  return { amount: 0, label: 'Bal: PKR 0', kind: 'zero' }
+}
 
 const selectedPosCustomerObj = computed(() => {
   if (!posForm.value.customer) return null
