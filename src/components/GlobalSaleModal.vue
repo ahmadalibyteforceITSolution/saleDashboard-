@@ -89,7 +89,7 @@
       <!-- ══════════════════════════════════════════════════════════════
            METADATA HEADER: Customer Party, Delivery Date, Origin BL
       ══════════════════════════════════════════════════════════════ -->
-      <div class="px-3 sm:px-5 py-2.5 sm:py-3 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-2.5 sm:gap-3 items-end text-xs shrink-0">
+      <div class="relative z-40 px-3 sm:px-5 py-2.5 sm:py-3 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-2.5 sm:gap-3 items-end text-xs shrink-0">
         
         <!-- 1. Customer / Party Account Select with + Add Party Button -->
         <div class="sm:col-span-2 md:col-span-4 relative" @click.stop>
@@ -113,7 +113,6 @@
               @focus="isPosCustomerDropdownOpen = true; isBlDropdownOpen = false"
               @click="isPosCustomerDropdownOpen = true; isBlDropdownOpen = false"
               @input="isPosCustomerDropdownOpen = true"
-              @change="handleSaleCustomerChange"
               placeholder="Type or select Customer / Party Account..."
               required
               autocomplete="off"
@@ -123,7 +122,7 @@
             <button
               v-if="posForm.customer"
               type="button"
-              @click.stop="posForm.customer = ''; posForm.partyName = ''; isPosCustomerDropdownOpen = false"
+              @mousedown.prevent="posForm.customer = ''; posForm.partyName = ''; isPosCustomerDropdownOpen = false"
               class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
               title="Clear customer"
             >
@@ -131,7 +130,7 @@
             </button>
             <button
               type="button"
-              @click.stop="isPosCustomerDropdownOpen = !isPosCustomerDropdownOpen; isBlDropdownOpen = false"
+              @mousedown.prevent="isPosCustomerDropdownOpen = !isPosCustomerDropdownOpen; isBlDropdownOpen = false"
               class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
             >
               <ChevronDown :size="14" :class="{ 'rotate-180': isPosCustomerDropdownOpen }" class="transition-transform" />
@@ -146,7 +145,7 @@
             <div
               v-for="c in filteredPosPartyList"
               :key="c._id || c.id || c.name"
-              @click="selectCustomer(c)"
+              @mousedown.prevent="selectCustomer(c)"
               class="p-2.5 bg-white hover:bg-emerald-50 dark:bg-[#0f172a] dark:hover:bg-emerald-950/60 cursor-pointer transition-colors flex items-center justify-between gap-2 text-xs"
             >
               <div class="min-w-0">
@@ -255,7 +254,7 @@
             style="box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.4); z-index: 99999 !important;"
           >
             <div
-              @click="selectBlNumber('')"
+              @mousedown.prevent="selectBlNumber('')"
               class="p-2 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer transition-colors text-slate-500 dark:text-slate-400 text-xs italic"
             >
               Consolidated Warehouse Consignment (None)
@@ -263,7 +262,7 @@
             <div
               v-for="bl in filteredBlList"
               :key="bl.id || (bl.blNumber + '_' + (bl.supplierName || ''))"
-              @click="selectBlNumber(bl)"
+              @mousedown.prevent="selectBlNumber(bl)"
               class="p-2 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer transition-colors flex items-center justify-between gap-2 text-xs"
             >
               <div class="min-w-0">
@@ -990,12 +989,19 @@
                   <div
                     v-for="s in availableSerialsForActiveRow"
                     :key="s.serialCode"
-                    class="flex items-center justify-between p-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1e293b] hover:border-blue-500/60 transition-colors"
+                    @click="toggleSaleSerialItem(s)"
+                    :class="[
+                      'flex items-center justify-between p-2 rounded-lg border transition-colors cursor-pointer select-none',
+                      isSerialAssigned(s.serialCode)
+                        ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-950/40'
+                        : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1e293b] hover:border-blue-500/60'
+                    ]"
                   >
-                    <label class="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0">
+                    <div class="flex items-center gap-2.5 flex-1 min-w-0">
                       <input
                         type="checkbox"
                         :checked="isSerialAssigned(s.serialCode)"
+                        @click.stop
                         @change="toggleSaleSerialItem(s)"
                         class="w-4 h-4 rounded text-blue-600 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 focus:ring-blue-500 cursor-pointer"
                       />
@@ -1007,7 +1013,7 @@
                           MC: {{ s.machineCode }}
                         </span>
                       </div>
-                    </label>
+                    </div>
 
                     <span class="badge badge-success text-[9px] py-0 px-1 font-mono">In Stock</span>
                   </div>
@@ -2532,15 +2538,36 @@ function getProductSku(pId) {
 }
 
 const availableSerialsForActiveRow = computed(() => {
-  if (!activeSaleRow.value?.productId) return []
-  const prod = (dataStore.products || []).find(p => p.id === activeSaleRow.value.productId)
-  if (!prod) return []
+  const row = activeSaleRow.value
+  if (!row) return []
+  const rowProdId = row.productId || ''
+  const rowProdName = String(row.productName || row.productSearchText || '').trim().toLowerCase()
+  if (!rowProdId && !rowProdName && !row.productObj) return []
+
+  const prod = row.productObj || (dataStore.products || []).find(p =>
+    (rowProdId && (p.id === rowProdId || p._id === rowProdId)) ||
+    (rowProdName && p.name && p.name.trim().toLowerCase() === rowProdName)
+  )
+  const targetSku = String(prod?.sku || '').trim().toLowerCase()
+  const targetName = String(prod?.name || rowProdName || '').trim().toLowerCase()
   const branch = posForm.value.branch || authStore.userBranch || (authStore.isSuperAdmin ? 'Peshawar' : 'Lahore')
+
   return (dataStore.serials || []).filter(s => {
-    const isAvail = s.status === 'Available'
-    const isProd = s.productId === prod.id || (prod.sku && s.sku === prod.sku)
-    const isBranch = dataStore.matchesBranch(s.allocationCity || s.currentBranch || s.branch, branch)
-    return isAvail && isProd && isBranch
+    const st = String(s.status || '').trim().toLowerCase()
+    const isAvail = st === 'available' || st === 'in stock'
+    if (!isAvail) return false
+
+    const sSku = String(s.sku || '').trim().toLowerCase()
+    const sName = String(s.productName || '').trim().toLowerCase()
+    const isProd =
+      (prod && (s.productId === prod.id || (prod._id && s.productId === prod._id))) ||
+      (rowProdId && s.productId === rowProdId) ||
+      (targetSku && sSku === targetSku) ||
+      (targetName && sName === targetName)
+    if (!isProd) return false
+
+    const serialBranch = s.allocationCity || s.currentBranch || s.branch || prod?.allocationCity || ''
+    return dataStore.matchesBranch(serialBranch, branch)
   })
 })
 
