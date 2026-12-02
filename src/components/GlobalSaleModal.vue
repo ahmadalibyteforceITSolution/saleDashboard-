@@ -89,45 +89,91 @@
       <!-- ══════════════════════════════════════════════════════════════
            METADATA HEADER: Customer Party, Delivery Date, Origin BL
       ══════════════════════════════════════════════════════════════ -->
-      <div class="px-3 sm:px-5 py-2.5 sm:py-3 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-2.5 sm:gap-3 text-xs shrink-0">
+      <div class="px-3 sm:px-5 py-2.5 sm:py-3 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-2.5 sm:gap-3 items-end text-xs shrink-0">
         
         <!-- 1. Customer / Party Account Select with + Add Party Button -->
-        <div class="sm:col-span-2 md:col-span-4">
+        <div class="sm:col-span-2 md:col-span-4 relative" @click.stop>
           <div class="flex items-center justify-between mb-1">
-            <label class="font-bold text-slate-700 dark:text-slate-300 block text-xs">Customer / Party Account *</label>
+            <label class="font-bold text-slate-700 dark:text-slate-300 block text-xs whitespace-nowrap">Customer / Party Account *</label>
             <button
               type="button"
               @click="openAddPartyModal()"
-              class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:text-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-500/40 px-2 py-0.5 rounded cursor-pointer flex items-center gap-1 transition-colors"
+              class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:text-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-500/40 px-2 py-0.5 rounded cursor-pointer flex items-center gap-1 transition-colors whitespace-nowrap"
               title="Add New Customer Party"
             >
               <Plus :size="12" />
               <span>Add Party</span>
             </button>
           </div>
-          <div class="relative">
+          <div class="flex items-center w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1 gap-2 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 transition-all min-h-[36px]">
+            <Search :size="14" class="text-slate-400 shrink-0 pointer-events-none" />
             <input
               v-model="posForm.customer"
               type="text"
-              list="global-sale-party-suggestions"
+              @focus="isPosCustomerDropdownOpen = true; isBlDropdownOpen = false"
+              @click="isPosCustomerDropdownOpen = true; isBlDropdownOpen = false"
+              @input="isPosCustomerDropdownOpen = true"
               @change="handleSaleCustomerChange"
-              @blur="handleSaleCustomerChange"
               placeholder="Type or select Customer / Party Account..."
               required
               autocomplete="off"
-              class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-bold text-xs focus:border-emerald-500 focus:outline-none min-h-[36px]"
+              style="border: none !important; outline: none !important; box-shadow: none !important; background: transparent !important; padding: 0 !important; min-height: auto !important; height: auto !important; font-size: 12px !important;"
+              class="flex-1 bg-transparent text-slate-900 dark:text-white font-bold focus:outline-none min-w-0"
             />
-            <datalist id="global-sale-party-suggestions">
-              <option v-for="c in filteredPosPartyList" :key="c.name" :value="c.name">
-                {{ c.name }} ({{ c.category || 'REGULAR' }} — {{ getSalePartyLiveBalance(c.name, c.balance).label }})
-              </option>
-            </datalist>
+            <button
+              v-if="posForm.customer"
+              type="button"
+              @click.stop="posForm.customer = ''; posForm.partyName = ''; isPosCustomerDropdownOpen = false"
+              class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+              title="Clear customer"
+            >
+              ✕
+            </button>
+            <button
+              type="button"
+              @click.stop="isPosCustomerDropdownOpen = !isPosCustomerDropdownOpen; isBlDropdownOpen = false"
+              class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+            >
+              <ChevronDown :size="14" :class="{ 'rotate-180': isPosCustomerDropdownOpen }" class="transition-transform" />
+            </button>
+          </div>
+          <!-- Custom Searchable Customer Dropdown with Live Balances -->
+          <div
+            v-if="isPosCustomerDropdownOpen && filteredPosPartyList.length > 0"
+            class="absolute left-0 top-full mt-1.5 z-[999999] bg-white dark:bg-[#0f172a] border-2 border-emerald-500 rounded-xl shadow-2xl max-h-60 overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800 w-full"
+            style="box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); z-index: 999999 !important;"
+          >
+            <div
+              v-for="c in filteredPosPartyList"
+              :key="c._id || c.id || c.name"
+              @click="selectCustomer(c)"
+              class="p-2.5 bg-white hover:bg-emerald-50 dark:bg-[#0f172a] dark:hover:bg-emerald-950/60 cursor-pointer transition-colors flex items-center justify-between gap-2 text-xs"
+            >
+              <div class="min-w-0">
+                <div class="font-bold text-slate-900 dark:text-white truncate">{{ c.name }}</div>
+                <div v-if="c.phone || c.branch" class="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                  {{ c.phone || c.category || 'REGULAR' }}{{ c.branch ? ' · ' + c.branch : '' }}
+                </div>
+              </div>
+              <span
+                :class="[
+                  'text-[10px] font-mono font-bold shrink-0',
+                  getSalePartyLiveBalance(c.name, c.balance).kind === 'payable'
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : getSalePartyLiveBalance(c.name, c.balance).kind === 'receivable'
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-slate-400'
+                ]"
+              >
+                {{ getSalePartyLiveBalance(c.name, c.balance).label }}
+              </span>
+            </div>
           </div>
         </div>
 
         <!-- 2. Party Name -->
         <div class="sm:col-span-1 md:col-span-2">
-          <label class="font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
+          <label class="font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between whitespace-nowrap">
             <span>Party Name</span>
             <span class="text-[10px] text-slate-400 font-mono">Party</span>
           </label>
@@ -141,7 +187,7 @@
 
         <!-- 3. Invoice / Bill Number -->
         <div class="sm:col-span-1 md:col-span-2">
-          <label class="font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
+          <label class="font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between whitespace-nowrap">
             <span>Invoice / Bill # *</span>
             <span class="text-[10px] text-emerald-500 font-mono">Bill No</span>
           </label>
@@ -156,7 +202,7 @@
 
         <!-- 4. Delivery Date -->
         <div class="sm:col-span-1 md:col-span-2">
-          <label class="font-bold text-slate-700 dark:text-slate-300 mb-1 block">Delivery / Invoice Date *</label>
+          <label class="font-bold text-slate-700 dark:text-slate-300 mb-1 block whitespace-nowrap">Delivery / Invoice Date *</label>
           <input
             v-model="posForm.deliveryDate"
             type="date"
@@ -167,11 +213,8 @@
 
         <!-- 5. Right Col: Origin BL Link (Now Typeable & Searchable Combobox) -->
         <div class="sm:col-span-1 md:col-span-2 relative" @click.stop>
-          <label class="font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
-            <span class="flex items-center gap-1.5">
-              <span>Origin BL Consignment</span>
-              <span class="text-[10px] text-slate-400 font-normal font-mono">(Typeable)</span>
-            </span>
+          <label class="font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between whitespace-nowrap gap-1">
+            <span>Origin BL #</span>
             <span v-if="posForm.blNumber" class="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono font-bold">Auto Matched</span>
           </label>
           <div class="flex items-center w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1 gap-2 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 transition-all min-h-[36px]">
@@ -179,8 +222,9 @@
             <input
               v-model="posForm.blNumber"
               type="text"
-              @focus="isBlDropdownOpen = true"
-              @click="isBlDropdownOpen = true"
+              @focus="isBlDropdownOpen = true; isPosCustomerDropdownOpen = false"
+              @click="isBlDropdownOpen = true; isPosCustomerDropdownOpen = false"
+              @input="onBlNumberInput"
               placeholder="Type or search BL consignment..."
               autocomplete="off"
               style="border: none !important; outline: none !important; box-shadow: none !important; background: transparent !important; padding: 0 !important; min-height: auto !important; height: auto !important; font-size: 12px !important;"
@@ -218,13 +262,16 @@
             </div>
             <div
               v-for="bl in filteredBlList"
-              :key="bl.blNumber"
-              @click="selectBlNumber(bl.blNumber)"
+              :key="bl.id || (bl.blNumber + '_' + (bl.supplierName || ''))"
+              @click="selectBlNumber(bl)"
               class="p-2 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer transition-colors flex items-center justify-between gap-2 text-xs"
             >
               <div class="min-w-0">
                 <div class="font-mono font-bold text-slate-900 dark:text-white truncate">{{ bl.blNumber }}</div>
-                <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">{{ bl.supplierName || 'Import Consignment' }}</div>
+                <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                  Supplier: {{ bl.supplierName || bl.supplier || 'Import Consignment' }}
+                  <span v-if="bl.items && bl.items.length"> · {{ bl.items.length }} item{{ bl.items.length === 1 ? '' : 's' }}</span>
+                </div>
               </div>
               <span v-if="bl.branch" class="text-[9px] font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.5 rounded border border-teal-200 dark:border-teal-800/40 shrink-0">
                 {{ bl.branch }}
@@ -237,11 +284,35 @@
         </div>
       </div>
 
+      <!-- Matched Origin BL Info Bar (Shows Supplier / Vendor & Consignment Details) -->
+      <div
+        v-if="selectedOriginBlObj"
+        class="px-3 sm:px-5 py-1.5 bg-emerald-50/80 dark:bg-emerald-950/30 border-b border-emerald-200 dark:border-emerald-800/60 flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0"
+      >
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="font-mono font-bold text-emerald-700 dark:text-emerald-300">
+            BL: {{ selectedOriginBlObj.blNumber || selectedOriginBlObj.containerNo }}
+          </span>
+          <span class="text-slate-600 dark:text-slate-300">
+            Supplier / Vendor: <strong class="text-slate-900 dark:text-white">{{ selectedOriginBlObj.supplierName || selectedOriginBlObj.supplier || 'N/A' }}</strong>
+          </span>
+          <span v-if="selectedOriginBlObj.customer || selectedOriginBlObj.customerName" class="text-slate-600 dark:text-slate-300">
+            Party: <strong class="text-teal-700 dark:text-teal-300">{{ selectedOriginBlObj.customer || selectedOriginBlObj.customerName }}</strong>
+          </span>
+          <span v-if="selectedOriginBlObj.branch" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-bold">
+            {{ selectedOriginBlObj.branch }}
+          </span>
+        </div>
+        <span class="font-mono text-[10px] text-emerald-700 dark:text-emerald-400 font-bold">
+          {{ (selectedOriginBlObj.items || []).length }} catalog item(s) linked
+        </span>
+      </div>
+
       <!-- ══════════════════════════════════════════════════════════════
            MAIN BODY (SCROLLABLE): Full Width Items Grid & Calculations
       ══════════════════════════════════════════════════════════════ -->
       <form @submit.prevent="handleProcessSale" class="flex flex-col flex-1 overflow-hidden m-0">
-        <div @click="isBlDropdownOpen = false; activeSaleComboboxIndex = null" class="p-3 sm:p-5 overflow-y-auto flex-1 space-y-4 text-xs bg-slate-50/50 dark:bg-transparent">
+        <div @click="isBlDropdownOpen = false; isPosCustomerDropdownOpen = false; activeSaleComboboxIndex = null" class="p-3 sm:p-5 overflow-y-auto flex-1 space-y-4 text-xs bg-slate-50/50 dark:bg-transparent">
           
           <!-- ── FULL WIDTH ITEMS GRID TABLE (Vyapar Style) ── -->
           <div class="border border-slate-200 dark:border-slate-700/80 rounded-xl bg-white dark:bg-slate-900/90 shadow-md min-h-[380px] overflow-visible">
@@ -383,6 +454,9 @@
                             </span>
                             <span class="badge badge-info text-[9px] font-mono py-0.2 px-1.5 font-bold">
                               {{ getSaleBranchStock(row.productObj || getRowProduct(row)) }} in Stock
+                            </span>
+                            <span v-if="row.supplierName" class="text-[9px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 px-1.5 py-0.2 rounded border border-indigo-200 dark:border-indigo-800/40">
+                              Supplier: {{ row.supplierName }}
                             </span>
                           </div>
                         </div>
@@ -610,7 +684,7 @@
 
                 <!-- Tax -->
                 <div class="flex items-center justify-between text-xs py-1 border-b border-slate-200 dark:border-slate-800/80">
-                  <span class="text-slate-600 dark:text-slate-400">Sales Tax (18% HSN)</span>
+                  <span class="text-slate-600 dark:text-slate-400">Sales Tax</span>
                   <span class="font-mono text-amber-600 dark:text-amber-300 font-bold">+ PKR {{ computedSaleTaxTotal.toLocaleString() }}</span>
                 </div>
 
@@ -630,9 +704,9 @@
                 </div>
 
                 <!-- Received -->
-                <div class="flex items-center justify-between text-xs py-1 pt-2">
-                  <div class="flex items-center gap-2">
-                    <span class="text-slate-700 dark:text-slate-300 font-bold">Received (PKR)</span>
+                <div class="flex items-center justify-between gap-2 text-xs py-1 pt-2">
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="text-slate-700 dark:text-slate-300 font-bold whitespace-nowrap">Received (PKR)</span>
                     <label class="flex items-center gap-1.5 cursor-pointer text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-600/40 px-2 py-0.5 rounded select-none hover:bg-emerald-100 transition-colors">
                       <input
                         type="checkbox"
@@ -1668,6 +1742,7 @@ const posForm = ref({
 
 // ── Origin BL Typeable & Searchable Combobox State ──
 const isBlDropdownOpen = ref(false)
+const selectedOriginBlObj = ref(null)
 
 const filteredBlList = computed(() => {
   const q = String(posForm.value.blNumber || '').trim().toLowerCase()
@@ -1676,17 +1751,144 @@ const filteredBlList = computed(() => {
   return list.filter(bl => 
     (bl.blNumber && bl.blNumber.toLowerCase().includes(q)) ||
     (bl.supplierName && bl.supplierName.toLowerCase().includes(q)) ||
+    (bl.customer && bl.customer.toLowerCase().includes(q)) ||
     (bl.branch && bl.branch.toLowerCase().includes(q))
   )
 })
 
-function selectBlNumber(blNo) {
+function applyBlDataToSaleModal(bl, forcePopulateRows = false) {
+  if (!bl) {
+    selectedOriginBlObj.value = null
+    return
+  }
+  selectedOriginBlObj.value = bl
+  const blNo = bl.blNumber || bl.containerNo || ''
+  const suppName = (bl.supplierName || bl.supplier || bl.companyName || '').trim()
+
+  if (bl.branch && authStore.isSuperAdmin) {
+    posForm.value.branch = bl.branch
+  }
+
+  // Build product rows from BL items (or linked available serials if BL items array is empty)
+  const blItems = Array.isArray(bl.items) && bl.items.length > 0 ? bl.items : []
+  const resolvedRows = []
+
+  if (blItems.length > 0) {
+    blItems.forEach((it, idx) => {
+      const prod = (dataStore.products || []).find(p =>
+        (it.productId && p.id === it.productId) ||
+        (it.sku && p.sku && p.sku.trim().toLowerCase() === String(it.sku).trim().toLowerCase()) ||
+        (it.name && p.name && p.name.trim().toLowerCase() === String(it.name).trim().toLowerCase()) ||
+        (it.productName && p.name && p.name.trim().toLowerCase() === String(it.productName).trim().toLowerCase())
+      )
+      const pName = prod?.name || it.name || it.productName || ''
+      if (!pName) return
+      const itemSupp = (it.customer || it.customerName || suppName || '').trim()
+      const price = Number(prod?.sellingPrice || prod?.salePrice || it.sellingPrice || it.salePrice || it.costPrice || it.unitCost || 0)
+      resolvedRows.push({
+        id: `srow_bl_${Date.now()}_${idx}`,
+        productId: prod?.id || it.productId || '',
+        productSearchText: pName,
+        productName: pName,
+        productObj: prod || null,
+        supplierName: itemSupp,
+        isSparePart: Boolean(prod?.isSparePart),
+        qty: 0,
+        unitPrice: price,
+        costPrice: Number(prod?.costPrice || it.costPrice || it.unitCost || 0),
+        taxRate: 0,
+        taxAmount: 0,
+        amount: 0,
+        serials: []
+      })
+    })
+  } else if (blNo) {
+    // Fallback: group available serials linked to this BL by product
+    const blLower = blNo.trim().toLowerCase()
+    const linkedSerials = (dataStore.serials || []).filter(s =>
+      (String(s.blNumber || '').trim().toLowerCase() === blLower || String(s.containerNo || '').trim().toLowerCase() === blLower) &&
+      s.status === 'Available'
+    )
+    const prodMap = new Map()
+    linkedSerials.forEach(s => {
+      const prod = (dataStore.products || []).find(p => p.id === s.productId || (s.sku && p.sku === s.sku))
+      const key = prod?.id || s.sku || s.productName
+      if (key && !prodMap.has(key)) {
+        prodMap.set(key, {
+          prod,
+          name: prod?.name || s.productName || s.sku,
+          supplierName: (s.assignedCustomer || s.supplierName || suppName || '').trim()
+        })
+      }
+    })
+    let idx = 0
+    prodMap.forEach(entry => {
+      resolvedRows.push({
+        id: `srow_bl_${Date.now()}_${idx++}`,
+        productId: entry.prod?.id || '',
+        productSearchText: entry.name,
+        productName: entry.name,
+        productObj: entry.prod || null,
+        supplierName: entry.supplierName,
+        isSparePart: false,
+        qty: 0,
+        unitPrice: Number(entry.prod?.sellingPrice || entry.prod?.salePrice || 0),
+        costPrice: Number(entry.prod?.costPrice || 0),
+        taxRate: 0,
+        taxAmount: 0,
+        amount: 0,
+        serials: []
+      })
+    })
+  }
+
+  // Populate rows when explicitly selecting a BL or when current rows are blank
+  const hasFilledRows = saleRows.value.some(r => r.productId || (r.serials && r.serials.length > 0))
+  if (resolvedRows.length > 0 && (forcePopulateRows || !hasFilledRows)) {
+    saleRows.value = resolvedRows
+  }
+}
+
+function selectBlNumber(blOrStr) {
+  if (blOrStr && typeof blOrStr === 'object') {
+    posForm.value.blNumber = blOrStr.blNumber || blOrStr.containerNo || ''
+    isBlDropdownOpen.value = false
+    applyBlDataToSaleModal(blOrStr, true)
+    return
+  }
+  const blNo = String(blOrStr || '').trim()
   posForm.value.blNumber = blNo
   isBlDropdownOpen.value = false
+  if (!blNo) {
+    selectedOriginBlObj.value = null
+    return
+  }
+  const matched = (dataStore.blList || []).find(bl =>
+    String(bl.blNumber || bl.containerNo || '').trim().toLowerCase() === blNo.toLowerCase()
+  )
+  applyBlDataToSaleModal(matched || null, true)
+}
+
+function onBlNumberInput() {
+  isBlDropdownOpen.value = true
+  const q = String(posForm.value.blNumber || '').trim().toLowerCase()
+  if (!q) {
+    selectedOriginBlObj.value = null
+    return
+  }
+  const exactMatch = (dataStore.blList || []).find(bl =>
+    String(bl.blNumber || bl.containerNo || '').trim().toLowerCase() === q
+  )
+  if (exactMatch) {
+    applyBlDataToSaleModal(exactMatch, true)
+  } else {
+    selectedOriginBlObj.value = null
+  }
 }
 
 function clearBlNumber() {
   posForm.value.blNumber = ''
+  selectedOriginBlObj.value = null
   isBlDropdownOpen.value = true
 }
 
@@ -1884,36 +2086,41 @@ const branchProducts = computed(() => {
 })
 
 const filteredPosPartyList = computed(() => {
-  // Unified Party Architecture: all parties are eligible for both Sales and Purchases
-  let list = (dataStore.customers || []).slice()
-  // Strict Branch Isolation: non-superadmin only sees parties belonging to their branch
+  // Unified Party Architecture: include customers + any customer from salesInvoices
+  const map = new Map()
+  ;(dataStore.customers || []).forEach(c => {
+    const n = String(c?.name || '').trim()
+    if (n && !map.has(n.toLowerCase())) map.set(n.toLowerCase(), c)
+  })
+  ;(dataStore.salesInvoices || []).forEach(inv => {
+    const n = String(inv.customer || inv.customerName || '').trim()
+    if (n && !map.has(n.toLowerCase())) {
+      map.set(n.toLowerCase(), { name: n, phone: inv.customerPhone || '', branch: inv.branch || 'Peshawar', category: 'REGULAR', balance: 0 })
+    }
+  })
+  let list = Array.from(map.values())
+
+  // Strict Branch Isolation for non-superadmin; SuperAdmin sees all parties across branches (matches GlobalPurchaseModal)
   if (!authStore.isSuperAdmin) {
     const userCity = (authStore.userBranch || posForm.value.branch || 'Lahore').trim().toLowerCase()
     list = list.filter(c => {
       const cBranch = (c.branch || 'Peshawar').trim().toLowerCase()
       return cBranch === userCity || cBranch.includes(userCity) || userCity.includes(cBranch)
     })
-  } else {
-    const rawBranch = posForm.value.branch || dataStore.activeBranchFilter?.value || dataStore.activeBranchFilter || ''
-    const activeBranch = String(rawBranch).trim().toLowerCase()
-    if (activeBranch && activeBranch !== 'all' && !activeBranch.includes('all')) {
-      list = list.filter(c => {
-        const cBranch = (c.branch || 'Peshawar').trim().toLowerCase()
-        return cBranch === activeBranch || cBranch.includes(activeBranch) || activeBranch.includes(cBranch)
-      })
-    }
   }
-  // If customer is selected and exists in database, ensure it is in the list
-  const selectedCustClean = String(posForm.value.customer || '').trim().toLowerCase()
-  if (selectedCustClean && !list.some(c => (c?.name || '').trim().toLowerCase() === selectedCustClean)) {
-    const existing = (dataStore.customers || []).find(c => (c?.name || '').trim().toLowerCase() === selectedCustClean)
-    if (existing && (authStore.isSuperAdmin || (existing.branch || '').toLowerCase().includes((authStore.userBranch || '').toLowerCase()))) {
-      list.unshift(existing)
+
+  // Filter live by typed customer query (or posPartySearchQuery)
+  const rawQuery = String(posForm.value.customer || posPartySearchQuery.value || '').trim().toLowerCase()
+  if (rawQuery) {
+    // If exact match is already selected, still show all parties when opening dropdown
+    const isExactSelected = list.some(c => (c?.name || '').trim().toLowerCase() === rawQuery)
+    if (!isExactSelected) {
+      list = list.filter(c =>
+        (c?.name || '').toLowerCase().includes(rawQuery) ||
+        (c?.phone && String(c.phone).toLowerCase().includes(rawQuery)) ||
+        (c?.branch && String(c.branch).toLowerCase().includes(rawQuery))
+      )
     }
-  }
-  if (posPartySearchQuery.value.trim()) {
-    const q = posPartySearchQuery.value.toLowerCase().trim()
-    list = list.filter(c => (c?.name || '').toLowerCase().includes(q) || (c?.phone && String(c.phone).includes(q)) || (c?.branch && String(c.branch).toLowerCase().includes(q)))
   }
   return list
 })
@@ -1950,9 +2157,8 @@ const selectedPosCustomerObj = computed(() => {
 
 function selectCustomer(c) {
   posForm.value.customer = c.name
-  if (c.branch && authStore.isSuperAdmin) {
-    posForm.value.branch = c.branch
-  }
+  posForm.value.partyName = c.name
+  if (c.phone) posForm.value.customerPhone = c.phone
   isPosCustomerDropdownOpen.value = false
 }
 
@@ -2209,6 +2415,15 @@ function onSelectSaleProductItem(row, p) {
   if (foundBL) {
     posForm.value.blNumber = foundBL
     isBlDropdownOpen.value = false
+    const matchedBlDoc = (dataStore.blList || []).find(bl =>
+      String(bl.blNumber || bl.containerNo || '').trim().toLowerCase() === String(foundBL).trim().toLowerCase()
+    )
+    if (matchedBlDoc) {
+      selectedOriginBlObj.value = matchedBlDoc
+      if (!row.supplierName) {
+        row.supplierName = (matchedBlDoc.supplierName || matchedBlDoc.supplier || matchedBlDoc.companyName || '').trim()
+      }
+    }
   }
 
   calculateSaleRow(row)
