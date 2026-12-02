@@ -1800,8 +1800,18 @@ function applyBlDataToSaleModal(bl, forcePopulateRows = false) {
 
   posForm.value.blSupplierName = suppName
   posForm.value.blPartyName = blParty
-  if (!posForm.value.partyName && blParty) {
-    posForm.value.partyName = blParty
+  if (blParty) {
+    const primaryBlParty = blParty.split(',')[0].trim()
+    if (primaryBlParty && (!posForm.value.customer || forcePopulateRows)) {
+      posForm.value.customer = primaryBlParty
+    }
+    if (primaryBlParty && (!posForm.value.partyName || forcePopulateRows)) {
+      posForm.value.partyName = primaryBlParty
+    }
+    const custMatch = (dataStore.customers || []).find(c => (c.name || '').trim().toLowerCase() === primaryBlParty.toLowerCase())
+    if (custMatch?.phone && !posForm.value.customerPhone) {
+      posForm.value.customerPhone = custMatch.phone
+    }
   }
 
   if (bl.branch && authStore.isSuperAdmin) {
@@ -2465,8 +2475,14 @@ function onSelectSaleProductItem(row, p) {
       const blParty = (matchedBlDoc.customer || matchedBlDoc.customerName || (Array.isArray(matchedBlDoc.customers) ? matchedBlDoc.customers.filter(Boolean).join(', ') : '') || '').trim()
       posForm.value.blSupplierName = suppName
       posForm.value.blPartyName = blParty
-      if (!posForm.value.partyName && blParty) {
-        posForm.value.partyName = blParty
+      if (blParty) {
+        const primaryBlParty = blParty.split(',')[0].trim()
+        if (primaryBlParty && !posForm.value.customer) {
+          posForm.value.customer = primaryBlParty
+        }
+        if (primaryBlParty && !posForm.value.partyName) {
+          posForm.value.partyName = primaryBlParty
+        }
       }
       if (!row.supplierName) {
         row.supplierName = suppName
