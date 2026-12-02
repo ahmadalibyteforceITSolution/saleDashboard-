@@ -1443,6 +1443,25 @@ export const useDataStore = defineStore('data', () => {
       }
     })
 
+    // Also include party-specific item shares from shared BLs (one BL containing multiple parties & items)
+    ;(blList.value || []).forEach(bl => {
+      const suppLower = (bl.supplierName || bl.supplier || bl.companyName || '').trim().toLowerCase()
+      if (suppLower === sNameClean) return
+      const blKey = String(bl.blNumber || bl.containerNo || bl.id || '').trim().toLowerCase()
+      if (blKey && seenKeys.has(`party::${blKey}`)) return
+      const matchedItems = (bl.items || []).filter(it =>
+        String(it.customer || it.customerName || '').trim().toLowerCase() === sNameClean
+      )
+      if (matchedItems.length > 0) {
+        if (blKey) seenKeys.add(`party::${blKey}`)
+        const shareTotal = matchedItems.reduce((sum, it) => {
+          const lineAmt = Number(it.totalCost ?? it.total ?? ((Number(it.quantity || it.qty || 1)) * Number(it.costPrice || it.unitCost || 0)))
+          return sum + lineAmt
+        }, 0)
+        totalPurchases += shareTotal
+      }
+    })
+
     const vouchersPaid = matchingPayOut.reduce((acc, v) => acc + Number(v.amount || 0), 0)
     const totalPaidOut = vouchersPaid + directPaidFromDocs
     const totalReturned = matchingReturns.reduce((acc, pr) => acc + Number(pr.totalReturnAmount || 0), 0)

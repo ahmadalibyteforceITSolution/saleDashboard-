@@ -672,7 +672,10 @@
 
                       <!-- Type -->
                       <td class="py-3 px-3 font-semibold text-slate-800 dark:text-slate-200">
-                        {{ tx.type }}
+                        <div>{{ tx.type }}</div>
+                        <div v-if="tx.itemsSummary" class="text-[10px] font-normal text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                          {{ tx.itemsSummary }}
+                        </div>
                       </td>
 
                       <!-- Number -->
@@ -1931,25 +1934,61 @@ const allPartiesList = computed(() => {
 
   ;(dataStore.blList || []).forEach(bl => {
     const key = (bl.supplierName || bl.supplier || '').trim()
-    if (!key) return
-    const lower = key.toLowerCase()
-    if (deletedSet.has(lower)) return
-    const balance = computePartyNetBalance(key, bl.totalCostValue ?? bl.purchaseCost ?? 0, true)
-    if (!map.has(lower)) {
-      map.set(lower, {
-        id: `supp_${lower.replace(/[^a-z0-9]/g, '_')}`,
-        name: key,
-        phone: 'N/A',
-        email: '',
-        address: `${bl.branch || 'Peshawar'}, Pakistan`,
-        branch: bl.branch || 'Peshawar',
-        type: 'Supplier',
-        category: 'SUPPLIER',
-        balance: balance
-      })
-    } else if (balance !== 0) {
-      map.get(lower).balance = balance
+    if (key) {
+      const lower = key.toLowerCase()
+      if (!deletedSet.has(lower)) {
+        const balance = computePartyNetBalance(key, bl.totalCostValue ?? bl.purchaseCost ?? 0, true)
+        if (!map.has(lower)) {
+          map.set(lower, {
+            id: `supp_${lower.replace(/[^a-z0-9]/g, '_')}`,
+            name: key,
+            phone: 'N/A',
+            email: '',
+            address: `${bl.branch || 'Peshawar'}, Pakistan`,
+            branch: bl.branch || 'Peshawar',
+            type: 'Supplier',
+            category: 'SUPPLIER',
+            balance: balance
+          })
+        } else if (balance !== 0) {
+          map.get(lower).balance = balance
+        }
+      }
     }
+
+    // Also include all allocated customer/parties from multi-party BLs (header customers + per-item customers)
+    const blPartyNames = new Set()
+    if (Array.isArray(bl.customers)) {
+      bl.customers.forEach(c => { if (String(c || '').trim()) blPartyNames.add(String(c).trim()) })
+    }
+    if (bl.customer || bl.customerName) {
+      String(bl.customer || bl.customerName).split(',').forEach(c => { if (c.trim()) blPartyNames.add(c.trim()) })
+    }
+    ;(bl.items || []).forEach(it => {
+      const c = String(it.customer || it.customerName || '').trim()
+      if (c) blPartyNames.add(c)
+    })
+
+    blPartyNames.forEach(pName => {
+      const pLower = pName.toLowerCase()
+      if (deletedSet.has(pLower)) return
+      const balance = computePartyNetBalance(pName, 0, true)
+      if (!map.has(pLower)) {
+        map.set(pLower, {
+          id: `supp_${pLower.replace(/[^a-z0-9]/g, '_')}`,
+          name: pName,
+          phone: 'N/A',
+          email: '',
+          address: `${bl.branch || 'Peshawar'}, Pakistan`,
+          branch: bl.branch || 'Peshawar',
+          type: 'Supplier',
+          category: 'SUPPLIER',
+          balance: balance
+        })
+      } else if (balance !== 0) {
+        map.get(pLower).balance = balance
+      }
+    })
   })
 
   ;(dataStore.suppliers || []).forEach(s => {
@@ -2221,15 +2260,66 @@ const partyTransactions = computed(() => {
       .reduce((s, v) => s + Number(v.amount || 0), 0)
     const blPaid = Math.max(Number(bl.paidAmount || 0), voucherPaid)
     const blBal = Math.max(0, blTotal - blPaid)
+    const itemsSummary = (bl.items || [])
+      .map(it => {
+        const qty = Number(it.quantity || it.qty || 1)
+        const name = it.name || it.productName || it.sku || 'Item'
+        const custTag = (it.customer || it.customerName || '').trim()
+        return custTag ? `${qty}x ${name} (${custTag})` : `${qty}x ${name}`
+      })
+      .join(' • ')
 
     txList.push({
       id: `bl_${bl.id || bl.blNumber}`,
       type: `BL Consignment [${bl.blStatus || 'Processed'}]`,
+      itemsSummary,
       typeCategory: 'PURCHASE',
       number: bl.blNumber,
       date: bl.blDate || '2026-08-05',
       total: blTotal,
       balance: blBal,
+      raw: bl
+    })
+  })
+
+  // 5b. Multi-Party / Shared BL Consignments (where one BL contains multiple parties & items)
+  ;(dataStore.blList || []).forEach(bl => {
+    const suppLower = (bl.supplierName || bl.supplier || bl.companyName || '').trim().toLowerCase()
+    if (suppLower === partyLower) return
+
+    const matchedItems = (bl.items || []).filter(it =>
+      String(it.customer || it.customerName || '').trim().toLowerCase() === partyLower
+    )
+    const inHeaderCustomers = (Array.isArray(bl.customers) && bl.customers.some(c => String(c || '').trim().toLowerCase() === partyLower)) ||
+      String(bl.customer || bl.customerName || '').split(',').some(c => c.trim().toLowerCase() === partyLower)
+
+    if (matchedItems.length === 0 && !inHeaderCustomers) return
+
+    const targetItems = matchedItems.length > 0 ? matchedItems : (bl.items || [])
+    const partyShareTotal = targetItems.reduce((sum, it) => {
+      const lineAmt = Number(it.totalCost ?? it.total ?? ((Number(it.quantity || it.qty || 1)) * Number(it.costPrice || it.unitCost || 0)))
+      return sum + lineAmt
+    }, 0)
+    const blRef = String(bl.blNumber || bl.containerNo || '').trim().toLowerCase()
+    const voucherPaid = partyPayOutVouchers
+      .filter(v => String(v.refInvoiceNo || '').trim().toLowerCase() === blRef)
+      .reduce((s, v) => s + Number(v.amount || 0), 0)
+    const partyShareBal = Math.max(0, partyShareTotal - voucherPaid)
+    const itemsText = targetItems
+      .map(it => `${Number(it.quantity || it.qty || 1)}x ${it.name || it.productName || it.sku || 'Item'}`)
+      .join(' • ')
+    const suppLabel = (bl.supplierName || bl.supplier || bl.companyName || '').trim()
+    const itemsSummary = suppLabel ? `${itemsText} — Supplier: ${suppLabel}` : itemsText
+
+    txList.push({
+      id: `bl_party_${bl.id || bl.blNumber}_${partyLower}`,
+      type: `BL Consignment — Party Items [${bl.blStatus || 'Processed'}]`,
+      itemsSummary,
+      typeCategory: 'PURCHASE',
+      number: bl.blNumber,
+      date: bl.blDate || '2026-08-05',
+      total: partyShareTotal,
+      balance: partyShareBal,
       raw: bl
     })
   })
@@ -2292,6 +2382,7 @@ const filteredPartyTransactions = computed(() => {
     const q = transactionSearchQuery.value.toLowerCase().trim()
     list = list.filter(t => 
       (t.type && t.type.toLowerCase().includes(q)) || 
+      (t.itemsSummary && t.itemsSummary.toLowerCase().includes(q)) ||
       (t.number && t.number.toLowerCase().includes(q)) ||
       (t.date && t.date.toLowerCase().includes(q))
     )

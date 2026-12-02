@@ -132,7 +132,7 @@
             <div class="flex items-center justify-between mb-1">
               <div class="flex items-center gap-2">
                 <label class="font-bold text-slate-700 dark:text-slate-300 uppercase text-[11px] cursor-pointer">
-                  Customer {{ customerRows.length > 1 ? `#${cIdx + 1}` : '' }}
+                  Supplier / Vendor {{ customerRows.length > 1 ? `#${cIdx + 1}` : '' }}
                 </label>
                 <span
                   :class="[
@@ -152,10 +152,10 @@
                 type="button"
                 @click.stop="openAddPartyForRow(cIdx)"
                 class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-0.5 cursor-pointer"
-                title="Add New Customer / Party"
+                title="Add New Supplier / Vendor"
               >
                 <Plus :size="11" />
-                <span>Add Customer</span>
+                <span>Add Supplier / Vendor</span>
               </button>
             </div>
             <input
@@ -164,7 +164,7 @@
               list="global-purchase-row-customers"
               @focus="selectCustomerRow(cIdx)"
               @input="syncCustomerRowName(cRow)"
-              placeholder="Select / type customer..."
+              placeholder="Select / type supplier / vendor..."
               autocomplete="off"
               class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-semibold text-xs focus:border-teal-500 focus:outline-none min-h-[36px]"
             />
@@ -1691,7 +1691,7 @@ function openAddPartyForRow(rowIndex) {
   addPartyTargetRowIndex.value = rowIndex
   newSupplierObj.value = {
     name: '',
-    type: 'Customer (Debtor)',
+    type: 'Supplier / Exporter (Creditor)',
     branch: form.value.branch || authStore.userBranch || 'Peshawar',
     phone: '',
     email: '',
@@ -2198,8 +2198,14 @@ function removeRow(index) {
 
 const allRowCustomers = computed(() => {
   const map = new Map()
+  ;(dataStore.suppliers || []).forEach(s => {
+    const name = typeof s === 'string' ? s : (s?.name || s?.companyName)
+    if (name && name.trim()) {
+      map.set(name.trim().toLowerCase(), { name: name.trim(), branch: (typeof s === 'object' ? s.branch : '') || 'Pakistan' })
+    }
+  })
   ;(dataStore.customers || []).forEach(c => {
-    if (c?.name) {
+    if (c?.name && !map.has(c.name.trim().toLowerCase())) {
       map.set(c.name.trim().toLowerCase(), { name: c.name.trim(), branch: c.branch || 'Pakistan' })
     }
   })
@@ -2813,6 +2819,12 @@ async function handleCreateBL() {
     return
   }
   if (!form.value.supplier.trim()) {
+    const firstRowParty = (customerRows.value.find(c => (c.name || '').trim())?.name || '').trim()
+    if (firstRowParty) {
+      form.value.supplier = firstRowParty
+    }
+  }
+  if (!form.value.supplier.trim()) {
     uiStore.showModal('Validation Error', 'Please select or enter a Supplier / Exporter.', 'warning')
     return
   }
@@ -2874,10 +2886,10 @@ async function handleCreateBL() {
     const existsCust = (dataStore.customers || []).some(c => (c.name || '').trim().toLowerCase() === cName.toLowerCase())
     if (!existsCust) {
       const custDoc = {
-        id: `cust_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+        id: `sup_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
         name: cName,
-        type: 'Customer (Debtor)',
-        category: 'REGULAR',
+        type: 'Supplier / Exporter (Creditor)',
+        category: 'SUPPLIER',
         branch: form.value.branch || authStore.userBranch || 'Karachi',
         baseCreditLimit: 2000000,
         creditLimit: 2000000,
