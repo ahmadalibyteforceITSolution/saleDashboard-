@@ -437,9 +437,10 @@
                             <input
                               v-model="row.productSearchText"
                               type="text"
-                              @focus="activeSaleComboboxIndex = (row.productSearchText || '').trim() ? index : null"
-                              @click="activeSaleComboboxIndex = (row.productSearchText || '').trim() ? index : null"
-                              @input="activeSaleComboboxIndex = (row.productSearchText || '').trim() ? index : null"
+                              @focus="activeSaleComboboxIndex = (row.productSearchText || '').trim() ? index : null; saleHighlightIndex = 0"
+                              @click="activeSaleComboboxIndex = (row.productSearchText || '').trim() ? index : null; saleHighlightIndex = 0"
+                              @input="activeSaleComboboxIndex = (row.productSearchText || '').trim() ? index : null; saleHighlightIndex = 0"
+                              @keydown="handleSaleProductKeydown($event, row, index)"
                               placeholder="Type or search equipment by name, SKU..."
                               autocomplete="off"
                               style="border: none !important; outline: none !important; box-shadow: none !important; background: transparent !important; padding: 0 !important; min-height: auto !important; height: auto !important; font-size: 12px !important;"
@@ -470,10 +471,17 @@
                             style="box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45); z-index: 99999 !important;"
                           >
                             <div
-                              v-for="p in getFilteredSaleProducts(row.productSearchText)"
+                              v-for="(p, optIdx) in getFilteredSaleProducts(row.productSearchText)"
                               :key="p.id"
+                              :data-sale-opt="optIdx"
+                              @mouseenter="saleHighlightIndex = optIdx"
                               @click="onSelectSaleProductItem(row, p)"
-                              class="p-2.5 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer transition-colors flex items-center justify-between gap-2"
+                              :class="[
+                                'p-2.5 cursor-pointer transition-colors flex items-center justify-between gap-2',
+                                saleHighlightIndex === optIdx
+                                  ? 'bg-emerald-100/90 dark:bg-emerald-900/60 ring-1 ring-inset ring-emerald-500'
+                                  : 'hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                              ]"
                             >
                               <div class="min-w-0 flex-1">
                                 <div class="font-bold text-slate-900 dark:text-white text-xs truncate">{{ p.name }}</div>
@@ -3392,6 +3400,43 @@ const calculatedFinalBalance = computed(() => {
 
 const isSubmittingSale = ref(false)
 const saleTbodyRef = ref(null)
+const saleHighlightIndex = ref(0)
+
+function handleSaleProductKeydown(e, row, rowIndex) {
+  const isOpen = activeSaleComboboxIndex.value === rowIndex && (row.productSearchText || '').trim().length > 0
+  if (!isOpen) return
+  const list = getFilteredSaleProducts(row.productSearchText)
+  if (e.key === 'ArrowDown') {
+    e.preventDefault()
+    e.stopPropagation()
+    if (list.length === 0) return
+    saleHighlightIndex.value = (saleHighlightIndex.value + 1) % list.length
+    nextTick(() => {
+      const el = document.querySelector(`[data-sale-opt="${saleHighlightIndex.value}"]`)
+      if (el) el.scrollIntoView({ block: 'nearest' })
+    })
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault()
+    e.stopPropagation()
+    if (list.length === 0) return
+    saleHighlightIndex.value = (saleHighlightIndex.value - 1 + list.length) % list.length
+    nextTick(() => {
+      const el = document.querySelector(`[data-sale-opt="${saleHighlightIndex.value}"]`)
+      if (el) el.scrollIntoView({ block: 'nearest' })
+    })
+  } else if (e.key === 'Enter') {
+    if (list.length > 0) {
+      e.preventDefault()
+      e.stopPropagation()
+      const picked = list[saleHighlightIndex.value] || list[0]
+      if (picked) onSelectSaleProductItem(row, picked)
+    }
+  } else if (e.key === 'Escape') {
+    e.preventDefault()
+    e.stopPropagation()
+    activeSaleComboboxIndex.value = null
+  }
+}
 
 function navigateSaleRow(delta) {
   const tbody = saleTbodyRef.value

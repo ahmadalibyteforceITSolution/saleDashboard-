@@ -273,9 +273,10 @@
                             <input
                               v-model="row.productSearchText"
                               type="text"
-                              @focus="activePurchaseComboboxIndex = (row.productSearchText || '').trim() ? index : null"
-                              @click="activePurchaseComboboxIndex = (row.productSearchText || '').trim() ? index : null"
-                              @input="activePurchaseComboboxIndex = (row.productSearchText || '').trim() ? index : null"
+                              @focus="activePurchaseComboboxIndex = (row.productSearchText || '').trim() ? index : null; purchaseHighlightIndex = 0"
+                              @click="activePurchaseComboboxIndex = (row.productSearchText || '').trim() ? index : null; purchaseHighlightIndex = 0"
+                              @input="activePurchaseComboboxIndex = (row.productSearchText || '').trim() ? index : null; purchaseHighlightIndex = 0"
+                              @keydown="handlePurchaseProductKeydown($event, row, index)"
                               placeholder="Type or search equipment by name, SKU..."
                               autocomplete="off"
                               style="border: none !important; outline: none !important; box-shadow: none !important; background: transparent !important; padding: 0 !important; min-height: auto !important; height: auto !important; font-size: 12px !important;"
@@ -306,10 +307,17 @@
                             style="box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45); z-index: 99999 !important;"
                           >
                             <div
-                              v-for="p in getFilteredPurchaseProducts(row.productSearchText)"
+                              v-for="(p, optIdx) in getFilteredPurchaseProducts(row.productSearchText)"
                               :key="p.id"
+                              :data-purchase-opt="optIdx"
+                              @mouseenter="purchaseHighlightIndex = optIdx"
                               @click="onSelectPurchaseProductItem(row, p)"
-                              class="p-2.5 hover:bg-teal-50 dark:hover:bg-teal-950/40 cursor-pointer transition-colors flex items-center justify-between gap-2"
+                              :class="[
+                                'p-2.5 cursor-pointer transition-colors flex items-center justify-between gap-2',
+                                purchaseHighlightIndex === optIdx
+                                  ? 'bg-teal-100/90 dark:bg-teal-900/60 ring-1 ring-inset ring-teal-500'
+                                  : 'hover:bg-teal-50 dark:hover:bg-teal-950/40'
+                              ]"
                             >
                               <div class="min-w-0 flex-1">
                                 <div class="font-bold text-slate-900 dark:text-white text-xs truncate">{{ p.name }}</div>
@@ -2903,6 +2911,43 @@ const isFullyPaidChecked = computed({
 const showExpensesModal = ref(false)
 const isSubmittingPurchase = ref(false)
 const purchaseTbodyRef = ref(null)
+const purchaseHighlightIndex = ref(0)
+
+function handlePurchaseProductKeydown(e, row, rowIndex) {
+  const isOpen = activePurchaseComboboxIndex.value === rowIndex && (row.productSearchText || '').trim().length > 0
+  if (!isOpen) return
+  const list = getFilteredPurchaseProducts(row.productSearchText)
+  if (e.key === 'ArrowDown') {
+    e.preventDefault()
+    e.stopPropagation()
+    if (list.length === 0) return
+    purchaseHighlightIndex.value = (purchaseHighlightIndex.value + 1) % list.length
+    nextTick(() => {
+      const el = document.querySelector(`[data-purchase-opt="${purchaseHighlightIndex.value}"]`)
+      if (el) el.scrollIntoView({ block: 'nearest' })
+    })
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault()
+    e.stopPropagation()
+    if (list.length === 0) return
+    purchaseHighlightIndex.value = (purchaseHighlightIndex.value - 1 + list.length) % list.length
+    nextTick(() => {
+      const el = document.querySelector(`[data-purchase-opt="${purchaseHighlightIndex.value}"]`)
+      if (el) el.scrollIntoView({ block: 'nearest' })
+    })
+  } else if (e.key === 'Enter') {
+    if (list.length > 0) {
+      e.preventDefault()
+      e.stopPropagation()
+      const picked = list[purchaseHighlightIndex.value] || list[0]
+      if (picked) onSelectPurchaseProductItem(row, picked)
+    }
+  } else if (e.key === 'Escape') {
+    e.preventDefault()
+    e.stopPropagation()
+    activePurchaseComboboxIndex.value = null
+  }
+}
 
 function navigatePurchaseRow(delta) {
   const tbody = purchaseTbodyRef.value

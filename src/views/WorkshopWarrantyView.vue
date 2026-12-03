@@ -2062,9 +2062,10 @@
                             <input
                               v-model="p.partName"
                               type="text"
-                              @focus="activePartComboboxIndex = (p.partName || '').trim() ? pIdx : null"
-                              @click="activePartComboboxIndex = (p.partName || '').trim() ? pIdx : null"
-                              @input="activePartComboboxIndex = (p.partName || '').trim() ? pIdx : null; p.isCustom = true"
+                              @focus="activePartComboboxIndex = (p.partName || '').trim() ? pIdx : null; workshopPartHighlightIndex = 0"
+                              @click="activePartComboboxIndex = (p.partName || '').trim() ? pIdx : null; workshopPartHighlightIndex = 0"
+                              @input="activePartComboboxIndex = (p.partName || '').trim() ? pIdx : null; workshopPartHighlightIndex = 0; p.isCustom = true"
+                              @keydown="handleWorkshopJobPartKeydown($event, p, pIdx)"
                               placeholder="Type or search part code, name, rack..."
                               autocomplete="off"
                               class="flex-1 bg-transparent text-slate-900 dark:text-white font-bold focus:outline-none min-w-0 text-xs"
@@ -2093,10 +2094,17 @@
                             style="box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); z-index: 99999 !important;"
                           >
                             <div
-                              v-for="item in getFilteredUnifiedParts(p.partName)"
+                              v-for="(item, optIdx) in getFilteredUnifiedParts(p.partName)"
                               :key="item.partCode + '_' + item.partName"
+                              :data-ws-job-opt="optIdx"
+                              @mouseenter="workshopPartHighlightIndex = optIdx"
                               @click="selectUnifiedPart(p, item)"
-                              class="p-2.5 hover:bg-teal-50 dark:hover:bg-teal-950/40 cursor-pointer transition-colors border-b border-slate-100 dark:border-slate-800"
+                              :class="[
+                                'p-2.5 cursor-pointer transition-colors border-b border-slate-100 dark:border-slate-800',
+                                workshopPartHighlightIndex === optIdx
+                                  ? 'bg-teal-100/90 dark:bg-teal-900/60 ring-1 ring-inset ring-teal-500'
+                                  : 'hover:bg-teal-50 dark:hover:bg-teal-950/40'
+                              ]"
                             >
                               <div class="flex items-center justify-between gap-2">
                                 <span class="font-bold text-slate-800 dark:text-white truncate text-xs">{{ item.partName }}</span>
@@ -4563,9 +4571,10 @@
                             <input
                               v-model="row.partName"
                               type="text"
-                              @focus="activeInvoicePartComboboxIndex = (row.partName || '').trim() ? index : null"
-                              @click="activeInvoicePartComboboxIndex = (row.partName || '').trim() ? index : null"
-                              @input="activeInvoicePartComboboxIndex = (row.partName || '').trim() ? index : null; row.isCustom = true"
+                              @focus="activeInvoicePartComboboxIndex = (row.partName || '').trim() ? index : null; workshopInvoiceHighlightIndex = 0"
+                              @click="activeInvoicePartComboboxIndex = (row.partName || '').trim() ? index : null; workshopInvoiceHighlightIndex = 0"
+                              @input="activeInvoicePartComboboxIndex = (row.partName || '').trim() ? index : null; workshopInvoiceHighlightIndex = 0; row.isCustom = true"
+                              @keydown="handleWorkshopInvoicePartKeydown($event, row, index)"
                               placeholder="Type or search part code, name, rack..."
                               autocomplete="off"
                               class="flex-1 bg-transparent text-slate-900 dark:text-white font-bold focus:outline-none min-w-0 text-xs"
@@ -4594,10 +4603,17 @@
                             style="box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); z-index: 99999 !important;"
                           >
                             <div
-                              v-for="item in getFilteredUnifiedParts(row.partName)"
+                              v-for="(item, optIdx) in getFilteredUnifiedParts(row.partName)"
                               :key="item.partCode + '_' + item.partName"
+                              :data-ws-inv-opt="optIdx"
+                              @mouseenter="workshopInvoiceHighlightIndex = optIdx"
                               @click="selectInvoiceUnifiedPart(row, item)"
-                              class="p-2.5 hover:bg-teal-50 dark:hover:bg-teal-950/40 cursor-pointer transition-colors border-b border-slate-100 dark:border-slate-800"
+                              :class="[
+                                'p-2.5 cursor-pointer transition-colors border-b border-slate-100 dark:border-slate-800',
+                                workshopInvoiceHighlightIndex === optIdx
+                                  ? 'bg-teal-100/90 dark:bg-teal-900/60 ring-1 ring-inset ring-teal-500'
+                                  : 'hover:bg-teal-50 dark:hover:bg-teal-950/40'
+                              ]"
                             >
                               <div class="flex items-center justify-between gap-2">
                                 <span class="font-bold text-slate-800 dark:text-white truncate text-xs">{{ item.partName }}</span>
@@ -8307,6 +8323,80 @@ function exportJobCardsExcel() {
 
 const workshopJobPartsTbodyRef = ref(null)
 const workshopInvoicePartsTbodyRef = ref(null)
+const workshopPartHighlightIndex = ref(0)
+const workshopInvoiceHighlightIndex = ref(0)
+
+function handleWorkshopJobPartKeydown(e, p, pIdx) {
+  const isOpen = activePartComboboxIndex.value === pIdx && (p.partName || '').trim().length > 0
+  if (!isOpen) return
+  const list = getFilteredUnifiedParts(p.partName)
+  if (e.key === 'ArrowDown') {
+    e.preventDefault()
+    e.stopPropagation()
+    if (list.length === 0) return
+    workshopPartHighlightIndex.value = (workshopPartHighlightIndex.value + 1) % list.length
+    setTimeout(() => {
+      const el = document.querySelector(`[data-ws-job-opt="${workshopPartHighlightIndex.value}"]`)
+      if (el) el.scrollIntoView({ block: 'nearest' })
+    }, 0)
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault()
+    e.stopPropagation()
+    if (list.length === 0) return
+    workshopPartHighlightIndex.value = (workshopPartHighlightIndex.value - 1 + list.length) % list.length
+    setTimeout(() => {
+      const el = document.querySelector(`[data-ws-job-opt="${workshopPartHighlightIndex.value}"]`)
+      if (el) el.scrollIntoView({ block: 'nearest' })
+    }, 0)
+  } else if (e.key === 'Enter') {
+    if (list.length > 0) {
+      e.preventDefault()
+      e.stopPropagation()
+      const picked = list[workshopPartHighlightIndex.value] || list[0]
+      if (picked) selectUnifiedPart(p, picked)
+    }
+  } else if (e.key === 'Escape') {
+    e.preventDefault()
+    e.stopPropagation()
+    activePartComboboxIndex.value = null
+  }
+}
+
+function handleWorkshopInvoicePartKeydown(e, row, rowIndex) {
+  const isOpen = activeInvoicePartComboboxIndex.value === rowIndex && (row.partName || '').trim().length > 0
+  if (!isOpen) return
+  const list = getFilteredUnifiedParts(row.partName)
+  if (e.key === 'ArrowDown') {
+    e.preventDefault()
+    e.stopPropagation()
+    if (list.length === 0) return
+    workshopInvoiceHighlightIndex.value = (workshopInvoiceHighlightIndex.value + 1) % list.length
+    setTimeout(() => {
+      const el = document.querySelector(`[data-ws-inv-opt="${workshopInvoiceHighlightIndex.value}"]`)
+      if (el) el.scrollIntoView({ block: 'nearest' })
+    }, 0)
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault()
+    e.stopPropagation()
+    if (list.length === 0) return
+    workshopInvoiceHighlightIndex.value = (workshopInvoiceHighlightIndex.value - 1 + list.length) % list.length
+    setTimeout(() => {
+      const el = document.querySelector(`[data-ws-inv-opt="${workshopInvoiceHighlightIndex.value}"]`)
+      if (el) el.scrollIntoView({ block: 'nearest' })
+    }, 0)
+  } else if (e.key === 'Enter') {
+    if (list.length > 0) {
+      e.preventDefault()
+      e.stopPropagation()
+      const picked = list[workshopInvoiceHighlightIndex.value] || list[0]
+      if (picked) selectInvoiceUnifiedPart(row, picked)
+    }
+  } else if (e.key === 'Escape') {
+    e.preventDefault()
+    e.stopPropagation()
+    activeInvoicePartComboboxIndex.value = null
+  }
+}
 
 function navigateWorkshopRow(tbody, delta) {
   if (!tbody) return
