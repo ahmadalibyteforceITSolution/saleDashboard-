@@ -2225,22 +2225,6 @@
                     <Plus :size="12" />
                     <span>ADD ROW</span>
                   </button>
-                  <button
-                    type="button"
-                    @mousedown.prevent="navigateWorkshopRow(workshopJobPartsTbodyRef, -1)"
-                    class="btn btn-xs bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold border border-slate-300 dark:border-slate-700 flex items-center gap-1 cursor-pointer px-2.5 py-1.5 rounded-lg"
-                    title="Move to Previous Row (Up Arrow ↑)"
-                  >
-                    <span>↑</span>
-                  </button>
-                  <button
-                    type="button"
-                    @mousedown.prevent="navigateWorkshopRow(workshopJobPartsTbodyRef, 1)"
-                    class="btn btn-xs bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold border border-slate-300 dark:border-slate-700 flex items-center gap-1 cursor-pointer px-2.5 py-1.5 rounded-lg"
-                    title="Move to Next Row (Down Arrow ↓)"
-                  >
-                    <span>↓</span>
-                  </button>
                 </div>
                 <div class="text-[11px] text-slate-500 flex items-center gap-3">
                   <span>Total Items: <strong class="font-mono text-slate-800 dark:text-slate-200">{{ (newJobForm.partsUsed || []).length }}</strong></span>
@@ -4732,22 +4716,6 @@
                   >
                     <Plus :size="13" />
                     <span>ADD ROW</span>
-                  </button>
-                  <button
-                    type="button"
-                    @mousedown.prevent="navigateWorkshopRow(workshopInvoicePartsTbodyRef, -1)"
-                    class="btn btn-xs bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold border border-slate-300 dark:border-slate-700 flex items-center gap-1 cursor-pointer px-2.5 py-1.5 rounded-lg"
-                    title="Move to Previous Row (Up Arrow ↑)"
-                  >
-                    <span>↑</span>
-                  </button>
-                  <button
-                    type="button"
-                    @mousedown.prevent="navigateWorkshopRow(workshopInvoicePartsTbodyRef, 1)"
-                    class="btn btn-xs bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold border border-slate-300 dark:border-slate-700 flex items-center gap-1 cursor-pointer px-2.5 py-1.5 rounded-lg"
-                    title="Move to Next Row (Down Arrow ↓)"
-                  >
-                    <span>↓</span>
                   </button>
                 </div>
 

@@ -110,9 +110,10 @@
             <input
               v-model="posForm.customer"
               type="text"
-              @focus="isBlDropdownOpen = false"
-              @click="isBlDropdownOpen = false"
-              @input="onPosCustomerInput"
+              @focus="isBlDropdownOpen = false; saleCustHighlight = 0"
+              @click="isBlDropdownOpen = false; saleCustHighlight = 0"
+              @input="onPosCustomerInput(); saleCustHighlight = 0"
+              @keydown="handleSaleHeaderDropdownKeydown($event, isPosCustomerDropdownOpen, filteredPosPartyList, saleCustHighlight, v => (saleCustHighlight = v), 'sale-cust', item => selectCustomer(item), () => (isPosCustomerDropdownOpen = false))"
               placeholder="Type or select Customer / Party Account..."
               required
               autocomplete="off"
@@ -143,10 +144,17 @@
             style="box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); z-index: 999999 !important;"
           >
             <div
-              v-for="c in filteredPosPartyList"
+              v-for="(c, optIdx) in filteredPosPartyList"
               :key="c._id || c.id || c.name"
+              :data-sale-hdr-opt="`sale-cust-${optIdx}`"
+              @mouseenter="saleCustHighlight = optIdx"
               @mousedown.prevent="selectCustomer(c)"
-              class="p-2.5 bg-white hover:bg-emerald-50 dark:bg-[#0f172a] dark:hover:bg-emerald-950/60 cursor-pointer transition-colors flex items-center justify-between gap-2 text-xs"
+              :class="[
+                'p-2.5 cursor-pointer transition-colors flex items-center justify-between gap-2 text-xs',
+                saleCustHighlight === optIdx
+                  ? 'bg-emerald-100/90 dark:bg-emerald-900/60 ring-1 ring-inset ring-emerald-500'
+                  : 'bg-white hover:bg-emerald-50 dark:bg-[#0f172a] dark:hover:bg-emerald-950/60'
+              ]"
             >
               <div class="min-w-0">
                 <div class="font-bold text-slate-900 dark:text-white truncate">{{ c.name }}</div>
@@ -221,9 +229,10 @@
             <input
               v-model="posForm.blNumber"
               type="text"
-              @focus="isBlDropdownOpen = true; isPosCustomerDropdownOpen = false"
-              @click="isBlDropdownOpen = true; isPosCustomerDropdownOpen = false"
-              @input="onBlNumberInput"
+              @focus="isBlDropdownOpen = true; isPosCustomerDropdownOpen = false; saleBlHighlight = 0"
+              @click="isBlDropdownOpen = true; isPosCustomerDropdownOpen = false; saleBlHighlight = 0"
+              @input="onBlNumberInput(); saleBlHighlight = 0"
+              @keydown="handleSaleHeaderDropdownKeydown($event, isBlDropdownOpen, filteredBlList, saleBlHighlight, v => (saleBlHighlight = v), 'sale-bl', item => selectBlNumber(item), () => (isBlDropdownOpen = false))"
               placeholder="Type or search BL consignment..."
               autocomplete="off"
               style="border: none !important; outline: none !important; box-shadow: none !important; background: transparent !important; padding: 0 !important; min-height: auto !important; height: auto !important; font-size: 12px !important;"
@@ -260,10 +269,17 @@
               Consolidated Warehouse Consignment (None)
             </div>
             <div
-              v-for="bl in filteredBlList"
+              v-for="(bl, optIdx) in filteredBlList"
               :key="bl.id || (bl.blNumber + '_' + (bl.supplierName || ''))"
+              :data-sale-hdr-opt="`sale-bl-${optIdx}`"
+              @mouseenter="saleBlHighlight = optIdx"
               @mousedown.prevent="selectBlNumber(bl)"
-              class="p-2 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer transition-colors flex items-center justify-between gap-2 text-xs"
+              :class="[
+                'p-2 cursor-pointer transition-colors flex items-center justify-between gap-2 text-xs',
+                saleBlHighlight === optIdx
+                  ? 'bg-emerald-100/90 dark:bg-emerald-900/60 ring-1 ring-inset ring-emerald-500'
+                  : 'hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+              ]"
             >
               <div class="min-w-0">
                 <div class="font-mono font-bold text-slate-900 dark:text-white truncate">{{ bl.blNumber }}</div>
@@ -645,32 +661,14 @@
 
             <!-- Table Footer: Add Row Button and Subtotal -->
             <div class="p-3 bg-slate-50 dark:bg-slate-950 flex items-center justify-between border-t border-slate-200 dark:border-slate-800">
-              <div class="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  @click="addSaleRow"
-                  class="btn btn-xs bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-emerald-700 dark:text-emerald-300 font-bold border border-slate-300 dark:border-slate-700 flex items-center gap-1 cursor-pointer px-3 py-1.5 rounded-lg"
-                >
-                  <Plus :size="13" />
-                  <span>ADD ROW</span>
-                </button>
-                <button
-                  type="button"
-                  @mousedown.prevent="navigateSaleRow(-1)"
-                  class="btn btn-xs bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold border border-slate-300 dark:border-slate-700 flex items-center gap-1 cursor-pointer px-2.5 py-1.5 rounded-lg"
-                  title="Move to Previous Row (Up Arrow ↑)"
-                >
-                  <span>↑</span>
-                </button>
-                <button
-                  type="button"
-                  @mousedown.prevent="navigateSaleRow(1)"
-                  class="btn btn-xs bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold border border-slate-300 dark:border-slate-700 flex items-center gap-1 cursor-pointer px-2.5 py-1.5 rounded-lg"
-                  title="Move to Next Row (Down Arrow ↓)"
-                >
-                  <span>↓</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                @click="addSaleRow"
+                class="btn btn-xs bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-emerald-700 dark:text-emerald-300 font-bold border border-slate-300 dark:border-slate-700 flex items-center gap-1 cursor-pointer px-3 py-1.5 rounded-lg"
+              >
+                <Plus :size="13" />
+                <span>ADD ROW</span>
+              </button>
 
               <div class="flex items-center gap-4 text-xs font-bold">
                 <span class="text-slate-600 dark:text-slate-400 uppercase tracking-wider">TOTAL UNITS: {{ totalSaleUnits }}</span>
@@ -3401,6 +3399,45 @@ const calculatedFinalBalance = computed(() => {
 const isSubmittingSale = ref(false)
 const saleTbodyRef = ref(null)
 const saleHighlightIndex = ref(0)
+const saleCustHighlight = ref(0)
+const saleBlHighlight = ref(0)
+
+function handleSaleHeaderDropdownKeydown(e, isOpen, list, curIdx, setIdx, keyPrefix, onPick, onClose) {
+  if (!isOpen) return
+  const arr = Array.isArray(list) ? list : []
+  if (e.key === 'ArrowDown') {
+    e.preventDefault()
+    e.stopPropagation()
+    if (arr.length === 0) return
+    const next = (curIdx + 1) % arr.length
+    setIdx(next)
+    nextTick(() => {
+      const el = document.querySelector(`[data-sale-hdr-opt="${keyPrefix}-${next}"]`)
+      if (el) el.scrollIntoView({ block: 'nearest' })
+    })
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault()
+    e.stopPropagation()
+    if (arr.length === 0) return
+    const next = (curIdx - 1 + arr.length) % arr.length
+    setIdx(next)
+    nextTick(() => {
+      const el = document.querySelector(`[data-sale-hdr-opt="${keyPrefix}-${next}"]`)
+      if (el) el.scrollIntoView({ block: 'nearest' })
+    })
+  } else if (e.key === 'Enter') {
+    if (arr.length > 0) {
+      e.preventDefault()
+      e.stopPropagation()
+      const picked = arr[curIdx] || arr[0]
+      if (picked) onPick(picked)
+    }
+  } else if (e.key === 'Escape') {
+    e.preventDefault()
+    e.stopPropagation()
+    onClose()
+  }
+}
 
 function handleSaleProductKeydown(e, row, rowIndex) {
   const isOpen = activeSaleComboboxIndex.value === rowIndex && (row.productSearchText || '').trim().length > 0

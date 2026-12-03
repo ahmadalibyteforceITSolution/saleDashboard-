@@ -493,32 +493,14 @@
 
             <!-- Table Footer: + Add Row Button and Subtotal -->
             <div class="p-3 bg-slate-50 dark:bg-slate-950 flex items-center justify-between border-t border-slate-200 dark:border-slate-800">
-              <div class="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  @click="addRow"
-                  class="btn btn-xs bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-teal-700 dark:text-teal-300 font-bold border border-slate-300 dark:border-slate-700 flex items-center gap-1 cursor-pointer px-3 py-1.5 rounded-lg"
-                >
-                  <Plus :size="13" />
-                  <span>ADD ROW</span>
-                </button>
-                <button
-                  type="button"
-                  @mousedown.prevent="navigatePurchaseRow(-1)"
-                  class="btn btn-xs bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold border border-slate-300 dark:border-slate-700 flex items-center gap-1 cursor-pointer px-2.5 py-1.5 rounded-lg"
-                  title="Move to Previous Row (Up Arrow ↑)"
-                >
-                  <span>↑</span>
-                </button>
-                <button
-                  type="button"
-                  @mousedown.prevent="navigatePurchaseRow(1)"
-                  class="btn btn-xs bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold border border-slate-300 dark:border-slate-700 flex items-center gap-1 cursor-pointer px-2.5 py-1.5 rounded-lg"
-                  title="Move to Next Row (Down Arrow ↓)"
-                >
-                  <span>↓</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                @click="addRow"
+                class="btn btn-xs bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-teal-700 dark:text-teal-300 font-bold border border-slate-300 dark:border-slate-700 flex items-center gap-1 cursor-pointer px-3 py-1.5 rounded-lg"
+              >
+                <Plus :size="13" />
+                <span>ADD ROW</span>
+              </button>
 
               <div class="flex items-center gap-4 text-xs font-bold">
                 <span class="text-slate-600 dark:text-slate-400 uppercase tracking-wider">TOTAL ITEMS: {{ totalItemsCount }}</span>
