@@ -2102,7 +2102,7 @@
                               :class="[
                                 'p-2.5 cursor-pointer transition-colors border-b border-slate-100 dark:border-slate-800',
                                 workshopPartHighlightIndex === optIdx
-                                  ? 'bg-teal-100/90 dark:bg-teal-900/60 ring-1 ring-inset ring-teal-500'
+                                  ? 'dropdown-opt-active'
                                   : 'hover:bg-teal-50 dark:hover:bg-teal-950/40'
                               ]"
                             >
@@ -4595,7 +4595,7 @@
                               :class="[
                                 'p-2.5 cursor-pointer transition-colors border-b border-slate-100 dark:border-slate-800',
                                 workshopInvoiceHighlightIndex === optIdx
-                                  ? 'bg-teal-100/90 dark:bg-teal-900/60 ring-1 ring-inset ring-teal-500'
+                                  ? 'dropdown-opt-active'
                                   : 'hover:bg-teal-50 dark:hover:bg-teal-950/40'
                               ]"
                             >

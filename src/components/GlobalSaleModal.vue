@@ -152,7 +152,7 @@
               :class="[
                 'p-2.5 cursor-pointer transition-colors flex items-center justify-between gap-2 text-xs',
                 saleCustHighlight === optIdx
-                  ? 'bg-emerald-100/90 dark:bg-emerald-900/60 ring-1 ring-inset ring-emerald-500'
+                  ? 'dropdown-opt-active'
                   : 'bg-white hover:bg-emerald-50 dark:bg-[#0f172a] dark:hover:bg-emerald-950/60'
               ]"
             >
@@ -277,7 +277,7 @@
               :class="[
                 'p-2 cursor-pointer transition-colors flex items-center justify-between gap-2 text-xs',
                 saleBlHighlight === optIdx
-                  ? 'bg-emerald-100/90 dark:bg-emerald-900/60 ring-1 ring-inset ring-emerald-500'
+                  ? 'dropdown-opt-active'
                   : 'hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
               ]"
             >
@@ -495,7 +495,7 @@
                               :class="[
                                 'p-2.5 cursor-pointer transition-colors flex items-center justify-between gap-2',
                                 saleHighlightIndex === optIdx
-                                  ? 'bg-emerald-100/90 dark:bg-emerald-900/60 ring-1 ring-inset ring-emerald-500'
+                                  ? 'dropdown-opt-active'
                                   : 'hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
                               ]"
                             >

@@ -315,7 +315,7 @@
                               :class="[
                                 'p-2.5 cursor-pointer transition-colors flex items-center justify-between gap-2',
                                 purchaseHighlightIndex === optIdx
-                                  ? 'bg-teal-100/90 dark:bg-teal-900/60 ring-1 ring-inset ring-teal-500'
+                                  ? 'dropdown-opt-active'
                                   : 'hover:bg-teal-50 dark:hover:bg-teal-950/40'
                               ]"
                             >

@@ -293,36 +293,22 @@
       <!-- Tab 1 Sales Date Filter Bar -->
       <DateFilterBar v-model="salesDateFilter" />
 
-      <div class="table-container glass-panel shadow-xl overflow-x-auto">
-        <table class="table-lined w-full table-fixed" style="table-layout: fixed; width: 100%;">
-          <colgroup>
-            <col style="width: 8.33%;" />
-            <col style="width: 8.33%;" />
-            <col style="width: 8.33%;" />
-            <col style="width: 8.33%;" />
-            <col style="width: 8.33%;" />
-            <col style="width: 8.33%;" />
-            <col style="width: 8.33%;" />
-            <col style="width: 8.33%;" />
-            <col style="width: 8.33%;" />
-            <col style="width: 8.33%;" />
-            <col style="width: 8.33%;" />
-            <col style="width: 8.37%;" />
-          </colgroup>
+      <div class="table-container glass-panel shadow-xl">
+        <table class="table-lined">
           <thead>
             <tr>
-              <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words">Invoice # &amp; Type</th>
-              <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words">Order / Delivery Date</th>
-              <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words">Party Name</th>
-              <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words">Customer &amp; Category</th>
-              <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words">Branch</th>
-              <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words">Inbound BL Reference</th>
-              <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words">Equipment, Serials &amp; MC</th>
-              <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words">Grand Total</th>
-              <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words">Paid / Balance</th>
-              <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words">Payment Status</th>
-              <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words">30-Day Reminder</th>
-              <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words text-right">Actions</th>
+              <th>Invoice # & Type</th>
+              <th>Order / Delivery Date</th>
+              <th>Party Name</th>
+              <th>Customer & Category</th>
+              <th>Branch</th>
+              <th>Inbound BL Reference</th>
+              <th>Equipment Sold, Serials & Machine Codes</th>
+              <th>Grand Total</th>
+              <th>Paid / Balance</th>
+              <th>Payment Status</th>
+              <th>30-Day Reminder</th>
+              <th class="text-right">Actions</th>
             </tr>
           </thead>
           <tbody>

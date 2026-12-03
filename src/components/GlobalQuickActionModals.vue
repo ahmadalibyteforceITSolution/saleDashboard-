@@ -83,7 +83,7 @@
                 :class="[
                   'p-2.5 cursor-pointer transition-colors flex items-center justify-between gap-2 text-xs',
                   dcCustHighlight === optIdx
-                    ? 'bg-teal-100/90 dark:bg-teal-900/60 ring-1 ring-inset ring-teal-500'
+                    ? 'dropdown-opt-active'
                     : 'bg-white hover:bg-teal-50 dark:bg-[#0f172a] dark:hover:bg-teal-950/60'
                 ]">
                 <div class="min-w-0">
@@ -270,7 +270,7 @@
                                 :class="[
                                   'p-2.5 cursor-pointer transition-colors flex items-center justify-between gap-2',
                                   dcProdHighlight === optIdx
-                                    ? 'bg-teal-100/90 dark:bg-teal-900/60 ring-1 ring-inset ring-teal-500'
+                                    ? 'dropdown-opt-active'
                                     : 'bg-white hover:bg-teal-50 dark:bg-[#0f172a] dark:hover:bg-teal-950/60'
                                 ]"
                               >
@@ -716,7 +716,7 @@
                 :class="[
                   'p-2.5 cursor-pointer transition-colors flex items-center justify-between gap-2 text-xs',
                   srCustHighlight === optIdx
-                    ? 'bg-amber-100/90 dark:bg-amber-900/60 ring-1 ring-inset ring-amber-500'
+                    ? 'dropdown-opt-active'
                     : 'bg-white hover:bg-amber-50 dark:bg-[#0f172a] dark:hover:bg-amber-950/60'
                 ]">
                 <div class="min-w-0">
@@ -777,7 +777,7 @@
                 :class="[
                   'p-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs',
                   srInvHighlight === optIdx
-                    ? 'bg-amber-100/90 dark:bg-amber-900/60 ring-1 ring-inset ring-amber-500'
+                    ? 'dropdown-opt-active'
                     : 'bg-white hover:bg-amber-50 dark:bg-[#0f172a] dark:hover:bg-amber-950/60'
                 ]">
                 <div class="min-w-0">
@@ -907,7 +907,7 @@
                                 :class="[
                                   'p-2.5 cursor-pointer transition-colors flex items-center justify-between gap-2',
                                   srProdHighlight === optIdx
-                                    ? 'bg-amber-100/90 dark:bg-amber-900/60 ring-1 ring-inset ring-amber-500'
+                                    ? 'dropdown-opt-active'
                                     : 'bg-white hover:bg-amber-50 dark:bg-[#0f172a] dark:hover:bg-amber-950/60'
                                 ]"
                               >
@@ -1273,7 +1273,7 @@
                 :class="[
                   'p-2.5 cursor-pointer transition-colors flex items-center justify-between gap-2 text-xs',
                   prSuppHighlight === optIdx
-                    ? 'bg-cyan-100/90 dark:bg-cyan-900/60 ring-1 ring-inset ring-cyan-500'
+                    ? 'dropdown-opt-active'
                     : 'bg-white hover:bg-cyan-50 dark:bg-[#0f172a] dark:hover:bg-cyan-950/60'
                 ]">
                 <div class="min-w-0">
@@ -1340,7 +1340,7 @@
                 :class="[
                   'p-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs',
                   prBlHighlight === optIdx
-                    ? 'bg-cyan-100/90 dark:bg-cyan-900/60 ring-1 ring-inset ring-cyan-500'
+                    ? 'dropdown-opt-active'
                     : 'bg-white hover:bg-cyan-50 dark:bg-[#0f172a] dark:hover:bg-cyan-950/60'
                 ]">
                 <div class="min-w-0">
@@ -1447,7 +1447,7 @@
                                 :class="[
                                   'p-2.5 cursor-pointer transition-colors flex items-center justify-between gap-2',
                                   prProdHighlight === optIdx
-                                    ? 'bg-cyan-100/90 dark:bg-cyan-900/60 ring-1 ring-inset ring-cyan-500'
+                                    ? 'dropdown-opt-active'
                                     : 'bg-white hover:bg-cyan-50 dark:bg-[#0f172a] dark:hover:bg-cyan-950/60'
                                 ]"
                               >

@@ -137,38 +137,23 @@
           </div>
         </div>
 
-        <div class="table-container overflow-x-auto">
-          <table class="table-lined w-full table-fixed" style="table-layout: fixed; width: 100%;">
-            <colgroup>
-              <col style="width: 7.69%;" />
-              <col style="width: 7.69%;" />
-              <col style="width: 7.69%;" />
-              <col style="width: 7.69%;" />
-              <col style="width: 7.69%;" />
-              <col style="width: 7.69%;" />
-              <col style="width: 7.69%;" />
-              <col style="width: 7.69%;" />
-              <col style="width: 7.69%;" />
-              <col style="width: 7.69%;" />
-              <col style="width: 7.69%;" />
-              <col style="width: 7.69%;" />
-              <col style="width: 7.72%;" />
-            </colgroup>
+        <div class="table-container">
+          <table class="table-lined">
             <thead>
               <tr>
-                <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words">BL Number</th>
-                <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words">BL Date</th>
-                <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words">Supplier Name</th>
-                <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words">Shipment / Port</th>
-                <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words">Product / Machine</th>
-                <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words">Serials &amp; Machine Codes</th>
-                <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words">Qty</th>
-                <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words">Purchase Cost</th>
-                <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words">Landing Cost</th>
-                <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words">Receiving Date</th>
-                <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words">Branch</th>
-                <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words">BL Status</th>
-                <th class="px-2 py-2.5 text-[10px] leading-tight whitespace-normal break-words text-right">Actions &amp; Closing</th>
+                <th>BL Number</th>
+                <th>BL Date</th>
+                <th>Supplier Name</th>
+                <th>Shipment / Port</th>
+                <th>Product / Machine</th>
+                <th>Serial Numbers & Machine Codes</th>
+                <th>Qty</th>
+                <th>Purchase Cost</th>
+                <th>Landing Cost</th>
+                <th>Receiving Date</th>
+                <th>Branch</th>
+                <th>BL Status</th>
+                <th class="text-right">Actions & Closing</th>
               </tr>
             </thead>
             <tbody>
