@@ -1641,7 +1641,7 @@ function handleExportLowStockReport(format = 'xlsx') {
 // ── State ─────────────────────────────────────────────────────
 const allowedCityFilters = computed(() => {
   if (authStore.isSuperAdmin) {
-    return ['ALL', 'Lahore', 'Multan', 'Karachi', 'Islamabad', 'Peshawar']
+    return ['ALL', 'Peshawar', 'Peshawar Workshop', 'Lahore', 'Multan', 'Islamabad', 'Karachi']
   }
   return [authStore.userBranch || 'Lahore']
 })
@@ -1777,7 +1777,7 @@ function handleProductHeaderSort(key) {
 // ── City depot overview cards (SuperAdmin sees ALL; Sales Person sees ONLY their branch) ──
 const cityAllocations = computed(() => {
   const targetCities = authStore.isSuperAdmin
-    ? ['Lahore', 'Multan', 'Karachi', 'Islamabad', 'Peshawar']
+    ? ['Peshawar', 'Peshawar Workshop', 'Lahore', 'Multan', 'Islamabad', 'Karachi']
     : [authStore.userBranch || 'Lahore']
 
   return targetCities.map(cityName => {

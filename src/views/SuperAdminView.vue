@@ -1014,7 +1014,7 @@ watch(selectedCategory, () => {
 
 // City Allocation Aggregations
 const cityAllocations = computed(() => {
-  const cities = ['Lahore', 'Multan', 'Peshawar']
+  const cities = ['Peshawar', 'Peshawar Workshop', 'Lahore', 'Multan', 'Islamabad', 'Karachi']
   return cities.map(cityName => {
     const citySerials = dataStore.serials.filter(s => (s.allocationCity || 'Peshawar') === cityName && s.status === 'Available')
     const cityProductIds = new Set(citySerials.map(s => s.productId))
