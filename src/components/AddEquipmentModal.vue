@@ -1,5 +1,5 @@
 <template>
-  <div v-if="show" class="modal-backdrop z-50 flex items-center justify-center p-0 sm:p-3" @click.self="closeModal">
+  <div v-if="show" class="modal-backdrop z-[99999] flex items-center justify-center p-0 sm:p-3" @click.self="closeModal">
     <div class="modal-content modal-pos-invoice flex flex-col overflow-hidden shadow-2xl border-0 sm:border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] text-slate-800 dark:text-slate-100 rounded-none sm:rounded-xl w-full max-w-2xl max-h-[100dvh] sm:max-h-[92vh]">
       
       <!-- Top Header Bar matching GlobalSale & GlobalPurchase -->
@@ -9,8 +9,8 @@
             <PackagePlus :size="18" class="text-emerald-500 shrink-0" />
             <span>Add Medical Equipment</span>
           </span>
-          <span class="badge badge-success text-[9px] sm:text-[10px] font-mono py-0.5 px-1.5 sm:px-2 font-bold truncate">
-            SKU & CATALOG MASTER
+          <span class="badge badge-success text-[9px] sm:text-[10px] font-mono py-0.5 px-1.5 sm:px-2 font-bold truncate" title="Internal SKU is auto-generated; Product Code & Serial Number handle tracking">
+            PRODUCT CODE &amp; CATALOG MASTER
           </span>
         </div>
 

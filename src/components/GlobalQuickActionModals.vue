@@ -314,7 +314,7 @@
                           <input
                             v-model="row.serials"
                             type="text"
-                            placeholder="MC-WD-35 | SN-1001"
+                            placeholder="MC-101 | SN-1001"
                             class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 focus:border-teal-500 focus:outline-none text-xs font-mono font-bold text-slate-900 dark:text-white placeholder:text-slate-400 min-h-[38px] text-center"
                           />
                         </div>
@@ -1138,7 +1138,7 @@
                   <input
                     v-model="srNewMachineCode"
                     type="text"
-                    placeholder="e.g. WD-35"
+                    placeholder="Enter machine code..."
                     @keyup.enter="commitSrSerial"
                     class="w-full rounded-lg px-3 py-2 bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white font-mono font-bold text-xs border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-amber-500"
                   />
@@ -1584,7 +1584,7 @@
                   class="btn btn-sm bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 border border-cyan-300 dark:border-cyan-800/60 font-bold text-xs flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-cyan-100 transition-colors cursor-pointer"
                 >
                   <Plus :size="14" />
-                  <span>Add Line Item</span>
+                  <span>ADD ROW</span>
                 </button>
                 <span class="text-xs text-slate-500 dark:text-slate-400">Total Lines: {{ purchaseReturnRows.length }}</span>
               </div>
@@ -1670,7 +1670,7 @@
                   <input
                     v-model="prNewMachineCode"
                     type="text"
-                    placeholder="e.g. WD-35"
+                    placeholder="Enter machine code..."
                     @keyup.enter="commitPrSerial"
                     class="w-full rounded-lg px-3 py-2 bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white font-mono font-bold text-xs border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-teal-500"
                   />
@@ -2079,20 +2079,20 @@ function onSelectSaleReturnProductItem(row, p) {
 
   const targetCustomerLower = String(saleReturnForm.value.customer || '').trim().toLowerCase()
   const targetInvLower = String(saleReturnForm.value.invoiceNo || '').trim().toLowerCase()
-  const matchedSerials = (dataStore.serials || []).filter(s => {
-    const matchesProd =
-      (p.id && s.productId === p.id) ||
-      (p.sku && s.sku && String(s.sku).trim().toLowerCase() === String(p.sku).trim().toLowerCase()) ||
-      (p.name && s.productName && String(s.productName).trim().toLowerCase() === String(p.name).trim().toLowerCase())
-    if (!matchesProd) return false
-    if (targetInvLower) {
-      return String(s.invoiceNo || '').trim().toLowerCase() === targetInvLower
-    }
-    if (targetCustomerLower) {
-      return String(s.customer || '').trim().toLowerCase() === targetCustomerLower
-    }
-    return true
-  })
+  const matchedSerials = (targetCustomerLower || targetInvLower)
+    ? (dataStore.serials || []).filter(s => {
+        if (s.status && s.status !== 'Sold') return false
+        const matchesProd =
+          (p.id && s.productId === p.id) ||
+          (p.sku && s.sku && String(s.sku).trim().toLowerCase() === String(p.sku).trim().toLowerCase()) ||
+          (p.name && s.productName && String(s.productName).trim().toLowerCase() === String(p.name).trim().toLowerCase())
+        if (!matchesProd) return false
+        if (targetInvLower) {
+          return String(s.invoiceNo || '').trim().toLowerCase() === targetInvLower
+        }
+        return String(s.customer || '').trim().toLowerCase() === targetCustomerLower
+      })
+    : []
 
   row.availableSerialsList = matchedSerials.map(s => ({
     serialCode: s.serialCode,
@@ -3318,45 +3318,52 @@ function selectSaleReturnBl(bl) {
   }
 }
 
+const isQuickSaving = ref(false)
+
 async function handleSaveSaleReturn() {
+  if (isQuickSaving.value) return
   if (!saleReturnForm.value.customer) {
     uiStore.showToast('Please select a Customer', 'warning')
     return
   }
-
-  const totalRefund = saleReturnTotalAmount.value || saleReturnForm.value.refundAmount || 0
-  const returnSerials = []
-  saleReturnRows.value.forEach(row => {
-    (row.serials || []).forEach(s => {
-      returnSerials.push({
-        serialCode: s.serialCode,
-        machineCode: s.machineCode,
-        refundAmount: Number(row.unitCost || 0)
+  isQuickSaving.value = true
+  try {
+    const totalRefund = saleReturnTotalAmount.value || saleReturnForm.value.refundAmount || 0
+    const returnSerials = []
+    saleReturnRows.value.forEach(row => {
+      (row.serials || []).forEach(s => {
+        returnSerials.push({
+          serialCode: s.serialCode,
+          machineCode: s.machineCode,
+          refundAmount: Number(row.unitCost || 0)
+        })
       })
     })
-  })
 
-  await dataStore.processSalesReturn({
-    customer: saleReturnForm.value.customer,
-    invoiceNo: saleReturnForm.value.invoiceNo || 'DIRECT-RET',
-    blNumber: saleReturnForm.value.blNumber || '',
-    branch: saleReturnForm.value.branch || authStore.userBranch || 'Peshawar',
-    serials: returnSerials,
-    items: saleReturnRows.value.map(r => ({
-      productName: r.itemDescription,
-      sku: r.sku || '',
-      qty: Number(r.qty || 1),
-      unitPrice: Number(r.unitCost || 0),
-      totalPrice: Number(r.qty || 1) * Number(r.unitCost || 0),
-      serials: (r.serials || []).map(s => s.serialCode)
-    })),
-    totalRefundAmount: totalRefund,
-    reason: saleReturnForm.value.reason,
-    payoutRefund: true,
-    paymentMethod: 'Cash Payment'
-  })
-  uiStore.showToast(`Sales Return recorded & credit note issued!`, 'success')
-  uiStore.closeSaleReturnModal()
+    await dataStore.processSalesReturn({
+      customer: saleReturnForm.value.customer,
+      invoiceNo: saleReturnForm.value.invoiceNo || 'DIRECT-RET',
+      blNumber: saleReturnForm.value.blNumber || '',
+      branch: saleReturnForm.value.branch || authStore.userBranch || 'Peshawar',
+      serials: returnSerials,
+      items: saleReturnRows.value.map(r => ({
+        productName: r.itemDescription,
+        sku: r.sku || '',
+        qty: Number(r.qty || 1),
+        unitPrice: Number(r.unitCost || 0),
+        totalPrice: Number(r.qty || 1) * Number(r.unitCost || 0),
+        serials: (r.serials || []).map(s => s.serialCode)
+      })),
+      totalRefundAmount: totalRefund,
+      reason: saleReturnForm.value.reason,
+      payoutRefund: true,
+      paymentMethod: 'Cash Payment'
+    })
+    uiStore.showToast(`Sales Return recorded & credit note issued!`, 'success')
+    uiStore.closeSaleReturnModal()
+  } finally {
+    isQuickSaving.value = false
+  }
 }
 
 // 5. Purchase Return Form & Line Items (Debit Note)
@@ -3606,30 +3613,151 @@ function onSelectPurchaseReturnProductItem(row, p) {
   purchaseReturnForm.value.totalReturnAmount = purchaseReturnTotalAmount.value
 }
 
+function doesPurchaseRecordMatchParty(rec, cleanParty) {
+  if (!rec || !cleanParty) return false
+  const norm = v => String(v || '').trim().replace(/\s+/g, ' ').toLowerCase()
+  const directFields = [
+    rec.supplierName,
+    rec.supplier,
+    rec.companyName,
+    rec.customer,
+    rec.customerName,
+    rec.party
+  ]
+  if (directFields.some(f => norm(f) === cleanParty)) return true
+  if (Array.isArray(rec.customers) && rec.customers.some(c => norm(c) === cleanParty)) return true
+  if (Array.isArray(rec.items) && rec.items.some(it =>
+    norm(it?.supplierName) === cleanParty ||
+    norm(it?.supplier) === cleanParty ||
+    norm(it?.customer) === cleanParty ||
+    norm(it?.customerName) === cleanParty
+  )) return true
+  return false
+}
+
 function populatePurchaseReturnItemsFromBl(blRef, supplierStr) {
   const cleanBL = String(blRef || '').trim().toUpperCase()
-  const cleanSupp = String(supplierStr || '').replace(/\s+/g, ' ').toLowerCase()
-  const codeMatch = String(supplierStr || '').match(/([A-Z0-9_-]{5,})/i)
-  const extractedCode = codeMatch ? codeMatch[1].toUpperCase() : ''
+  const cleanSupp = String(supplierStr || '').trim().replace(/\s+/g, ' ').toLowerCase()
 
+  const norm = v => String(v || '').trim().replace(/\s+/g, ' ').toLowerCase()
+
+  // 1. Find the matching purchase record from containers, blList, or purchaseOrders
+  const allContainers = dataStore.containers || []
+  const allBlList = dataStore.blList || []
+  const allPOs = dataStore.purchaseOrders || []
+
+  const findByBl = (arr) => arr.find(rec => {
+    if (!rec || !cleanBL) return false
+    const rBl = String(rec.blNumber || rec.containerNo || rec.poNumber || rec.invoiceNumber || rec.invoiceNo || '').trim().toUpperCase()
+    return rBl === cleanBL
+  })
+
+  const findByParty = (arr) => arr.find(rec => doesPurchaseRecordMatchParty(rec, cleanSupp))
+
+  const matchedRecord =
+    (cleanBL && (findByBl(allContainers) || findByBl(allBlList) || findByBl(allPOs))) ||
+    (cleanSupp && (findByParty(allContainers) || findByParty(allBlList) || findByParty(allPOs))) ||
+    null
+
+  const resolvedBL = cleanBL || String(matchedRecord?.blNumber || matchedRecord?.containerNo || matchedRecord?.poNumber || '').trim().toUpperCase()
+  if (resolvedBL && !purchaseReturnForm.value.blNumber) {
+    purchaseReturnForm.value.blNumber = resolvedBL
+  }
+  if (!purchaseReturnForm.value.supplier && matchedRecord) {
+    purchaseReturnForm.value.supplier = matchedRecord.supplierName || matchedRecord.supplier || matchedRecord.companyName || matchedRecord.customer || ''
+  }
+
+  // 2. If the matched purchase record has items, populate directly from it (like Sale Return does from invoice)
+  if (matchedRecord && Array.isArray(matchedRecord.items) && matchedRecord.items.length > 0) {
+    const recordItems = matchedRecord.items.filter(it => {
+      // If multiple parties exist on the BL and a specific party row matches, filter to that party; otherwise keep all items
+      if (!cleanSupp) return true
+      const recTopMatches = [matchedRecord.supplierName, matchedRecord.supplier, matchedRecord.companyName].some(f => norm(f) === cleanSupp)
+      if (recTopMatches) return true
+      const hasItemParty = matchedRecord.items.some(x => norm(x?.customer || x?.customerName || x?.supplierName) === cleanSupp)
+      if (!hasItemParty) return true
+      return norm(it?.customer || it?.customerName || it?.supplierName) === cleanSupp
+    })
+
+    const sourceItems = recordItems.length > 0 ? recordItems : matchedRecord.items
+
+    purchaseReturnRows.value = sourceItems.map((it, idx) => {
+      const prod = (dataStore.products || []).find(p =>
+        (it.productId && p.id === it.productId) ||
+        (it.sku && p.sku && norm(p.sku) === norm(it.sku)) ||
+        (it.name && p.name && norm(p.name) === norm(it.name)) ||
+        (it.productName && p.name && norm(p.name) === norm(it.productName))
+      )
+
+      const serialsList = []
+      const pushSerial = (sCode, mCode) => {
+        const cleanS = String(sCode || '').trim()
+        if (!cleanS) return
+        if (!serialsList.some(x => x.serialCode === cleanS)) {
+          serialsList.push({ serialCode: cleanS, machineCode: String(mCode || cleanS).trim() })
+        }
+      }
+
+      ;(it.serialNumbers || it.serials || []).forEach(s => {
+        if (typeof s === 'string') pushSerial(s, s)
+        else if (s) pushSerial(s.serialCode || s.code, s.machineCode || s.serialCode || s.code)
+      })
+
+      // Also pull matching serials from dataStore.serials for this BL/product
+      ;(dataStore.serials || []).forEach(s => {
+        if (!s) return
+        const sBl = String(s.blNumber || s.containerNo || s.purchaseInvoiceNo || '').trim().toUpperCase()
+        const matchesBl = resolvedBL && sBl === resolvedBL
+        const matchesSupp = cleanSupp && [s.supplierName, s.supplier, s.companyName, s.customer].some(f => norm(f) === cleanSupp)
+        if (!matchesBl && !matchesSupp) return
+        const matchesProd =
+          (it.productId && s.productId === it.productId) ||
+          (it.sku && s.sku && norm(s.sku) === norm(it.sku)) ||
+          (prod && (s.productId === prod.id || (prod.sku && s.sku === prod.sku))) ||
+          ((it.productName || it.name) && s.productName && norm(s.productName) === norm(it.productName || it.name))
+        if (matchesProd) {
+          pushSerial(s.serialCode || s.code, s.machineCode)
+        }
+      })
+
+      const rowQty = Number(it.qty || it.quantity || serialsList.length || 1)
+      const selectedSerials = serialsList.slice(0, rowQty)
+      const unitCostVal = Number(
+        it.unitCost || it.costPrice || it.unitPrice || it.purchasePrice ||
+        (it.total && rowQty ? it.total / rowQty : 0) ||
+        (it.amount && rowQty ? it.amount / rowQty : 0) ||
+        prod?.costPrice || 0
+      )
+
+      return {
+        id: `pr_row_${Date.now()}_${idx}`,
+        productId: it.productId || prod?.id || '',
+        sku: it.sku || prod?.sku || '',
+        itemDescription: it.productName || it.name || prod?.name || 'Equipment Item',
+        availableSerialsList: serialsList,
+        serials: selectedSerials,
+        qty: rowQty,
+        unitCost: unitCostVal
+      }
+    })
+    purchaseReturnForm.value.totalReturnAmount = purchaseReturnTotalAmount.value
+    return
+  }
+
+  // 3. Fallback: group directly from dataStore.serials matching BL or supplier
   const allSerials = dataStore.serials || []
   const matchingSerials = allSerials.filter(s => {
     if (!s) return false
-    const sBl = String(s.blNumber || s.containerNo || s.purchaseInvoiceNo || '').toUpperCase()
-    const sSupp = String(s.supplierName || s.companyName || '').replace(/\s+/g, ' ').toLowerCase()
-    
-    if (cleanBL && (sBl === cleanBL || sBl.includes(cleanBL))) return true
-    if (extractedCode && (sBl === extractedCode || sBl.includes(extractedCode))) return true
-    if (cleanSupp && sSupp && (sSupp === cleanSupp || cleanSupp.includes(sSupp) || sSupp.includes(cleanSupp))) return true
+    const sBl = String(s.blNumber || s.containerNo || s.purchaseInvoiceNo || '').trim().toUpperCase()
+    if (resolvedBL && sBl === resolvedBL) return true
+    if (cleanSupp && [s.supplierName, s.supplier, s.companyName, s.customer].some(f => norm(f) === cleanSupp)) return true
     return false
   })
 
-  const matchedContainer = (dataStore.containers || []).find(c =>
-    (cleanBL && (c.blNumber === cleanBL || c.containerNo === cleanBL)) ||
-    (extractedCode && (c.blNumber === extractedCode || c.containerNo === extractedCode))
-  )
-
   if (matchingSerials.length > 0) {
+    if (!purchaseReturnForm.value.blNumber && (matchingSerials[0].blNumber || matchingSerials[0].containerNo)) {
+      purchaseReturnForm.value.blNumber = matchingSerials[0].blNumber || matchingSerials[0].containerNo
+    }
     const groups = {}
     matchingSerials.forEach(s => {
       const key = s.productId || s.sku || s.productName || 'unknown'
@@ -3639,7 +3767,7 @@ function populatePurchaseReturnItemsFromBl(blRef, supplierStr) {
           productId: s.productId || prod?.id || '',
           sku: s.sku || prod?.sku || '',
           itemDescription: s.productName || prod?.name || s.sku || 'Equipment Item',
-          unitCost: Number(s.costPrice || prod?.costPrice || 0),
+          unitCost: Number(s.costPrice || s.unitCost || prod?.costPrice || 0),
           allSerials: []
         }
       }
@@ -3659,41 +3787,15 @@ function populatePurchaseReturnItemsFromBl(blRef, supplierStr) {
       sku: g.sku,
       itemDescription: g.itemDescription,
       availableSerialsList: g.allSerials,
-      serials: g.allSerials.slice(0, 1),
-      qty: 1,
+      serials: g.allSerials,
+      qty: g.allSerials.length || 1,
       unitCost: g.unitCost
     }))
 
     if (newRows.length > 0) {
       purchaseReturnRows.value = newRows
       purchaseReturnForm.value.totalReturnAmount = purchaseReturnTotalAmount.value
-      return
     }
-  }
-
-  if (matchedContainer && matchedContainer.items && matchedContainer.items.length > 0) {
-    purchaseReturnRows.value = matchedContainer.items.map((it, idx) => {
-      const prod = (dataStore.products || []).find(p => p.id === it.productId || p.sku === it.sku || p.name === it.name)
-      const serialsList = (it.serialNumbers || it.serials || []).map(s => {
-        if (typeof s === 'string') return { serialCode: s, machineCode: s }
-        return {
-          serialCode: s.serialCode || s.code || '',
-          machineCode: s.machineCode || s.serialCode || s.code || ''
-        }
-      }).filter(s => s.serialCode)
-
-      return {
-        id: `pr_row_${Date.now()}_${idx}`,
-        productId: it.productId || prod?.id || '',
-        sku: it.sku || prod?.sku || '',
-        itemDescription: it.name || it.productName || prod?.name || 'Equipment Item',
-        availableSerialsList: serialsList,
-        serials: serialsList.slice(0, 1),
-        qty: 1,
-        unitCost: Number(it.unitCost || it.costPrice || prod?.costPrice || 0)
-      }
-    })
-    purchaseReturnForm.value.totalReturnAmount = purchaseReturnTotalAmount.value
   }
 }
 
@@ -3747,40 +3849,30 @@ function onPurchaseReturnSupplierChange() {
   }
 
   const cleanQ = rawSupplier.replace(/\s+/g, ' ').toLowerCase()
-  const codeMatch = rawSupplier.match(/([A-Z0-9_-]{5,})/i)
-  const extractedCode = codeMatch ? codeMatch[1].toUpperCase() : ''
-
   const containerList = dataStore.containers || []
   const blList = dataStore.blList || []
   const poList = dataStore.purchaseOrders || []
 
   let matchedBl = ''
 
-  const cByCode = containerList.find(c =>
-    (extractedCode && (c.blNumber === extractedCode || c.containerNo === extractedCode)) ||
-    (c.supplierName && c.supplierName.trim().toLowerCase() === cleanQ)
-  )
-  const blByCode = blList.find(b =>
-    (extractedCode && b.blNumber === extractedCode) ||
-    (b.supplierName && b.supplierName.trim().toLowerCase() === cleanQ)
-  )
-  const poByCode = poList.find(p =>
-    (extractedCode && (p.blNumber === extractedCode || p.poNumber === extractedCode)) ||
-    (p.supplierName && p.supplierName.trim().toLowerCase() === cleanQ)
-  )
+  const cMatch = containerList.find(c => doesPurchaseRecordMatchParty(c, cleanQ))
+  const blMatch = blList.find(b => doesPurchaseRecordMatchParty(b, cleanQ))
+  const poMatch = poList.find(p => doesPurchaseRecordMatchParty(p, cleanQ))
 
-  if (cByCode) {
-    matchedBl = cByCode.blNumber || cByCode.containerNo
-  } else if (blByCode) {
-    matchedBl = blByCode.blNumber
-  } else if (poByCode) {
-    matchedBl = poByCode.blNumber || poByCode.poNumber
-  } else if (extractedCode) {
-    const hasSerials = (dataStore.serials || []).some(s =>
-      s.blNumber === extractedCode || s.containerNo === extractedCode || s.purchaseInvoiceNo === extractedCode
+  if (cMatch) {
+    matchedBl = cMatch.blNumber || cMatch.containerNo || ''
+  } else if (blMatch) {
+    matchedBl = blMatch.blNumber || blMatch.containerNo || ''
+  } else if (poMatch) {
+    matchedBl = poMatch.blNumber || poMatch.poNumber || ''
+  } else {
+    const matchedSerial = (dataStore.serials || []).find(s =>
+      [s?.supplierName, s?.supplier, s?.companyName, s?.customer].some(
+        f => String(f || '').trim().replace(/\s+/g, ' ').toLowerCase() === cleanQ
+      )
     )
-    if (hasSerials) {
-      matchedBl = extractedCode
+    if (matchedSerial) {
+      matchedBl = matchedSerial.blNumber || matchedSerial.containerNo || matchedSerial.purchaseInvoiceNo || ''
     }
   }
 
@@ -3788,7 +3880,7 @@ function onPurchaseReturnSupplierChange() {
     purchaseReturnForm.value.blNumber = matchedBl
   }
 
-  populatePurchaseReturnItemsFromBl(matchedBl || extractedCode, rawSupplier)
+  populatePurchaseReturnItemsFromBl(matchedBl, rawSupplier)
 }
 
 function onPurchaseReturnBlInput() {
@@ -3832,45 +3924,50 @@ function onPurchaseReturnBlChange() {
 }
 
 async function handleSavePurchaseReturn() {
+  if (isQuickSaving.value) return
   if (!purchaseReturnForm.value.supplier) {
     uiStore.showToast('Please select a Supplier / Exporter', 'warning')
     return
   }
-
-  const serialItems = []
-  purchaseReturnRows.value.forEach(row => {
-    (row.serials || []).forEach(s => {
-      serialItems.push({
-        serialCode: s.serialCode,
-        machineCode: s.machineCode,
-        costPrice: Number(row.unitCost || 0)
+  isQuickSaving.value = true
+  try {
+    const serialItems = []
+    purchaseReturnRows.value.forEach(row => {
+      (row.serials || []).forEach(s => {
+        serialItems.push({
+          serialCode: s.serialCode,
+          machineCode: s.machineCode,
+          costPrice: Number(row.unitCost || 0)
+        })
       })
     })
-  })
 
-  const totalReturnVal = purchaseReturnTotalAmount.value || purchaseReturnForm.value.totalReturnAmount || 0
+    const totalReturnVal = purchaseReturnTotalAmount.value || purchaseReturnForm.value.totalReturnAmount || 0
 
-  await dataStore.processPurchaseReturn({
-    supplier: purchaseReturnForm.value.supplier,
-    blNumber: purchaseReturnForm.value.blNumber || 'BL-RETURN',
-    returnDate: purchaseReturnForm.value.returnDate || new Date().toISOString().substring(0, 10),
-    branch: authStore.userBranch || 'Peshawar',
-    serials: serialItems,
-    items: purchaseReturnRows.value.map(r => ({
-      productName: r.itemDescription,
-      sku: r.sku || '',
-      qty: Number(r.qty || 1),
-      unitCost: Number(r.unitCost || 0),
-      totalCost: Number(r.qty || 1) * Number(r.unitCost || 0),
-      serials: (r.serials || []).map(s => s.serialCode)
-    })),
-    totalReturnAmount: totalReturnVal,
-    reason: purchaseReturnForm.value.reason,
-    refundMethod: 'Vendor Credit Balance'
-  })
+    await dataStore.processPurchaseReturn({
+      supplier: purchaseReturnForm.value.supplier,
+      blNumber: purchaseReturnForm.value.blNumber || 'BL-RETURN',
+      returnDate: purchaseReturnForm.value.returnDate || new Date().toISOString().substring(0, 10),
+      branch: authStore.userBranch || 'Peshawar',
+      serials: serialItems,
+      items: purchaseReturnRows.value.map(r => ({
+        productName: r.itemDescription,
+        sku: r.sku || '',
+        qty: Number(r.qty || 1),
+        unitCost: Number(r.unitCost || 0),
+        totalCost: Number(r.qty || 1) * Number(r.unitCost || 0),
+        serials: (r.serials || []).map(s => s.serialCode)
+      })),
+      totalReturnAmount: totalReturnVal,
+      reason: purchaseReturnForm.value.reason,
+      refundMethod: 'Vendor Credit Balance'
+    })
 
-  uiStore.showToast(`Purchase Return recorded & Debit Note generated!`, 'success')
-  uiStore.closePurchaseReturnModal()
+    uiStore.showToast(`Purchase Return recorded & Debit Note generated!`, 'success')
+    uiStore.closePurchaseReturnModal()
+  } finally {
+    isQuickSaving.value = false
+  }
 }
 
 // 6. Party to Party Form

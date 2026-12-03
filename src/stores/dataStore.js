@@ -1654,8 +1654,8 @@ export const useDataStore = defineStore('data', () => {
       name: productData.name,
       category: productData.category || 'Medical Equipment',
       division: productData.division || 'Medimage Services',
-      hsnCode: productData.hsnCode || '9018.1200',
-      taxRatio: Number(productData.taxRatio || 18),
+      hsnCode: productData.hsnCode || '',
+      taxRatio: Number(productData.taxRatio ?? 0),
       allocationCity: citiesStr,
       allocationCities: citiesArr,
       storageBin: productData.storageBin || 'HQ-PEW-01',
@@ -1875,8 +1875,8 @@ export const useDataStore = defineStore('data', () => {
                 customer: item.customer || null,
                 invoiceNo: null,
                 paymentStatus: 'Pending',
-                hsnCode: item.hsnCode || product.hsnCode || '9018.1200',
-                taxRatio: Number(item.taxRatio || product.taxRatio || 18),
+                hsnCode: item.hsnCode || product.hsnCode || '',
+                taxRatio: Number(item.taxRatio ?? product.taxRatio ?? 0),
                 salePrice: 0
               })
             }
@@ -1889,8 +1889,8 @@ export const useDataStore = defineStore('data', () => {
         qty: Number(item.qty),
         unitCost: Number(item.unitCost),
         totalCost: lineCost,
-        hsnCode: item.hsnCode || (product ? product.hsnCode : '9018.1200'),
-        taxRatio: Number(item.taxRatio || (product ? product.taxRatio : 18)),
+        hsnCode: item.hsnCode || (product ? (product.hsnCode || '') : ''),
+        taxRatio: Number(item.taxRatio ?? (product ? (product.taxRatio ?? 0) : 0)),
         allocationCity: targetCities.join(', ')
       }
     })
@@ -2051,7 +2051,7 @@ export const useDataStore = defineStore('data', () => {
         qty: item.qty,
         unitPrice,
         unitCost: product ? (product.costPrice || 0) : 0,
-        hsnCode: item.hsnCode || (product ? product.hsnCode : '9018.1200'),
+        hsnCode: item.hsnCode || (product ? (product.hsnCode || '') : ''),
         taxRatio: item.taxRatio !== undefined && item.taxRatio !== null ? Number(item.taxRatio) : (product && product.taxRatio !== undefined && product.taxRatio !== null ? Number(product.taxRatio) : 0),
         total: lineTotal,
         serials: serialsList,
@@ -2062,7 +2062,7 @@ export const useDataStore = defineStore('data', () => {
       }
     })
 
-    const invoiceTaxRatio = Number(saleData.taxRatio !== undefined && saleData.taxRatio !== null ? saleData.taxRatio : 18)
+    const invoiceTaxRatio = Number(saleData.taxRatio !== undefined && saleData.taxRatio !== null ? saleData.taxRatio : 0)
     const tax = (subtotal * invoiceTaxRatio) / 100
     const discount = Number(saleData.discount || 0)
     const grandTotal = (subtotal + tax) - discount
@@ -5428,8 +5428,8 @@ export const useDataStore = defineStore('data', () => {
           name: item.name || sku,
           category: item.category || 'Medical Equipment',
           sku: sku,
-          hsnCode: item.hsnCode || '9018.9000',
-          taxRatio: Number(item.taxRatio || 18),
+          hsnCode: item.hsnCode || '',
+          taxRatio: Number(item.taxRatio ?? 0),
           allocationCity: item.branch || item.allocationCity || 'Peshawar',
           allocationCities: [item.branch || item.allocationCity || 'Peshawar'],
           storageBin: item.storageBin || 'HQ-PEW-01',
@@ -5556,8 +5556,8 @@ export const useDataStore = defineStore('data', () => {
           name: `${item.name} (${newContainer.companyName})`,
           category: item.category,
           division: 'Medimage Services',
-          hsnCode: '9018.9000',
-          taxRatio: 18,
+          hsnCode: item.hsnCode || '',
+          taxRatio: Number(item.taxRatio ?? 0),
           allocationCity: newContainer.destinationCity,
           allocationCities: [newContainer.destinationCity],
           storageBin: `BIN-${newContainer.codePrefix.replace(/[^A-Z0-9]/gi, '')}-01`,

@@ -150,20 +150,26 @@
                 <th>Qty</th>
                 <th>Purchase Cost</th>
                 <th>Landing Cost</th>
+                <th>Payable Balance</th>
                 <th>Receiving Date</th>
                 <th>Branch</th>
-                <th>BL Status</th>
+                <th>Status</th>
                 <th class="text-right">Actions & Closing</th>
               </tr>
             </thead>
             <tbody>
               <tr
                 v-for="bl in paginatedBLList"
-                :key="bl.blNumber"
-                @click="uiStore.openPurchaseModal(bl)"
+                :key="bl.id || bl.blNumber"
+                @click="selectedBLPreview = bl"
                 @dblclick="uiStore.openPurchaseModal(bl)"
-                class="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors group"
-                title="Click or double-click to open Purchase Consignment Invoice"
+                :class="[
+                  'cursor-pointer transition-colors group',
+                  selectedBLPreview && (selectedBLPreview.id || selectedBLPreview.blNumber) === (bl.id || bl.blNumber)
+                    ? 'bg-teal-50/80 dark:bg-teal-950/40 ring-1 ring-inset ring-teal-400/50'
+                    : 'hover:bg-slate-50 dark:hover:bg-slate-800/80'
+                ]"
+                title="Click to preview · Double-click to open Purchase Consignment Invoice"
               >
                 <td class="font-mono text-xs whitespace-nowrap">
                   <div class="font-bold text-blue-600 dark:text-blue-400 group-hover:underline">
@@ -174,7 +180,12 @@
                   </div>
                 </td>
                 <td class="font-mono text-xs text-slate-600 dark:text-slate-400">{{ bl.blDate || bl.arrivalDate }}</td>
-                <td class="font-bold text-slate-900 dark:text-white text-xs">{{ bl.supplierName || bl.supplier || bl.companyName || 'Consignment Supplier' }}</td>
+                <td class="font-bold text-slate-900 dark:text-white text-xs">
+                  <div>{{ bl.supplierName || bl.supplier || bl.companyName || 'Consignment Supplier' }}</div>
+                  <span v-if="bl.principal" class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                    Principal: {{ bl.principal }}
+                  </span>
+                </td>
                 <td class="text-xs text-slate-600 dark:text-slate-300">{{ bl.shipmentDetails || 'Sea Freight Container' }}</td>
                 <td class="max-w-[280px]">
                   <div v-if="bl.items && bl.items.length > 0">
@@ -262,13 +273,24 @@
                 <td class="font-mono text-xs font-black text-amber-600 dark:text-amber-400">
                   PKR {{ (bl.landingCost || 0).toLocaleString() }}
                 </td>
+                <td class="font-mono text-xs whitespace-nowrap">
+                  <span
+                    v-if="getBLPayableBalance(bl) > 0"
+                    class="font-black text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 px-2 py-0.5 rounded border border-rose-200 dark:border-rose-800/60"
+                  >
+                    PKR {{ getBLPayableBalance(bl).toLocaleString() }}
+                  </span>
+                  <span v-else class="font-bold text-emerald-600 dark:text-emerald-400">
+                    PKR 0
+                  </span>
+                </td>
                 <td class="font-mono text-xs text-slate-600 dark:text-slate-400">{{ bl.receivingDate || bl.arrivalDate }}</td>
                 <td>
                   <span class="badge badge-purple text-xs">{{ bl.branch || bl.destinationCity || 'Peshawar' }}</span>
                 </td>
                 <td>
-                  <span :class="['badge font-mono text-[10px] font-bold', getBLBadgeClass(bl.blStatus)]">
-                    {{ bl.blStatus }}
+                  <span :class="['badge font-mono text-[10px] font-bold', getBLBadgeClass(normalizeBLStatus(bl))]">
+                    {{ normalizeBLStatus(bl) }}
                   </span>
                 </td>
                 <td class="text-right" @click.stop>
@@ -1039,10 +1061,10 @@
               <input v-model="editBLForm.receivingDate" type="date" class="form-input font-mono bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700" />
             </div>
             <div class="form-group">
-              <label class="form-label text-slate-700 dark:text-slate-300">BL Status</label>
+              <label class="form-label text-slate-700 dark:text-slate-300">Status</label>
               <select v-model="editBLForm.blStatus" class="form-select font-bold bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700">
-                <option value="In Stock">In Stock</option>
-                <option value="Ready to Close">Ready to Close</option>
+                <option value="Pending">Pending</option>
+                <option value="In Process">In Process</option>
                 <option value="Closed">Closed</option>
               </select>
             </div>
@@ -2246,16 +2268,32 @@ watch([blSearchQuery, () => filteredBLList.value.length], () => {
   }
 })
 
+const selectedBLPreview = ref(null)
+
+function getBLPayableBalance(bl) {
+  if (!bl) return 0
+  const total = Number(bl.totalCostValue || bl.purchaseCost || getBLCalculatedPurchaseCost(bl) || 0)
+  const paid = Number(bl.paidAmount || bl.amountPaid || 0)
+  return Math.max(0, total - paid)
+}
+
+function normalizeBLStatus(bl) {
+  const raw = String(bl?.blStatus || bl?.status || '').trim()
+  if (raw === 'Closed' || raw === 'Paid' || raw === 'Completed') return 'Closed'
+  if (raw === 'Pending' || (getBLPayableBalance(bl) > 0 && raw !== 'In Process')) return 'Pending'
+  return 'In Process'
+}
+
 function getBLBadgeClass(status) {
   switch (status) {
     case 'Closed':
       return 'badge-success font-bold'
-    case 'Ready to Close':
-      return 'badge-warning font-bold'
-    case 'In Stock':
+    case 'Pending':
+      return 'badge-danger font-bold'
+    case 'In Process':
       return 'badge-info font-bold'
     default:
-      return 'badge-purple font-bold'
+      return 'badge-warning font-bold'
   }
 }
 

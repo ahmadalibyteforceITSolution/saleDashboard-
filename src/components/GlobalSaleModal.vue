@@ -51,6 +51,21 @@
         </div>
 
         <div class="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <!-- Optional Tax / HSN Toggle (OFF by default) -->
+          <button
+            type="button"
+            @click="showSaleTaxColumn = !showSaleTaxColumn"
+            :class="[
+              'px-2 py-1 rounded-lg border text-[10px] font-bold transition-colors cursor-pointer',
+              showSaleTaxColumn
+                ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-400 text-amber-700 dark:text-amber-300'
+                : 'bg-slate-200 dark:bg-slate-950 border-slate-300 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
+            ]"
+            title="Toggle optional Tax / HSN column (OFF by default)"
+          >
+            Tax/HSN: {{ showSaleTaxColumn ? 'ON' : 'OFF' }}
+          </button>
+
           <!-- Balance Visibility Toggle (SuperAdmin Only) -->
           <button
             v-if="authStore.isSuperAdmin"
@@ -403,7 +418,7 @@
                     <th class="py-2.5 px-1.5 w-[7%] text-center">QTY</th>
                     
                     <th class="py-2.5 px-2 w-[15%] text-center">SALE PRICE (PKR)</th>
-                    <th class="py-2.5 px-1.5 w-[8%] text-center">TAX (%)</th>
+                    <th v-if="showSaleTaxColumn" class="py-2.5 px-1.5 w-[8%] text-center">TAX (%)</th>
                     <th class="py-2.5 px-2 w-[11%] text-right">AMOUNT (PKR)</th>
                     <th class="py-2.5 px-1 w-7 text-center"></th>
                   </tr>
@@ -624,8 +639,8 @@
                       />
                     </td>
 
-                    <!-- TAX (%) -->
-                    <td class="py-2 px-3 text-center">
+                    <!-- TAX (%) (OFF by default) -->
+                    <td v-if="showSaleTaxColumn" class="py-2 px-3 text-center">
                       <select
                         v-model.number="row.taxRate"
                         @change="calculateSaleRow(row)"
@@ -768,8 +783,8 @@
                   />
                 </div>
 
-                <!-- Tax -->
-                <div class="flex items-center justify-between text-xs py-1 border-b border-slate-200 dark:border-slate-800/80">
+                <!-- Tax (Only when Tax/HSN enabled or non-zero) -->
+                <div v-if="showSaleTaxColumn || computedSaleTaxTotal > 0" class="flex items-center justify-between text-xs py-1 border-b border-slate-200 dark:border-slate-800/80">
                   <span class="text-slate-600 dark:text-slate-400">Sales Tax</span>
                   <span class="font-mono text-amber-600 dark:text-amber-300 font-bold">+ PKR {{ computedSaleTaxTotal.toLocaleString() }}</span>
                 </div>
@@ -932,7 +947,7 @@
                     <input
                       v-model="saleSerialGenerator.startCode"
                       type="text"
-                      placeholder="e.g. WD-30 or 101"
+                      placeholder="Start code (e.g. 101)"
                       class="w-full rounded px-2.5 py-1.5 bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white font-mono font-bold text-xs border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-emerald-500 placeholder:text-slate-400"
                     />
                   </div>
@@ -941,7 +956,7 @@
                     <input
                       v-model="saleSerialGenerator.endCode"
                       type="text"
-                      placeholder="e.g. WD-40 or 110"
+                      placeholder="End code (e.g. 110)"
                       class="w-full rounded px-2.5 py-1.5 bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white font-mono font-bold text-xs border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-emerald-500 placeholder:text-slate-400"
                     />
                   </div>
@@ -1040,7 +1055,7 @@
                         <input
                           v-model="s.machineCode"
                           type="text"
-                          placeholder="e.g. WD-35"
+                          placeholder="Enter machine code..."
                           class="w-24 px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-mono font-bold text-xs text-purple-600 dark:text-purple-400 focus:outline-none focus:border-purple-500"
                         />
                       </div>
@@ -1823,18 +1838,7 @@ function openAddPartyModal() {
 
 function openAddProductModal(rowIndex = 0) {
   activeProductRowIndex.value = rowIndex
-  const currentBranch = posForm.value.branch || authStore.userBranch || (authStore.isSuperAdmin ? 'Peshawar' : 'Lahore')
-  newProductObj.value = {
-    name: '',
-    category: '',
-    sku: '',
-    costPrice: '',
-    sellingPrice: '',
-    stockQty: '',
-    minStock: '',
-    branch: currentBranch
-  }
-  showAddProductModal.value = true
+  uiStore.openAddEquipmentModal()
 }
 
 function handleSaveNewProduct() {
@@ -1857,8 +1861,8 @@ function handleSaveNewProduct() {
     name: name,
     category: newProductObj.value.category || 'General Equipment',
     division: 'Medimage Services',
-    hsnCode: '9018.9000',
-    taxRatio: 18,
+    hsnCode: '',
+    taxRatio: 0,
     allocationCity: targetBranch,
     allocationCities: [targetBranch],
     storageBin: `BIN-${cleanSku}-01`,
@@ -2054,7 +2058,7 @@ function applyBlDataToSaleModal(bl, forcePopulateRows = false) {
       const pName = prod?.name || it.name || it.productName || ''
       if (!pName) return
       const itemSupp = (it.supplierName || suppName || '').trim()
-      const price = Number(prod?.sellingPrice || prod?.salePrice || it.sellingPrice || it.salePrice || it.costPrice || it.unitCost || 0)
+      const price = getLastCustomerProductSellingPrice(posForm.value.customer, prod || { id: it.productId, sku: it.sku, name: pName })
       resolvedRows.push({
         id: `srow_bl_${Date.now()}_${idx}`,
         productId: prod?.id || it.productId || '',
@@ -2104,7 +2108,7 @@ function applyBlDataToSaleModal(bl, forcePopulateRows = false) {
         supplierName: entry.supplierName,
         isSparePart: false,
         qty: 0,
-        unitPrice: Number(entry.prod?.sellingPrice || entry.prod?.salePrice || 0),
+        unitPrice: getLastCustomerProductSellingPrice(posForm.value.customer, entry.prod || { name: entry.name }),
         costPrice: Number(entry.prod?.costPrice || 0),
         taxRate: 0,
         taxAmount: 0,
@@ -2207,6 +2211,7 @@ const newParty = ref({
 })
 
 // ── Sale Serial & Preview Modal State ──
+const showSaleTaxColumn = ref(false)
 const showSaleSerialModal = ref(false)
 const showInvoicePreviewModal = ref(false)
 const activeSaleRowIndex = ref(0)
@@ -2320,11 +2325,11 @@ watch(() => uiStore.showGlobalSaleModal, (isOpen) => {
             productObj: defaultProd || null,
             supplierRowId: initEditSRow.id,
             supplierName: initEditSRow.name,
-            qty: 1,
-            unitPrice: defaultProd?.sellingPrice || 650000,
-            taxRate: 18,
-            taxAmount: Math.round((defaultProd?.sellingPrice || 650000) * 0.18),
-            amount: Math.round((defaultProd?.sellingPrice || 650000) * 1.18),
+            qty: 0,
+            unitPrice: 0,
+            taxRate: 0,
+            taxAmount: 0,
+            amount: 0,
             serials: []
           }
         ]
@@ -2334,7 +2339,7 @@ watch(() => uiStore.showGlobalSaleModal, (isOpen) => {
       posForm.value.invoiceNo = ''
       posForm.value.branch = currentBranch
       posForm.value.deliveryDate = new Date().toISOString().substring(0, 10)
-      posForm.value.orderType = 'TAX INVOICE'
+      posForm.value.orderType = 'Invoice'
       posForm.value.customer = ''
       posForm.value.partyName = ''
       posForm.value.paymentTerms = 'Due on Receipt'
@@ -3019,7 +3024,7 @@ function parseCodeNumber(code) {
       pad: match[2].length
     }
   }
-  return { prefix: str ? (str + '-') : 'WD-', num: 1, pad: 2 }
+  return { prefix: str ? (str + '-') : '', num: 1, pad: 2 }
 }
 
 const saleRangeCount = computed(() => {
@@ -3314,11 +3319,13 @@ function handleSaleCameraBarcodeScanned(payload) {
         return c === serialToAdd
       })
 
-      if (!alreadyExists) {
-        row.serials.push({ serialCode: serialToAdd, machineCode: machineToAdd })
-        row.qty = row.serials.length
-        calculateSaleRow(row)
+      if (alreadyExists) {
+        uiStore.showToast(`Duplicate Serial Number: "${serialToAdd}" is already entered!`, 'warning')
+        return
       }
+      row.serials.push({ serialCode: serialToAdd, machineCode: machineToAdd })
+      row.qty = row.serials.length
+      calculateSaleRow(row)
       uiStore.showToast(`Camera Scanned Unit: MC ${machineToAdd} / SN ${serialToAdd}`, 'success')
     }
     return
@@ -3601,6 +3608,13 @@ async function handleProcessSale(openWhatsAppAfterSave = false) {
   await autoEnsurePartyExists(posForm.value.customer)
   if (saleRows.value.length === 0) {
     uiStore.showModal('Validation Error', 'Please add at least one equipment item to the order.', 'warning')
+    return
+  }
+
+  // Validate duplicate Product Code / Serial Number across all rows before saving
+  const saleDupErr = findSaleDuplicateError()
+  if (saleDupErr) {
+    uiStore.showModal('Duplicate Entry Error', saleDupErr, 'warning')
     return
   }
 

@@ -40,6 +40,15 @@
           UNITS
         </button>
 
+        <!-- Principals (Jerry / HU / Principal-Wise Stock, Purchase & Sales) -->
+        <button
+          @click="activeSubNav = 'principals'"
+          class="subnav-item py-3 px-1 border-b-2 transition-colors whitespace-nowrap"
+          :class="activeSubNav === 'principals' ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400 font-black' : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'"
+        >
+          PRINCIPALS
+        </button>
+
         <!-- My Online Store -->
         <button
           @click="activeSubNav = 'store'"
@@ -52,6 +61,13 @@
 
       <!-- Right Utility Actions -->
       <div class="flex items-center gap-2">
+        <button
+          @click="openOtherCityStockModal()"
+          class="btn btn-xs bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/60 dark:hover:bg-sky-900/70 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-700 font-bold flex items-center gap-1 cursor-pointer"
+          title="Open separate window to check stock in another city (e.g. Peshawar, Lahore)"
+        >
+          <span>📍 Check Other City Stock</span>
+        </button>
         <button
           v-if="authStore.isSuperAdmin"
           @click="showTransferModal = true"
@@ -850,6 +866,50 @@
     </div>
 
     <!-- ── 6. MY ONLINE STORE WORKSPACE ───────────────────────────────────── -->
+    <!-- ── PRINCIPALS TAB (Principal-Wise Stock, Purchase & Sales Report) ── -->
+    <div v-else-if="activeSubNav === 'principals'" class="flex-1 overflow-y-auto p-6 space-y-6 bg-[#f8fafc] dark:bg-[#0f172a]">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-black text-slate-900 dark:text-white">Multiple Principals — Stock, Purchase &amp; Sales</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Principal-wise breakdown (e.g. Jerry, HU, and assigned suppliers/principals)</p>
+        </div>
+        <select
+          v-model="selectedPrincipalFilter"
+          class="bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-800 dark:text-white focus:border-indigo-500 focus:outline-none"
+        >
+          <option value="All">All Principals</option>
+          <option v-for="p in principalSummaryList" :key="p.name" :value="p.name">{{ p.name }}</option>
+        </select>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div
+          v-for="pr in filteredPrincipalSummaryList"
+          :key="pr.name"
+          class="bg-white dark:bg-[#1e2530] border border-slate-200 dark:border-slate-700/80 rounded-xl p-4 shadow-sm space-y-3"
+        >
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-black text-indigo-700 dark:text-indigo-300 uppercase tracking-wide">{{ pr.name }}</span>
+            <span class="badge badge-info text-[10px] font-mono font-bold">{{ pr.itemCount }} Items</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center text-xs">
+            <div class="bg-slate-50 dark:bg-slate-900/70 rounded-lg p-2 border border-slate-100 dark:border-slate-800">
+              <div class="text-[10px] text-slate-500 uppercase font-bold">Stock Qty</div>
+              <div class="font-mono font-black text-emerald-600 dark:text-emerald-400 text-sm">{{ pr.stockQty }}</div>
+            </div>
+            <div class="bg-slate-50 dark:bg-slate-900/70 rounded-lg p-2 border border-slate-100 dark:border-slate-800">
+              <div class="text-[10px] text-slate-500 uppercase font-bold">Purchases</div>
+              <div class="font-mono font-black text-sky-600 dark:text-sky-400 text-xs mt-0.5">PKR {{ pr.purchaseTotal.toLocaleString() }}</div>
+            </div>
+            <div class="bg-slate-50 dark:bg-slate-900/70 rounded-lg p-2 border border-slate-100 dark:border-slate-800">
+              <div class="text-[10px] text-slate-500 uppercase font-bold">Sales</div>
+              <div class="font-mono font-black text-amber-600 dark:text-amber-400 text-xs mt-0.5">PKR {{ pr.salesTotal.toLocaleString() }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div v-else-if="activeSubNav === 'store'" class="flex-1 overflow-y-auto p-6 space-y-6 bg-[#f8fafc] dark:bg-[#0f172a]">
       <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white dark:bg-[#1e2530] p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
         <div>
@@ -1322,6 +1382,75 @@
       </div>
     </div>
 
+    <!-- Separate Other-City Stock Lookup Window (Point 16) -->
+    <div v-if="showOtherCityStockModal" class="modal-backdrop z-[99999] flex items-center justify-center p-3" @click.self="showOtherCityStockModal = false">
+      <div class="modal-content bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden text-slate-800 dark:text-slate-100">
+        <div class="px-5 py-3.5 bg-slate-100 dark:bg-[#090d16] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-black uppercase tracking-wide text-slate-900 dark:text-white">📍 Other City Stock Lookup</span>
+            <span class="badge badge-info text-[10px] font-mono font-bold">READ-ONLY VIEW</span>
+          </div>
+          <button type="button" @click="showOtherCityStockModal = false" class="text-slate-400 hover:text-slate-700 dark:hover:text-white font-bold p-1 cursor-pointer">✕</button>
+        </div>
+
+        <div class="p-4 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-3 shrink-0">
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Select City:</label>
+            <select
+              v-model="otherCityTarget"
+              class="bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs font-bold text-sky-700 dark:text-sky-300 focus:border-sky-500 focus:outline-none cursor-pointer"
+            >
+              <option value="Peshawar">Peshawar</option>
+              <option value="Peshawar Workshop">Peshawar Workshop</option>
+              <option value="Lahore">Lahore</option>
+              <option value="Multan">Multan</option>
+              <option value="Islamabad">Islamabad</option>
+              <option value="Karachi">Karachi</option>
+            </select>
+          </div>
+          <input
+            v-model="otherCitySearch"
+            type="text"
+            placeholder="Search equipment or code in selected city..."
+            class="flex-1 min-w-[200px] bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:border-sky-500 focus:outline-none"
+          />
+          <span class="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">
+            {{ otherCityStockItems.length }} items in {{ otherCityTarget }}
+          </span>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-4 custom-scrollbar">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100 dark:bg-slate-950 text-slate-600 dark:text-slate-400 uppercase text-[10px] font-black border-b border-slate-200 dark:border-slate-800">
+                <th class="py-2 px-3">Equipment Name</th>
+                <th class="py-2 px-3">Code</th>
+                <th class="py-2 px-3">Principal</th>
+                <th class="py-2 px-3 text-center">Available in {{ otherCityTarget }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+              <tr v-for="item in otherCityStockItems" :key="item.id || item.sku" class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                <td class="py-2 px-3 font-bold text-slate-900 dark:text-white">{{ item.name }}</td>
+                <td class="py-2 px-3 font-mono text-slate-500">{{ item.sku }}</td>
+                <td class="py-2 px-3 text-indigo-600 dark:text-indigo-400 font-semibold">{{ item.principal || '—' }}</td>
+                <td class="py-2 px-3 text-center">
+                  <span class="badge badge-success font-mono font-bold text-[10px] px-2 py-0.5">{{ item.cityStock }} in Stock</span>
+                </td>
+              </tr>
+              <tr v-if="otherCityStockItems.length === 0">
+                <td colspan="4" class="py-8 text-center text-slate-400 italic">No available stock found in {{ otherCityTarget }}.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="px-5 py-3 bg-slate-100 dark:bg-[#090d16] border-t border-slate-200 dark:border-slate-800 flex justify-end shrink-0">
+          <button type="button" @click="showOtherCityStockModal = false" class="btn btn-secondary text-xs font-bold px-4 py-1.5 cursor-pointer">Close</button>
+        </div>
+      </div>
+    </div>
+
   </div>
 </template>
 
@@ -1747,6 +1876,74 @@ const allItemsList = computed(() => {
   }
 
   return Array.from(map.values())
+})
+
+const selectedPrincipalFilter = ref('All')
+const showOtherCityStockModal = ref(false)
+const otherCityTarget = ref('Peshawar')
+const otherCitySearch = ref('')
+
+function openOtherCityStockModal() {
+  const myCity = authStore.userBranch || 'Lahore'
+  otherCityTarget.value = myCity === 'Peshawar' ? 'Lahore' : 'Peshawar'
+  otherCitySearch.value = ''
+  showOtherCityStockModal.value = true
+}
+
+const otherCityStockItems = computed(() => {
+  const city = otherCityTarget.value || 'Peshawar'
+  const q = String(otherCitySearch.value || '').trim().toLowerCase()
+  return (dataStore.products || [])
+    .map(p => ({
+      ...p,
+      cityStock: dataStore.getProductBranchStock(p, city)
+    }))
+    .filter(p => p.cityStock > 0)
+    .filter(p => !q || (p.name && p.name.toLowerCase().includes(q)) || (p.sku && p.sku.toLowerCase().includes(q)))
+})
+
+const principalSummaryList = computed(() => {
+  const map = new Map()
+  const ensure = (name) => {
+    const clean = String(name || '').trim()
+    if (!clean) return null
+    const key = clean.toLowerCase()
+    if (!map.has(key)) {
+      map.set(key, { name: clean, itemCount: 0, stockQty: 0, purchaseTotal: 0, salesTotal: 0 })
+    }
+    return map.get(key)
+  }
+  ensure('Jerry')
+  ensure('HU')
+
+  ;(dataStore.products || []).forEach(p => {
+    const entry = ensure(p?.principal)
+    if (entry) {
+      entry.itemCount += 1
+      entry.stockQty += Number(dataStore.getProductBranchStock(p, dataStore.currentActiveBranch || 'All') || 0)
+    }
+  })
+  ;(dataStore.containers || []).forEach(c => {
+    const entry = ensure(c?.principal)
+    if (entry) {
+      entry.purchaseTotal += Number(c.totalCostValue || c.purchaseCost || 0)
+    }
+  })
+  ;(dataStore.salesInvoices || []).forEach(inv => {
+    ;(inv.items || []).forEach(it => {
+      const prod = (dataStore.products || []).find(p => p.id === it.productId || p.sku === it.sku || p.name === it.productName)
+      const entry = ensure(it.principal || inv.principal || prod?.principal)
+      if (entry) {
+        entry.salesTotal += Number(it.total || it.amount || (Number(it.qty || 0) * Number(it.unitPrice || 0)))
+      }
+    })
+  })
+  return Array.from(map.values())
+})
+
+const filteredPrincipalSummaryList = computed(() => {
+  if (selectedPrincipalFilter.value === 'All') return principalSummaryList.value
+  return principalSummaryList.value.filter(p => p.name === selectedPrincipalFilter.value)
 })
 
 const filteredItemList = computed(() => {

@@ -196,7 +196,7 @@
             @click="router.push('/purchasing'); uiStore.closeMobileSidebar()"
           >
             <span class="flex items-center gap-1 min-w-0 flex-1 truncate whitespace-nowrap text-left">
-              <span class="truncate">Purchase Bills & Hub</span>
+              <span class="truncate">Purchase List</span>
               <span class="badge badge-info text-[7.5px] py-0 px-1 font-mono shrink-0">BL</span>
             </span>
             <Plus :size="13" class="opacity-70 hover:opacity-100 cursor-pointer text-teal-400 p-0.5 rounded hover:bg-teal-950/60 shrink-0 ml-1" @click.stop.prevent="uiStore.openPurchaseModal()" title="Record Purchase Bill" />

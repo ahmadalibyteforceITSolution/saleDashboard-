@@ -20,6 +20,21 @@
         </div>
 
         <div class="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <!-- Optional Tax / HSN Toggle (OFF by default) -->
+          <button
+            type="button"
+            @click="showPurchaseTaxColumn = !showPurchaseTaxColumn"
+            :class="[
+              'px-2 py-1 rounded-lg border text-[10px] font-bold transition-colors cursor-pointer',
+              showPurchaseTaxColumn
+                ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-400 text-amber-700 dark:text-amber-300'
+                : 'bg-slate-200 dark:bg-slate-950 border-slate-300 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
+            ]"
+            title="Toggle optional Tax / HSN column (OFF by default)"
+          >
+            Tax/HSN: {{ showPurchaseTaxColumn ? 'ON' : 'OFF' }}
+          </button>
+
           <!-- Branch Selector (or Locked badge) -->
           <div class="flex items-center gap-1 bg-slate-200 dark:bg-slate-950 px-1.5 sm:px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-800 text-[10px] sm:text-xs">
             <span v-if="!authStore.isSuperAdmin" class="font-bold text-teal-600 dark:text-teal-400 flex items-center gap-0.5">
@@ -45,9 +60,9 @@
       <div class="px-3 sm:px-5 py-2.5 sm:py-3 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-2.5 sm:gap-3 text-xs shrink-0">
         
         <!-- Left Col: Supplier / Party Select with + Add Party Button Above -->
-        <div class="sm:col-span-2 md:col-span-4">
+        <div class="sm:col-span-2 md:col-span-3">
           <div class="flex items-center justify-between mb-1">
-            <label class="font-bold text-slate-700 dark:text-slate-300">Supplier / Exporter Party *</label>
+            <label class="font-bold text-slate-700 dark:text-slate-300">Supplier / Exporter *</label>
             <button
               type="button"
               @click="showAddSupplierModal = true"
@@ -64,7 +79,7 @@
               list="global-purchase-supplier-suggestions"
               @change="handlePurchaseSupplierChange"
               @blur="handlePurchaseSupplierChange"
-              placeholder="Type or select Supplier / Exporter Party..."
+              placeholder="Type or select Supplier / Exporter..."
               required
               autocomplete="off"
               class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-bold text-xs focus:border-teal-500 focus:outline-none min-h-[36px]"
@@ -77,8 +92,24 @@
           </div>
         </div>
 
+        <!-- Principal Col (e.g. Jerry, HU) -->
+        <div class="sm:col-span-1 md:col-span-2">
+          <label class="font-bold text-slate-700 dark:text-slate-300 mb-1 block">Principal (Jerry / HU)</label>
+          <input
+            v-model="form.principal"
+            type="text"
+            list="global-purchase-principal-suggestions"
+            placeholder="e.g. Jerry, HU..."
+            autocomplete="off"
+            class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-indigo-700 dark:text-indigo-300 font-bold text-xs focus:border-teal-500 focus:outline-none min-h-[36px]"
+          />
+          <datalist id="global-purchase-principal-suggestions">
+            <option v-for="pr in availablePrincipals" :key="pr" :value="pr">{{ pr }}</option>
+          </datalist>
+        </div>
+
         <!-- Middle Col: BL Number -->
-        <div class="sm:col-span-1 md:col-span-3">
+        <div class="sm:col-span-1 md:col-span-2">
           <label class="font-bold text-slate-700 dark:text-slate-300 mb-1 block">Bill / BL No *</label>
           <input
             v-model="form.blNumber"
@@ -216,7 +247,7 @@
                     <th class="py-2.5 px-2 w-[20%] text-center">SERIAL NUM & MACHINE CODE</th>
                     <th class="py-2.5 px-1.5 w-[8%] text-center">QTY</th>
                     <th class="py-2.5 px-2 w-[14%] text-center">PURCHASE PRICE (PKR)</th>
-                    <th class="py-2.5 px-1.5 w-[9%] text-center">TAX (%)</th>
+                    <th v-if="showPurchaseTaxColumn" class="py-2.5 px-1.5 w-[9%] text-center">TAX (%)</th>
                     <th class="py-2.5 px-2 w-[11%] text-right">AMOUNT (PKR)</th>
                     <th class="py-2.5 px-1 w-7 text-center"></th>
                   </tr>
@@ -455,8 +486,8 @@
                       />
                     </td>
 
-                    <!-- Column 6: TAX (%) -->
-                    <td class="py-2 px-1 text-center">
+                    <!-- Column 6: TAX (%) (OFF by default) -->
+                    <td v-if="showPurchaseTaxColumn" class="py-2 px-1 text-center">
                       <select
                         v-model.number="row.taxRate"
                         @change="calculateRow(row)"
@@ -613,8 +644,8 @@
                   <span class="font-mono text-slate-500 dark:text-slate-400 font-bold">+ PKR 0</span>
                 </div>
 
-                <!-- Total Tax Row -->
-                <div class="flex items-center justify-between text-xs py-1 border-b border-slate-200 dark:border-slate-800/80">
+                <!-- Total Tax Row (Only when Tax/HSN enabled or non-zero) -->
+                <div v-if="showPurchaseTaxColumn || computedTaxTotal > 0" class="flex items-center justify-between text-xs py-1 border-b border-slate-200 dark:border-slate-800/80">
                   <span class="text-slate-600 dark:text-slate-400">Total Tax / HSN</span>
                   <span class="font-mono text-amber-600 dark:text-amber-300 font-bold">+ PKR {{ computedTaxTotal.toLocaleString() }}</span>
                 </div>
@@ -1023,7 +1054,7 @@
                         <input
                           v-model="s.machineCode"
                           type="text"
-                          placeholder="e.g. WD-35"
+                          placeholder="Enter machine code..."
                           :class="[
                             'w-24 px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border font-mono font-bold text-xs focus:outline-none',
                             isPurchaseMachineDup(s.machineCode, sIdx)
@@ -1562,18 +1593,7 @@ const newProductObj = ref({
 
 function openAddProductModal(index = 0) {
   activeProductRowIndex.value = index
-  newProductObj.value = {
-    name: '',
-    category: '',
-    sku: `SKU-${Date.now().toString().slice(-4)}`,
-    costPrice: '',
-    sellingPrice: '',
-    stockQty: '',
-    minStock: '',
-    hsnCode: '',
-    barcode: ''
-  }
-  showAddProductModal.value = true
+  uiStore.openAddEquipmentModal()
 }
 
 function handleSaveNewProduct() {
@@ -1630,6 +1650,7 @@ const form = ref({
   invoiceNumber: '',
   blDate: new Date().toISOString().substring(0, 10),
   supplier: '',
+  principal: '',
   shipmentDetails: 'Vessel MAERSK 40ft HQ / Karachi Port',
   branch: 'Karachi',
   paymentTerms: 'Due on Receipt',
@@ -1809,6 +1830,7 @@ watch(() => uiStore.showGlobalPurchaseModal, (isOpen) => {
       form.value.invoiceNumber = edit.invoiceNumber || edit.invoiceNo || edit.purchaseInvoiceNo || ''
       form.value.blDate = edit.blDate || edit.arrivalDate || edit.receivingDate || new Date().toISOString().substring(0, 10)
       form.value.supplier = edit.supplierName || edit.supplier || edit.companyName || ''
+      form.value.principal = edit.principal || ''
       form.value.shipmentDetails = edit.shipmentDetails || 'Vessel MAERSK 40ft HQ / Karachi Port'
       form.value.branch = edit.branch || edit.destinationCity || authStore.userBranch || 'Karachi'
       form.value.paymentTerms = edit.paymentTerms || 'Due on Receipt'
@@ -1917,14 +1939,14 @@ watch(() => uiStore.showGlobalPurchaseModal, (isOpen) => {
               name: rawName,
               category: it.category || 'Ultrasound Machines',
               division: 'Medimage Services',
-              hsnCode: '9018.9000',
-              taxRatio: it.taxRate || 18,
+              hsnCode: '',
+              taxRatio: Number(it.taxRate ?? 0),
               allocationCity: form.value.branch || 'Peshawar',
               allocationCities: [form.value.branch || 'Peshawar'],
               storageBin: `BIN-${cleanSku}-01`,
-              costPrice: Number(it.costPrice || it.unitPrice || it.unitCost) || 100000,
-              purchasePrice: Number(it.costPrice || it.unitPrice || it.unitCost) || 100000,
-              sellingPrice: Number(it.salePrice || it.sellingPrice) || Math.round((Number(it.costPrice || it.unitPrice || 100000)) * 1.35),
+              costPrice: Number(it.costPrice || it.unitPrice || it.unitCost || 0),
+              purchasePrice: Number(it.costPrice || it.unitPrice || it.unitCost || 0),
+              sellingPrice: Number(it.salePrice || it.sellingPrice || 0),
               stockQty: Number(it.quantity || it.qty || 1),
               minStock: 2,
               image: 'https://images.unsplash.com/photo-1516549655169-df83a0774514?auto=format&fit=crop&w=300&q=80'
@@ -1933,7 +1955,7 @@ watch(() => uiStore.showGlobalPurchaseModal, (isOpen) => {
           }
 
           const qty = Number(it.quantity || it.qty || 1)
-          const unitPrice = Number(it.costPrice || it.unitPrice || it.unitCost || (prod ? (prod.costPrice || prod.purchasePrice) : 450000))
+          const unitPrice = Number(it.costPrice ?? it.unitPrice ?? it.unitCost ?? 0)
           
           let itemSerials = []
           if (it.serials && it.serials.length > 0) {
@@ -2642,7 +2664,7 @@ function parseCodeNumber(code) {
       pad: match[2].length
     }
   }
-  return { prefix: str ? (str + '-') : 'WD-', num: 1, pad: 2 }
+  return { prefix: str ? (str + '-') : '', num: 1, pad: 2 }
 }
 
 function calculateMachineCodeForIndex(index) {
@@ -2656,7 +2678,7 @@ const nextMachineCodePlaceholder = computed(() => {
   const row = activeSerialRow.value
   const currentCount = row?.serials?.length || 0
   const next = calculateMachineCodeForIndex(currentCount)
-  return next || 'e.g. WD-30'
+  return next || 'Enter machine code...'
 })
 
 function updateNextMachineCode() {
@@ -2975,6 +2997,15 @@ const isFullyPaidChecked = computed({
   }
 })
 
+const availablePrincipals = computed(() => {
+  const set = new Set(['Jerry', 'HU'])
+  ;(dataStore.products || []).forEach(p => { if (p?.principal) set.add(String(p.principal).trim()) })
+  ;(dataStore.containers || []).forEach(c => { if (c?.principal) set.add(String(c.principal).trim()) })
+  ;(dataStore.blList || []).forEach(b => { if (b?.principal) set.add(String(b.principal).trim()) })
+  return Array.from(set).filter(Boolean)
+})
+
+const showPurchaseTaxColumn = ref(false)
 const showExpensesModal = ref(false)
 const isSubmittingPurchase = ref(false)
 const purchaseTbodyRef = ref(null)
@@ -3234,13 +3265,13 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
           name: rawName,
           category: r.newPartCategory || 'Ultrasound Machines',
           division: 'Medimage Services',
-          hsnCode: '9018.9000',
-          taxRatio: r.taxRate || 18,
+          hsnCode: '',
+          taxRatio: Number(r.taxRate ?? 0),
           allocationCity: branchName,
           allocationCities: [branchName],
           storageBin: `BIN-${cleanSku.replace(/[^A-Z0-9]/gi, '')}-01`,
-          costPrice: Number(r.unitPrice) || 100000,
-          sellingPrice: Number(r.newPartSellingPrice) || (Number(r.unitPrice) * 1.35),
+          costPrice: Number(r.unitPrice || 0),
+          sellingPrice: Number(r.newPartSellingPrice || 0),
           stockQty: Number(r.qty),
           minStock: Number(r.newPartMinStock || 2),
           image: 'https://images.unsplash.com/photo-1516549655169-df83a0774514?auto=format&fit=crop&w=300&q=80'
@@ -3271,13 +3302,13 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
                 name: r.productSearchText || r.productName || 'Equipment Item',
                 category: 'Ultrasound Machines',
                 division: 'Medimage Services',
-                hsnCode: '9018.9000',
-                taxRatio: r.taxRate || 18,
+                hsnCode: '',
+                taxRatio: Number(r.taxRate ?? 0),
                 allocationCity: branchName,
                 allocationCities: [branchName],
                 storageBin: `BIN-${cleanSku}-01`,
-                costPrice: Number(r.unitPrice) || 100000,
-                sellingPrice: Number(r.newPartSellingPrice) || (Number(r.unitPrice) * 1.35),
+                costPrice: Number(r.unitPrice || 0),
+                sellingPrice: Number(r.newPartSellingPrice || 0),
                 stockQty: Number(r.qty),
                 minStock: 2,
                 image: 'https://images.unsplash.com/photo-1516549655169-df83a0774514?auto=format&fit=crop&w=300&q=80'
@@ -3342,10 +3373,11 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
           blNumber: blNo,
           containerNo: blNo,
           supplierName: partyName,
+          principal: (form.value.principal || '').trim(),
           assignedCustomer: rowCustomer || '',
           costPrice: Number(r.unitPrice),
           paymentStatus: form.value.paidAmount >= computedGrandTotal.value ? 'Paid' : 'Pending',
-          hsnCode: targetProduct.hsnCode || '9018.9000',
+          hsnCode: targetProduct.hsnCode || '',
           taxRatio: r.taxRate !== undefined && r.taxRate !== null && r.taxRate !== '' ? Number(r.taxRate) : 0,
           salePrice: targetProduct.sellingPrice || 0
         }
@@ -3404,6 +3436,7 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
           supplier: partyName,
           supplierName: partyName,
           companyName: partyName,
+          principal: (form.value.principal || '').trim(),
           customer: primaryCustomer,
           customerName: primaryCustomer,
           customers: headerCustomers,
@@ -3466,6 +3499,7 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
       blDate: blDate,
       companyName: partyName,
       supplierName: partyName,
+      principal: (form.value.principal || '').trim(),
       customer: primaryCustomer,
       customerName: primaryCustomer,
       customers: headerCustomers,
@@ -3531,6 +3565,7 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
     await dataStore.createPurchaseOrder({
       poNumber: resolvedPoNumber,
       supplier: partyName,
+      principal: (form.value.principal || '').trim(),
       allocationCity: branchName,
       branch: branchName,
       blNumber: blNo,
