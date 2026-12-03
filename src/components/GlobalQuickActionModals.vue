@@ -56,9 +56,10 @@
               <input
                 v-model="dcForm.customer"
                 type="text"
-                @focus="isDcBlDropdownOpen = false"
-                @click="isDcBlDropdownOpen = false"
-                @input="onDcCustomerInput"
+                @focus="isDcBlDropdownOpen = false; dcCustHighlight = 0"
+                @click="isDcBlDropdownOpen = false; dcCustHighlight = 0"
+                @input="onDcCustomerInput(); dcCustHighlight = 0"
+                @keydown="handleQuickDropdownKeydown($event, isDcCustomerDropdownOpen, filteredDcCustomers, dcCustHighlight, v => (dcCustHighlight = v), 'dc-cust', item => selectDcCustomer(item), () => (isDcCustomerDropdownOpen = false))"
                 placeholder="Type or select Customer / Consignee Party..."
                 autocomplete="off"
                 required
@@ -75,9 +76,16 @@
               class="absolute left-0 top-full mt-1.5 z-[999999] bg-white dark:bg-[#0f172a] border-2 border-teal-500 rounded-xl shadow-2xl max-h-56 overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800 w-full"
               style="box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); z-index: 999999 !important;"
             >
-              <div v-for="c in filteredDcCustomers" :key="c._id||c.name"
+              <div v-for="(c, optIdx) in filteredDcCustomers" :key="c._id||c.name"
+                :data-qa-opt="`dc-cust-${optIdx}`"
+                @mouseenter="dcCustHighlight = optIdx"
                 @mousedown.prevent="selectDcCustomer(c)"
-                class="p-2.5 bg-white hover:bg-teal-50 dark:bg-[#0f172a] dark:hover:bg-teal-950/60 cursor-pointer transition-colors flex items-center justify-between gap-2 text-xs">
+                :class="[
+                  'p-2.5 cursor-pointer transition-colors flex items-center justify-between gap-2 text-xs',
+                  dcCustHighlight === optIdx
+                    ? 'bg-teal-100/90 dark:bg-teal-900/60 ring-1 ring-inset ring-teal-500'
+                    : 'bg-white hover:bg-teal-50 dark:bg-[#0f172a] dark:hover:bg-teal-950/60'
+                ]">
                 <div class="min-w-0">
                   <div class="font-bold text-slate-900 dark:text-white truncate">{{ c.name }}</div>
                   <div v-if="c.phone||c.city||c.branch" class="text-[10px] text-slate-500 dark:text-slate-400 truncate">{{ c.phone || c.category || 'REGULAR' }}{{ (c.branch || c.city) ? ' · ' + (c.branch || c.city) : '' }}</div>
@@ -221,9 +229,10 @@
                               <input
                                 v-model="row.itemDescription"
                                 type="text"
-                                @focus="isDcCustomerDropdownOpen = false; isDcBlDropdownOpen = false"
-                                @click="isDcCustomerDropdownOpen = false; isDcBlDropdownOpen = false"
-                                @input="onDcProductInput(row, idx)"
+                                @focus="isDcCustomerDropdownOpen = false; isDcBlDropdownOpen = false; dcProdHighlight = 0"
+                                @click="isDcCustomerDropdownOpen = false; isDcBlDropdownOpen = false; dcProdHighlight = 0"
+                                @input="onDcProductInput(row, idx); dcProdHighlight = 0"
+                                @keydown="handleQuickDropdownKeydown($event, activeDcComboboxIndex === idx, getFilteredDcProducts(row.itemDescription), dcProdHighlight, v => (dcProdHighlight = v), 'dc-prod', item => onSelectDcProductItem(row, item), () => (activeDcComboboxIndex = null))"
                                 placeholder="Search equipment catalog or type name..."
                                 autocomplete="off"
                                 style="border: none !important; outline: none !important; box-shadow: none !important; background: transparent !important; padding: 0 !important; min-height: auto !important; height: auto !important; font-size: 12px !important;"
@@ -253,10 +262,17 @@
                               style="box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); z-index: 999999 !important;"
                             >
                               <div
-                                v-for="p in getFilteredDcProducts(row.itemDescription)"
+                                v-for="(p, optIdx) in getFilteredDcProducts(row.itemDescription)"
                                 :key="p.id"
+                                :data-qa-opt="`dc-prod-${optIdx}`"
+                                @mouseenter="dcProdHighlight = optIdx"
                                 @mousedown.prevent="onSelectDcProductItem(row, p)"
-                                class="p-2.5 bg-white hover:bg-teal-50 dark:bg-[#0f172a] dark:hover:bg-teal-950/60 cursor-pointer transition-colors flex items-center justify-between gap-2"
+                                :class="[
+                                  'p-2.5 cursor-pointer transition-colors flex items-center justify-between gap-2',
+                                  dcProdHighlight === optIdx
+                                    ? 'bg-teal-100/90 dark:bg-teal-900/60 ring-1 ring-inset ring-teal-500'
+                                    : 'bg-white hover:bg-teal-50 dark:bg-[#0f172a] dark:hover:bg-teal-950/60'
+                                ]"
                               >
                                 <div class="min-w-0 flex-1">
                                   <div class="font-bold text-slate-900 dark:text-white text-xs truncate">{{ p.name }}</div>
@@ -671,9 +687,10 @@
               <input
                 v-model="saleReturnForm.customer"
                 type="text"
-                @focus="isSrInvoiceDropdownOpen = false; isSrBlDropdownOpen = false"
-                @click="isSrInvoiceDropdownOpen = false; isSrBlDropdownOpen = false"
-                @input="isSrCustomerDropdownOpen = Boolean((saleReturnForm.customer || '').trim()); isSrInvoiceDropdownOpen = false; isSrBlDropdownOpen = false; onSaleReturnCustomerChange()"
+                @focus="isSrInvoiceDropdownOpen = false; isSrBlDropdownOpen = false; srCustHighlight = 0"
+                @click="isSrInvoiceDropdownOpen = false; isSrBlDropdownOpen = false; srCustHighlight = 0"
+                @input="isSrCustomerDropdownOpen = Boolean((saleReturnForm.customer || '').trim()); srCustHighlight = 0; isSrInvoiceDropdownOpen = false; isSrBlDropdownOpen = false; onSaleReturnCustomerChange()"
+                @keydown="handleQuickDropdownKeydown($event, isSrCustomerDropdownOpen, filteredSrCustomers, srCustHighlight, v => (srCustHighlight = v), 'sr-cust', item => { saleReturnForm.customer = item.name; onSaleReturnCustomerChange(); isSrCustomerDropdownOpen = false }, () => (isSrCustomerDropdownOpen = false))"
                 @change="onSaleReturnCustomerChange"
                 placeholder="Type or select customer..."
                 autocomplete="off"
@@ -691,9 +708,16 @@
               class="absolute left-0 top-full mt-1.5 z-[999999] bg-white dark:bg-[#0f172a] border-2 border-amber-500 rounded-xl shadow-2xl max-h-56 overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800 w-full"
               style="box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); z-index: 999999 !important;"
             >
-              <div v-for="c in filteredSrCustomers" :key="c._id||c.name"
+              <div v-for="(c, optIdx) in filteredSrCustomers" :key="c._id||c.name"
+                :data-qa-opt="`sr-cust-${optIdx}`"
+                @mouseenter="srCustHighlight = optIdx"
                 @mousedown.prevent="saleReturnForm.customer=c.name;onSaleReturnCustomerChange();isSrCustomerDropdownOpen=false"
-                class="p-2.5 bg-white hover:bg-amber-50 dark:bg-[#0f172a] dark:hover:bg-amber-950/60 cursor-pointer transition-colors flex items-center justify-between gap-2 text-xs">
+                :class="[
+                  'p-2.5 cursor-pointer transition-colors flex items-center justify-between gap-2 text-xs',
+                  srCustHighlight === optIdx
+                    ? 'bg-amber-100/90 dark:bg-amber-900/60 ring-1 ring-inset ring-amber-500'
+                    : 'bg-white hover:bg-amber-50 dark:bg-[#0f172a] dark:hover:bg-amber-950/60'
+                ]">
                 <div class="min-w-0">
                   <div class="font-bold text-slate-900 dark:text-white truncate">{{ c.name }}</div>
                   <div v-if="c.phone||c.city" class="text-[10px] text-slate-500 dark:text-slate-400 truncate">{{ c.phone }}{{ c.city ? ' · '+c.city : '' }}</div>
@@ -1138,9 +1162,10 @@
               <input
                 v-model="purchaseReturnForm.supplier"
                 type="text"
-                @focus="isPrBlDropdownOpen = false"
-                @click="isPrBlDropdownOpen = false"
-                @input="isPrSupplierDropdownOpen = Boolean((purchaseReturnForm.supplier || '').trim()); isPrBlDropdownOpen = false; onPurchaseReturnSupplierChange()"
+                @focus="isPrBlDropdownOpen = false; prSuppHighlight = 0"
+                @click="isPrBlDropdownOpen = false; prSuppHighlight = 0"
+                @input="isPrSupplierDropdownOpen = Boolean((purchaseReturnForm.supplier || '').trim()); prSuppHighlight = 0; isPrBlDropdownOpen = false; onPurchaseReturnSupplierChange()"
+                @keydown="handleQuickDropdownKeydown($event, isPrSupplierDropdownOpen, filteredPurchaseReturnSuppliers, prSuppHighlight, v => (prSuppHighlight = v), 'pr-supp', item => { purchaseReturnForm.supplier = (item.name || item); onPurchaseReturnSupplierChange(); isPrSupplierDropdownOpen = false }, () => (isPrSupplierDropdownOpen = false))"
                 @change="onPurchaseReturnSupplierChange"
                 placeholder="Type or select supplier/party..."
                 autocomplete="off"
@@ -1158,9 +1183,16 @@
               class="absolute left-0 top-full mt-1.5 z-[999999] bg-white dark:bg-[#0f172a] border-2 border-cyan-500 rounded-xl shadow-2xl max-h-56 overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800 w-full"
               style="box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); z-index: 999999 !important;"
             >
-              <div v-for="s in filteredPurchaseReturnSuppliers" :key="s._id||s.name||s"
+              <div v-for="(s, optIdx) in filteredPurchaseReturnSuppliers" :key="s._id||s.name||s"
+                :data-qa-opt="`pr-supp-${optIdx}`"
+                @mouseenter="prSuppHighlight = optIdx"
                 @mousedown.prevent="purchaseReturnForm.supplier=(s.name||s);onPurchaseReturnSupplierChange();isPrSupplierDropdownOpen=false"
-                class="p-2.5 bg-white hover:bg-cyan-50 dark:bg-[#0f172a] dark:hover:bg-cyan-950/60 cursor-pointer transition-colors flex items-center justify-between gap-2 text-xs">
+                :class="[
+                  'p-2.5 cursor-pointer transition-colors flex items-center justify-between gap-2 text-xs',
+                  prSuppHighlight === optIdx
+                    ? 'bg-cyan-100/90 dark:bg-cyan-900/60 ring-1 ring-inset ring-cyan-500'
+                    : 'bg-white hover:bg-cyan-50 dark:bg-[#0f172a] dark:hover:bg-cyan-950/60'
+                ]">
                 <div class="min-w-0">
                   <div class="font-bold text-slate-900 dark:text-white truncate">{{ s.name || s }}</div>
                   <div v-if="s.phone||s.city" class="text-[10px] text-slate-500 dark:text-slate-400 truncate">{{ s.phone }}{{ s.city ? ' · '+s.city : '' }}</div>
@@ -1284,9 +1316,10 @@
                               <input
                                 v-model="row.itemDescription"
                                 type="text"
-                                @focus="activePrComboboxIndex = (row.itemDescription || '').trim() ? idx : null"
-                                @click="activePrComboboxIndex = (row.itemDescription || '').trim() ? idx : null"
-                                @input="activePrComboboxIndex = (row.itemDescription || '').trim() ? idx : null"
+                                @focus="activePrComboboxIndex = (row.itemDescription || '').trim() ? idx : null; prProdHighlight = 0"
+                                @click="activePrComboboxIndex = (row.itemDescription || '').trim() ? idx : null; prProdHighlight = 0"
+                                @input="activePrComboboxIndex = (row.itemDescription || '').trim() ? idx : null; prProdHighlight = 0"
+                                @keydown="handleQuickDropdownKeydown($event, activePrComboboxIndex === idx && (row.itemDescription || '').trim().length > 0, getFilteredDcProducts(row.itemDescription), prProdHighlight, v => (prProdHighlight = v), 'pr-prod', item => onSelectPurchaseReturnProductItem(row, item), () => (activePrComboboxIndex = null))"
                                 placeholder="Search equipment or type name..."
                                 autocomplete="off"
                                 style="border: none !important; outline: none !important; box-shadow: none !important; background: transparent !important; padding: 0 !important; min-height: auto !important; height: auto !important; font-size: 12px !important;"
@@ -1314,10 +1347,17 @@
                               style="box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); z-index: 999999 !important;"
                             >
                               <div
-                                v-for="p in getFilteredDcProducts(row.itemDescription)"
+                                v-for="(p, optIdx) in getFilteredDcProducts(row.itemDescription)"
                                 :key="p.id"
+                                :data-qa-opt="`pr-prod-${optIdx}`"
+                                @mouseenter="prProdHighlight = optIdx"
                                 @click="onSelectPurchaseReturnProductItem(row, p)"
-                                class="p-2.5 bg-white hover:bg-cyan-50 dark:bg-[#0f172a] dark:hover:bg-cyan-950/60 cursor-pointer transition-colors flex items-center justify-between gap-2"
+                                :class="[
+                                  'p-2.5 cursor-pointer transition-colors flex items-center justify-between gap-2',
+                                  prProdHighlight === optIdx
+                                    ? 'bg-cyan-100/90 dark:bg-cyan-900/60 ring-1 ring-inset ring-cyan-500'
+                                    : 'bg-white hover:bg-cyan-50 dark:bg-[#0f172a] dark:hover:bg-cyan-950/60'
+                                ]"
                               >
                                 <div class="min-w-0 flex-1">
                                   <div class="font-bold text-slate-900 dark:text-white text-xs truncate">{{ p.name }}</div>
@@ -1878,6 +1918,49 @@ const uiStore = useUiStore()
 const dataStore = useDataStore()
 const authStore = useAuthStore()
 
+const dcCustHighlight = ref(0)
+const dcProdHighlight = ref(0)
+const srCustHighlight = ref(0)
+const prSuppHighlight = ref(0)
+const prProdHighlight = ref(0)
+
+function handleQuickDropdownKeydown(e, isOpen, list, curIdx, setIdx, keyPrefix, onPick, onClose) {
+  if (!isOpen) return
+  const arr = Array.isArray(list) ? list : []
+  if (e.key === 'ArrowDown') {
+    e.preventDefault()
+    e.stopPropagation()
+    if (arr.length === 0) return
+    const next = (curIdx + 1) % arr.length
+    setIdx(next)
+    setTimeout(() => {
+      const el = document.querySelector(`[data-qa-opt="${keyPrefix}-${next}"]`)
+      if (el) el.scrollIntoView({ block: 'nearest' })
+    }, 0)
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault()
+    e.stopPropagation()
+    if (arr.length === 0) return
+    const next = (curIdx - 1 + arr.length) % arr.length
+    setIdx(next)
+    setTimeout(() => {
+      const el = document.querySelector(`[data-qa-opt="${keyPrefix}-${next}"]`)
+      if (el) el.scrollIntoView({ block: 'nearest' })
+    }, 0)
+  } else if (e.key === 'Enter') {
+    if (arr.length > 0) {
+      e.preventDefault()
+      e.stopPropagation()
+      const picked = arr[curIdx] || arr[0]
+      if (picked) onPick(picked)
+    }
+  } else if (e.key === 'Escape') {
+    e.preventDefault()
+    e.stopPropagation()
+    onClose()
+  }
+}
+
 function handleQuickModalTableArrowNav(e) {
   if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
   const target = e.target
@@ -1886,16 +1969,18 @@ function handleQuickModalTableArrowNav(e) {
   const tr = target.closest('tr')
   const tbody = target.closest('tbody')
   if (!td || !tr || !tbody) return
-  const visibleRows = Array.from(tbody.querySelectorAll('tr')).filter(r => r.style.display !== 'none')
+  const visibleRows = Array.from(tbody.querySelectorAll(':scope > tr')).filter(r => r.style.display !== 'none')
   const rowIdx = visibleRows.indexOf(tr)
   const nextRow = e.key === 'ArrowDown' ? visibleRows[rowIdx + 1] : visibleRows[rowIdx - 1]
   if (!nextRow) return
   const colIdx = Array.from(tr.children).indexOf(td)
   const targetCell = nextRow.children[colIdx]
-  const nextInput = targetCell ? targetCell.querySelector('input:not([disabled]):not([readonly])') : null
+  const nextInput = (targetCell && targetCell.querySelector('input:not([disabled]):not([readonly])')) ||
+    nextRow.querySelector('input:not([disabled]):not([readonly])')
   if (nextInput) {
     e.preventDefault()
     nextInput.focus()
+    nextInput.scrollIntoView({ block: 'nearest' })
     if (typeof nextInput.select === 'function') nextInput.select()
   }
 }
