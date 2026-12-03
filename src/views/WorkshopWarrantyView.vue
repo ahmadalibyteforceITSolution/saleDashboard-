@@ -2028,7 +2028,7 @@
                       <th style="width: 45px; text-align: center; padding: 0.6rem 0.3rem;">Action</th>
                     </tr>
                   </thead>
-                  <tbody @keydown="handleWorkshopTableArrowNav">
+                  <tbody ref="workshopJobPartsTbodyRef" @keydown="handleWorkshopTableArrowNav">
                     <tr
                       v-for="(p, pIdx) in (newJobForm.partsUsed || [])"
                       :key="pIdx"
@@ -2216,6 +2216,22 @@
                   >
                     <Plus :size="12" />
                     <span>ADD ROW</span>
+                  </button>
+                  <button
+                    type="button"
+                    @mousedown.prevent="navigateWorkshopRow(workshopJobPartsTbodyRef, -1)"
+                    class="btn btn-xs bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold border border-slate-300 dark:border-slate-700 flex items-center gap-1 cursor-pointer px-2.5 py-1.5 rounded-lg"
+                    title="Move to Previous Row (Up Arrow ↑)"
+                  >
+                    <span>↑</span>
+                  </button>
+                  <button
+                    type="button"
+                    @mousedown.prevent="navigateWorkshopRow(workshopJobPartsTbodyRef, 1)"
+                    class="btn btn-xs bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold border border-slate-300 dark:border-slate-700 flex items-center gap-1 cursor-pointer px-2.5 py-1.5 rounded-lg"
+                    title="Move to Next Row (Down Arrow ↓)"
+                  >
+                    <span>↓</span>
                   </button>
                 </div>
                 <div class="text-[11px] text-slate-500 flex items-center gap-3">
@@ -4513,7 +4529,7 @@
                       <th style="width: 45px; text-align: center; padding: 0.6rem 0.3rem;">Action</th>
                     </tr>
                   </thead>
-                  <tbody @keydown="handleWorkshopTableArrowNav" class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-[#0f172a]">
+                  <tbody ref="workshopInvoicePartsTbodyRef" @keydown="handleWorkshopTableArrowNav" class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-[#0f172a]">
                     <tr
                       v-for="(row, index) in invoiceForm.parts"
                       :key="index"
@@ -4700,6 +4716,22 @@
                   >
                     <Plus :size="13" />
                     <span>ADD ROW</span>
+                  </button>
+                  <button
+                    type="button"
+                    @mousedown.prevent="navigateWorkshopRow(workshopInvoicePartsTbodyRef, -1)"
+                    class="btn btn-xs bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold border border-slate-300 dark:border-slate-700 flex items-center gap-1 cursor-pointer px-2.5 py-1.5 rounded-lg"
+                    title="Move to Previous Row (Up Arrow ↑)"
+                  >
+                    <span>↑</span>
+                  </button>
+                  <button
+                    type="button"
+                    @mousedown.prevent="navigateWorkshopRow(workshopInvoicePartsTbodyRef, 1)"
+                    class="btn btn-xs bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold border border-slate-300 dark:border-slate-700 flex items-center gap-1 cursor-pointer px-2.5 py-1.5 rounded-lg"
+                    title="Move to Next Row (Down Arrow ↓)"
+                  >
+                    <span>↓</span>
                   </button>
                 </div>
 
@@ -8273,6 +8305,31 @@ function exportJobCardsExcel() {
   exportXLSX(rows, `Workshop_Job_Cards_${new Date().toISOString().substring(0, 10)}.xlsx`)
 }
 
+const workshopJobPartsTbodyRef = ref(null)
+const workshopInvoicePartsTbodyRef = ref(null)
+
+function navigateWorkshopRow(tbody, delta) {
+  if (!tbody) return
+  const visibleRows = Array.from(tbody.querySelectorAll(':scope > tr')).filter(r => r.style.display !== 'none')
+  if (visibleRows.length === 0) return
+  const activeEl = document.activeElement
+  const currentTr = activeEl && tbody.contains(activeEl) ? activeEl.closest('tr') : null
+  const currentTd = activeEl && tbody.contains(activeEl) ? activeEl.closest('td') : null
+  const curIdx = currentTr ? visibleRows.indexOf(currentTr) : (delta > 0 ? -1 : visibleRows.length)
+  const targetIdx = Math.max(0, Math.min(visibleRows.length - 1, curIdx + delta))
+  const nextRow = visibleRows[targetIdx]
+  if (!nextRow) return
+  const colIdx = currentTr && currentTd ? Array.from(currentTr.children).indexOf(currentTd) : -1
+  const targetCell = colIdx >= 0 ? nextRow.children[colIdx] : null
+  const nextInput = (targetCell && targetCell.querySelector('input:not([disabled]):not([readonly])')) ||
+    nextRow.querySelector('input:not([disabled]):not([readonly])')
+  if (nextInput) {
+    nextInput.focus()
+    nextInput.scrollIntoView({ block: 'nearest' })
+    if (typeof nextInput.select === 'function') nextInput.select()
+  }
+}
+
 function handleWorkshopTableArrowNav(e) {
   if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
   const target = e.target
@@ -8281,16 +8338,18 @@ function handleWorkshopTableArrowNav(e) {
   const tr = target.closest('tr')
   const tbody = target.closest('tbody')
   if (!td || !tr || !tbody) return
-  const visibleRows = Array.from(tbody.querySelectorAll('tr')).filter(r => r.style.display !== 'none')
+  const visibleRows = Array.from(tbody.querySelectorAll(':scope > tr')).filter(r => r.style.display !== 'none')
   const rowIdx = visibleRows.indexOf(tr)
   const nextRow = e.key === 'ArrowDown' ? visibleRows[rowIdx + 1] : visibleRows[rowIdx - 1]
   if (!nextRow) return
   const colIdx = Array.from(tr.children).indexOf(td)
   const targetCell = nextRow.children[colIdx]
-  const nextInput = targetCell ? targetCell.querySelector('input:not([disabled]):not([readonly])') : null
+  const nextInput = (targetCell && targetCell.querySelector('input:not([disabled]):not([readonly])')) ||
+    nextRow.querySelector('input:not([disabled]):not([readonly])')
   if (nextInput) {
     e.preventDefault()
     nextInput.focus()
+    nextInput.scrollIntoView({ block: 'nearest' })
     if (typeof nextInput.select === 'function') nextInput.select()
   }
 }

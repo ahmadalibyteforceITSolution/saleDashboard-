@@ -392,7 +392,7 @@
                     <th class="py-2.5 px-1 w-7 text-center"></th>
                   </tr>
                 </thead>
-                <tbody @keydown="handleSaleTableArrowNav" class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-[#0f172a]">
+                <tbody ref="saleTbodyRef" @keydown="handleSaleTableArrowNav" class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-[#0f172a]">
                   <tr
                     v-for="(row, index) in saleRows"
                     :key="row.id"
@@ -637,14 +637,32 @@
 
             <!-- Table Footer: Add Row Button and Subtotal -->
             <div class="p-3 bg-slate-50 dark:bg-slate-950 flex items-center justify-between border-t border-slate-200 dark:border-slate-800">
-              <button
-                type="button"
-                @click="addSaleRow"
-                class="btn btn-xs bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-emerald-700 dark:text-emerald-300 font-bold border border-slate-300 dark:border-slate-700 flex items-center gap-1 cursor-pointer px-3 py-1.5 rounded-lg"
-              >
-                <Plus :size="13" />
-                <span>ADD ROW</span>
-              </button>
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  @click="addSaleRow"
+                  class="btn btn-xs bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-emerald-700 dark:text-emerald-300 font-bold border border-slate-300 dark:border-slate-700 flex items-center gap-1 cursor-pointer px-3 py-1.5 rounded-lg"
+                >
+                  <Plus :size="13" />
+                  <span>ADD ROW</span>
+                </button>
+                <button
+                  type="button"
+                  @mousedown.prevent="navigateSaleRow(-1)"
+                  class="btn btn-xs bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold border border-slate-300 dark:border-slate-700 flex items-center gap-1 cursor-pointer px-2.5 py-1.5 rounded-lg"
+                  title="Move to Previous Row (Up Arrow ↑)"
+                >
+                  <span>↑</span>
+                </button>
+                <button
+                  type="button"
+                  @mousedown.prevent="navigateSaleRow(1)"
+                  class="btn btn-xs bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold border border-slate-300 dark:border-slate-700 flex items-center gap-1 cursor-pointer px-2.5 py-1.5 rounded-lg"
+                  title="Move to Next Row (Down Arrow ↓)"
+                >
+                  <span>↓</span>
+                </button>
+              </div>
 
               <div class="flex items-center gap-4 text-xs font-bold">
                 <span class="text-slate-600 dark:text-slate-400 uppercase tracking-wider">TOTAL UNITS: {{ totalSaleUnits }}</span>
@@ -3373,6 +3391,30 @@ const calculatedFinalBalance = computed(() => {
 })
 
 const isSubmittingSale = ref(false)
+const saleTbodyRef = ref(null)
+
+function navigateSaleRow(delta) {
+  const tbody = saleTbodyRef.value
+  if (!tbody) return
+  const visibleRows = Array.from(tbody.querySelectorAll(':scope > tr')).filter(r => r.style.display !== 'none')
+  if (visibleRows.length === 0) return
+  const activeEl = document.activeElement
+  const currentTr = activeEl && tbody.contains(activeEl) ? activeEl.closest('tr') : null
+  const currentTd = activeEl && tbody.contains(activeEl) ? activeEl.closest('td') : null
+  const curIdx = currentTr ? visibleRows.indexOf(currentTr) : (delta > 0 ? -1 : visibleRows.length)
+  const targetIdx = Math.max(0, Math.min(visibleRows.length - 1, curIdx + delta))
+  const nextRow = visibleRows[targetIdx]
+  if (!nextRow) return
+  const colIdx = currentTr && currentTd ? Array.from(currentTr.children).indexOf(currentTd) : -1
+  const targetCell = colIdx >= 0 ? nextRow.children[colIdx] : null
+  const nextInput = (targetCell && targetCell.querySelector('input:not([disabled]):not([readonly])')) ||
+    nextRow.querySelector('input:not([disabled]):not([readonly])')
+  if (nextInput) {
+    nextInput.focus()
+    nextInput.scrollIntoView({ block: 'nearest' })
+    if (typeof nextInput.select === 'function') nextInput.select()
+  }
+}
 
 function handleSaleTableArrowNav(e) {
   if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
@@ -3382,16 +3424,18 @@ function handleSaleTableArrowNav(e) {
   const tr = target.closest('tr')
   const tbody = target.closest('tbody')
   if (!td || !tr || !tbody) return
-  const visibleRows = Array.from(tbody.querySelectorAll('tr')).filter(r => r.style.display !== 'none')
+  const visibleRows = Array.from(tbody.querySelectorAll(':scope > tr')).filter(r => r.style.display !== 'none')
   const rowIdx = visibleRows.indexOf(tr)
   const nextRow = e.key === 'ArrowDown' ? visibleRows[rowIdx + 1] : visibleRows[rowIdx - 1]
   if (!nextRow) return
   const colIdx = Array.from(tr.children).indexOf(td)
   const targetCell = nextRow.children[colIdx]
-  const nextInput = targetCell ? targetCell.querySelector('input:not([disabled]):not([readonly])') : null
+  const nextInput = (targetCell && targetCell.querySelector('input:not([disabled]):not([readonly])')) ||
+    nextRow.querySelector('input:not([disabled]):not([readonly])')
   if (nextInput) {
     e.preventDefault()
     nextInput.focus()
+    nextInput.scrollIntoView({ block: 'nearest' })
     if (typeof nextInput.select === 'function') nextInput.select()
   }
 }
