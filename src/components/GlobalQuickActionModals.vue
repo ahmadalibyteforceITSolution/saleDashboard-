@@ -689,6 +689,7 @@
                 type="text"
                 @focus="isSrInvoiceDropdownOpen = false; isSrBlDropdownOpen = false; srCustHighlight = 0"
                 @click="isSrInvoiceDropdownOpen = false; isSrBlDropdownOpen = false; srCustHighlight = 0"
+                @blur="isSrCustomerDropdownOpen = false"
                 @input="isSrCustomerDropdownOpen = Boolean((saleReturnForm.customer || '').trim()); srCustHighlight = 0; isSrInvoiceDropdownOpen = false; isSrBlDropdownOpen = false; onSaleReturnCustomerChange()"
                 @keydown="handleQuickDropdownKeydown($event, isSrCustomerDropdownOpen, filteredSrCustomers, srCustHighlight, v => (srCustHighlight = v), 'sr-cust', item => { saleReturnForm.customer = item.name; onSaleReturnCustomerChange(); isSrCustomerDropdownOpen = false }, () => (isSrCustomerDropdownOpen = false))"
                 @change="onSaleReturnCustomerChange"
@@ -749,9 +750,11 @@
               <input
                 v-model="saleReturnForm.invoiceNo"
                 type="text"
-                @focus="isSrCustomerDropdownOpen=false;isSrBlDropdownOpen=false"
-                @click="isSrCustomerDropdownOpen=false;isSrBlDropdownOpen=false"
-                @input="isSrInvoiceDropdownOpen=Boolean((saleReturnForm.invoiceNo || '').trim()); onSaleReturnInvoiceChange()"
+                @focus="isSrCustomerDropdownOpen=false;isSrBlDropdownOpen=false;srInvHighlight=0"
+                @click="isSrCustomerDropdownOpen=false;isSrBlDropdownOpen=false;srInvHighlight=0"
+                @blur="isSrInvoiceDropdownOpen=false"
+                @input="isSrInvoiceDropdownOpen=Boolean((saleReturnForm.invoiceNo || '').trim()); srInvHighlight=0; onSaleReturnInvoiceChange()"
+                @keydown="handleQuickDropdownKeydown($event, isSrInvoiceDropdownOpen, filteredSrInvoices, srInvHighlight, v => (srInvHighlight = v), 'sr-inv', item => { saleReturnForm.invoiceNo = item.invoiceNo; onSaleReturnInvoiceChange(); isSrInvoiceDropdownOpen = false }, () => (isSrInvoiceDropdownOpen = false))"
                 @change="onSaleReturnInvoiceChange"
                 placeholder="Search invoice..."
                 autocomplete="off"
@@ -767,9 +770,16 @@
             <div v-if="isSrInvoiceDropdownOpen && filteredSrInvoices.length > 0"
               class="absolute left-0 top-full mt-1.5 z-[999999] bg-white dark:bg-[#0f172a] border-2 border-amber-500 rounded-xl shadow-2xl max-h-56 overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800 w-full"
               style="box-shadow:0 25px 50px -12px rgba(0,0,0,0.5);z-index:999999!important;">
-              <div v-for="inv in filteredSrInvoices" :key="inv.invoiceNo||inv.id"
+              <div v-for="(inv, optIdx) in filteredSrInvoices" :key="inv.invoiceNo||inv.id"
+                :data-qa-opt="`sr-inv-${optIdx}`"
+                @mouseenter="srInvHighlight = optIdx"
                 @mousedown.prevent="saleReturnForm.invoiceNo=inv.invoiceNo;onSaleReturnInvoiceChange();isSrInvoiceDropdownOpen=false"
-                class="p-2.5 bg-white hover:bg-amber-50 dark:bg-[#0f172a] dark:hover:bg-amber-950/60 cursor-pointer flex items-center justify-between gap-2 text-xs">
+                :class="[
+                  'p-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs',
+                  srInvHighlight === optIdx
+                    ? 'bg-amber-100/90 dark:bg-amber-900/60 ring-1 ring-inset ring-amber-500'
+                    : 'bg-white hover:bg-amber-50 dark:bg-[#0f172a] dark:hover:bg-amber-950/60'
+                ]">
                 <div class="min-w-0">
                   <div class="font-mono font-bold text-slate-900 dark:text-white truncate">{{ inv.invoiceNo }}</div>
                   <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">{{ inv.customer || inv.customerName }} · PKR {{ Number(inv.grandTotal || inv.totalAmount || 0).toLocaleString() }}</div>
@@ -850,12 +860,67 @@
                       <td class="py-2.5 px-3 text-center text-slate-500 dark:text-slate-400 font-mono font-bold">{{ idx + 1 }}</td>
                       <td class="py-2.5 px-3">
                         <div class="space-y-1">
-                          <input
-                            v-model="row.itemDescription"
-                            type="text"
-                            placeholder="Equipment product name..."
-                            class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-white font-bold text-xs focus:border-amber-500 focus:outline-none min-h-[36px]"
-                          />
+                          <div class="relative w-full" @click.stop>
+                            <div class="flex items-center w-full bg-slate-50 dark:bg-slate-950 border-2 border-slate-300 dark:border-slate-700 rounded-lg focus-within:border-amber-500 focus-within:ring-2 focus-within:ring-amber-500/20 px-2.5 py-1 gap-2 transition-all min-h-[38px]">
+                              <Search :size="14" class="text-slate-400 shrink-0 pointer-events-none" />
+                              <input
+                                v-model="row.itemDescription"
+                                type="text"
+                                @focus="activeSrComboboxIndex = (row.itemDescription || '').trim() ? idx : null; srProdHighlight = 0"
+                                @click="activeSrComboboxIndex = (row.itemDescription || '').trim() ? idx : null; srProdHighlight = 0"
+                                @blur="activeSrComboboxIndex = null"
+                                @input="activeSrComboboxIndex = (row.itemDescription || '').trim() ? idx : null; srProdHighlight = 0"
+                                @keydown="handleQuickDropdownKeydown($event, activeSrComboboxIndex === idx && (row.itemDescription || '').trim().length > 0, getFilteredDcProducts(row.itemDescription), srProdHighlight, v => (srProdHighlight = v), 'sr-prod', item => onSelectSaleReturnProductItem(row, item), () => (activeSrComboboxIndex = null))"
+                                placeholder="Search equipment or type product name..."
+                                autocomplete="off"
+                                style="border: none !important; outline: none !important; box-shadow: none !important; background: transparent !important; padding: 0 !important; min-height: auto !important; height: auto !important; font-size: 12px !important;"
+                                class="flex-1 bg-transparent text-slate-900 dark:text-white font-bold focus:outline-none min-w-0"
+                              />
+                              <button
+                                v-if="row.itemDescription"
+                                type="button"
+                                @mousedown.prevent="row.itemDescription = ''; row.productId = ''; row.sku = ''; activeSrComboboxIndex = null"
+                                class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded cursor-pointer shrink-0"
+                                title="Clear equipment"
+                              >✕</button>
+                              <button
+                                type="button"
+                                @mousedown.prevent="activeSrComboboxIndex = (activeSrComboboxIndex !== idx && (row.itemDescription || '').trim()) ? idx : null"
+                                class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer shrink-0"
+                              >
+                                <ChevronDown :size="14" :class="{ 'rotate-180': activeSrComboboxIndex === idx && (row.itemDescription || '').trim() }" class="transition-transform" />
+                              </button>
+                            </div>
+
+                            <!-- Floating Equipment Suggestions Dropdown -->
+                            <div
+                              v-if="activeSrComboboxIndex === idx && (row.itemDescription || '').trim().length > 0"
+                              class="absolute left-0 top-full mt-1.5 z-[999999] bg-white dark:bg-[#0f172a] border-2 border-amber-500 rounded-xl shadow-2xl max-h-64 overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800 text-left w-full min-w-[380px]"
+                              style="box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); z-index: 999999 !important;"
+                            >
+                              <div
+                                v-for="(p, optIdx) in getFilteredDcProducts(row.itemDescription)"
+                                :key="p.id"
+                                :data-qa-opt="`sr-prod-${optIdx}`"
+                                @mouseenter="srProdHighlight = optIdx"
+                                @mousedown.prevent="onSelectSaleReturnProductItem(row, p)"
+                                :class="[
+                                  'p-2.5 cursor-pointer transition-colors flex items-center justify-between gap-2',
+                                  srProdHighlight === optIdx
+                                    ? 'bg-amber-100/90 dark:bg-amber-900/60 ring-1 ring-inset ring-amber-500'
+                                    : 'bg-white hover:bg-amber-50 dark:bg-[#0f172a] dark:hover:bg-amber-950/60'
+                                ]"
+                              >
+                                <div class="min-w-0 flex-1">
+                                  <div class="font-bold text-slate-900 dark:text-white text-xs truncate">{{ p.name }}</div>
+                                  <div class="flex items-center gap-2 text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 flex-wrap">
+                                    <span v-if="p.sku" class="font-mono font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-1 py-0.2 rounded border border-amber-200 dark:border-amber-800/40">{{ p.sku }}</span>
+                                    <span class="badge badge-info text-[9px] font-mono py-0.2 px-1.5 font-bold">{{ dataStore.getProductBranchStock(p, saleReturnForm.branch) }} in Stock</span>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
                           <div v-if="row.sku" class="text-[10px] font-mono text-slate-400">SKU: {{ row.sku }}</div>
                         </div>
                       </td>
@@ -901,7 +966,8 @@
                           v-model.number="row.qty"
                           type="number"
                           min="0"
-                          class="w-16 mx-auto bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1.5 text-slate-900 dark:text-white font-mono font-bold text-xs text-center focus:border-amber-500 focus:outline-none min-h-[36px]"
+                          style="width: 76px !important; text-align: center !important; margin: 0 auto !important;"
+                          class="bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1.5 text-slate-900 dark:text-white font-mono font-bold text-xs focus:border-amber-500 focus:outline-none min-h-[36px]"
                         />
                       </td>
                       <td class="py-2.5 px-3 text-right">
@@ -910,7 +976,8 @@
                           type="number"
                           min="0"
                           placeholder="0"
-                          class="w-28 ml-auto bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-white font-mono font-bold text-xs text-right focus:border-amber-500 focus:outline-none min-h-[36px]"
+                          style="width: 124px !important; text-align: right !important; margin-left: auto !important;"
+                          class="bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-white font-mono font-bold text-xs focus:border-amber-500 focus:outline-none min-h-[36px]"
                         />
                       </td>
                       <td class="py-2.5 px-3 text-right font-mono font-bold text-amber-600 dark:text-amber-400 text-xs">
@@ -939,9 +1006,36 @@
                   class="btn btn-sm bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800/60 font-bold text-xs flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-amber-100 transition-colors cursor-pointer"
                 >
                   <Plus :size="14" />
-                  <span>Add Line Item</span>
+                  <span>ADD ROW</span>
                 </button>
-                <span class="text-xs text-slate-500 dark:text-slate-400">Total Lines: {{ saleReturnRows.length }}</span>
+                <div class="flex items-center gap-4 text-xs font-bold">
+                  <span class="text-slate-600 dark:text-slate-400">TOTAL UNITS: <span class="font-mono text-slate-900 dark:text-white">{{ saleReturnTotalQty }}</span></span>
+                  <span class="text-slate-700 dark:text-slate-300">SUBTOTAL: <span class="font-mono text-amber-600 dark:text-amber-400">PKR {{ saleReturnTotalAmount.toLocaleString() }}</span></span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bottom Summary & Return Reason Card (Uniform Vyapar Layout) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div class="lg:col-span-7 bg-white dark:bg-slate-900/90 rounded-xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-2">
+                <label class="font-bold text-slate-700 dark:text-slate-300 text-xs uppercase tracking-wider block">Return Reason / Credit Note Remarks</label>
+                <input
+                  v-model="saleReturnForm.reason"
+                  type="text"
+                  placeholder="e.g. Customer Equipment Return / Client exchange / Defect..."
+                  class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white text-xs focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+
+              <div class="lg:col-span-5 bg-white dark:bg-slate-900/90 rounded-xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="text-slate-500 dark:text-slate-400 font-semibold">Returned Units</span>
+                  <span class="font-mono font-bold text-slate-900 dark:text-white">{{ saleReturnTotalQty }} Units ({{ saleReturnRows.length }} Lines)</span>
+                </div>
+                <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800">
+                  <span class="font-black text-slate-800 dark:text-white text-xs uppercase">Total Credit Note Refund</span>
+                  <span class="text-lg font-black font-mono text-amber-600 dark:text-amber-400">PKR {{ saleReturnTotalAmount.toLocaleString() }}</span>
+                </div>
               </div>
             </div>
 
@@ -949,40 +1043,29 @@
 
           <!-- Bottom Footer Bar -->
           <div class="px-5 py-3.5 bg-slate-100 dark:bg-[#090d16] border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
-            <div class="flex-1 max-w-md">
-              <input
-                v-model="saleReturnForm.reason"
-                type="text"
-                placeholder="Return Reason / Remarks (e.g. Client exchange / Cancellation / Defect)..."
-                class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-slate-900 dark:text-white text-xs focus:border-amber-500 focus:outline-none"
-              />
-            </div>
+            <button
+              type="button"
+              @click="uiStore.closeSaleReturnModal"
+              style="background-color: #e2e8f0 !important; color: #334155 !important; border: 1px solid #cbd5e1 !important;"
+              class="px-4 py-2 rounded-lg font-bold text-xs transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
 
-            <div class="flex items-center gap-4 shrink-0">
-              <div class="flex items-center gap-2">
-                <span class="text-xs text-slate-500 dark:text-slate-400 font-bold">Total Units: <span class="font-mono text-slate-900 dark:text-white">{{ saleReturnTotalQty }}</span></span>
-                <span class="text-xs text-slate-400">|</span>
-                <span class="text-xs font-bold text-slate-700 dark:text-slate-300">Total Refund:</span>
-                <span class="text-base sm:text-lg font-black font-mono text-amber-600 dark:text-amber-400">PKR {{ saleReturnTotalAmount.toLocaleString() }}</span>
+            <div class="flex items-center gap-3 shrink-0">
+              <div class="hidden sm:flex items-center gap-2 text-xs">
+                <span class="text-slate-500 dark:text-slate-400 font-bold">Total Refund:</span>
+                <span class="text-base font-black font-mono text-amber-600 dark:text-amber-400">PKR {{ saleReturnTotalAmount.toLocaleString() }}</span>
               </div>
 
-              <div class="flex items-center gap-2">
-                <button
-                  type="button"
-                  @click="uiStore.closeSaleReturnModal"
-                  class="px-4 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="submit"
-                  class="btn bg-amber-600 hover:bg-amber-500 text-white font-black text-xs px-6 py-2.5 rounded-lg shadow-lg flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Check :size="15" />
-                  <span>Issue Credit Note</span>
-                </button>
-              </div>
+              <button
+                type="submit"
+                style="background-color: #d97706 !important; color: #ffffff !important;"
+                class="btn font-black text-xs px-6 py-2.5 rounded-lg shadow-lg flex items-center gap-1.5 cursor-pointer hover:opacity-95 transition-opacity"
+              >
+                <Check :size="15" />
+                <span>Issue Credit Note</span>
+              </button>
             </div>
           </div>
         </form>
@@ -1230,9 +1313,11 @@
               <input
                 v-model="purchaseReturnForm.blNumber"
                 type="text"
-                @focus="isPrSupplierDropdownOpen=false"
-                @click="isPrSupplierDropdownOpen=false"
-                @input="isPrBlDropdownOpen=Boolean((purchaseReturnForm.blNumber || '').trim()); onPurchaseReturnBlChange()"
+                @focus="isPrSupplierDropdownOpen=false;prBlHighlight=0"
+                @click="isPrSupplierDropdownOpen=false;prBlHighlight=0"
+                @blur="isPrBlDropdownOpen=false"
+                @input="isPrBlDropdownOpen=Boolean((purchaseReturnForm.blNumber || '').trim()); prBlHighlight=0; onPurchaseReturnBlChange()"
+                @keydown="handleQuickDropdownKeydown($event, isPrBlDropdownOpen, filteredPurchaseReturnBlList, prBlHighlight, v => (prBlHighlight = v), 'pr-bl', item => { purchaseReturnForm.blNumber = item.blNumber; onPurchaseReturnBlChange(); isPrBlDropdownOpen = false }, () => (isPrBlDropdownOpen = false))"
                 @change="onPurchaseReturnBlChange"
                 placeholder="Search or enter BL consignment..."
                 autocomplete="off"
@@ -1248,9 +1333,16 @@
             <div v-if="isPrBlDropdownOpen && filteredPurchaseReturnBlList.length > 0"
               class="absolute left-0 top-full mt-1.5 z-[999999] bg-white dark:bg-[#0f172a] border-2 border-cyan-500 rounded-xl shadow-2xl max-h-56 overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800 w-full"
               style="box-shadow:0 25px 50px -12px rgba(0,0,0,0.5);z-index:999999!important;">
-              <div v-for="bl in filteredPurchaseReturnBlList" :key="bl.blNumber"
+              <div v-for="(bl, optIdx) in filteredPurchaseReturnBlList" :key="bl.blNumber"
+                :data-qa-opt="`pr-bl-${optIdx}`"
+                @mouseenter="prBlHighlight = optIdx"
                 @mousedown.prevent="purchaseReturnForm.blNumber=bl.blNumber;onPurchaseReturnBlChange();isPrBlDropdownOpen=false"
-                class="p-2.5 bg-white hover:bg-cyan-50 dark:bg-[#0f172a] dark:hover:bg-cyan-950/60 cursor-pointer flex items-center justify-between gap-2 text-xs">
+                :class="[
+                  'p-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs',
+                  prBlHighlight === optIdx
+                    ? 'bg-cyan-100/90 dark:bg-cyan-900/60 ring-1 ring-inset ring-cyan-500'
+                    : 'bg-white hover:bg-cyan-50 dark:bg-[#0f172a] dark:hover:bg-cyan-950/60'
+                ]">
                 <div class="min-w-0">
                   <div class="font-mono font-bold text-slate-900 dark:text-white truncate">{{ bl.blNumber }}</div>
                   <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">{{ bl.supplierName || 'Consignment' }}</div>
@@ -1921,8 +2013,22 @@ const authStore = useAuthStore()
 const dcCustHighlight = ref(0)
 const dcProdHighlight = ref(0)
 const srCustHighlight = ref(0)
+const srInvHighlight = ref(0)
+const srProdHighlight = ref(0)
 const prSuppHighlight = ref(0)
+const prBlHighlight = ref(0)
 const prProdHighlight = ref(0)
+
+function onSelectSaleReturnProductItem(row, p) {
+  if (!row || !p) return
+  row.productId = p.id || ''
+  row.itemDescription = p.name || ''
+  row.sku = p.sku || ''
+  if (!row.unitCost) {
+    row.unitCost = Number(p.salePrice || p.sellingPrice || 0)
+  }
+  activeSrComboboxIndex.value = null
+}
 
 function handleQuickDropdownKeydown(e, isOpen, list, curIdx, setIdx, keyPrefix, onPick, onClose) {
   if (!isOpen) return
