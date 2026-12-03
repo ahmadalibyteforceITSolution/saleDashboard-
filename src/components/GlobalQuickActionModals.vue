@@ -659,16 +659,24 @@
 
           <div class="flex items-center gap-1.5 sm:gap-3 shrink-0">
             <div class="flex items-center gap-1 bg-slate-200 dark:bg-slate-950 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-800 text-[10px] sm:text-xs">
-              <span class="font-bold text-amber-500 flex items-center gap-0.5">
+              <span v-if="!authStore.isSuperAdmin" class="font-bold text-amber-600 dark:text-amber-400 flex items-center gap-0.5">
                 <span>📍 {{ authStore.userBranch || 'Peshawar' }} Depot</span>
               </span>
+              <select v-else v-model="saleReturnForm.branch" class="bg-transparent text-amber-700 dark:text-amber-300 font-bold focus:outline-none cursor-pointer">
+                <option value="Peshawar" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Peshawar Head Office</option>
+                <option value="Peshawar Workshop" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Peshawar Workshop</option>
+                <option value="Lahore" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Lahore Branch</option>
+                <option value="Multan" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Multan Branch</option>
+                <option value="Islamabad" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Islamabad Branch</option>
+                <option value="Karachi" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Karachi Branch</option>
+              </select>
             </div>
-            <button @click="uiStore.closeSaleReturnModal" class="text-slate-400 hover:text-slate-600 dark:hover:text-white p-1 text-base sm:text-lg font-bold cursor-pointer">✕</button>
+            <button type="button" @click="uiStore.closeSaleReturnModal" class="text-slate-400 hover:text-slate-600 dark:hover:text-white p-1 text-base sm:text-lg font-bold cursor-pointer">✕</button>
           </div>
         </div>
 
         <!-- Metadata Header Band -->
-        <div class="px-3 sm:px-5 py-2.5 sm:py-3 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-2.5 sm:gap-3 text-xs shrink-0" @click="isSrCustomerDropdownOpen=false;isSrInvoiceDropdownOpen=false;isSrBlDropdownOpen=false">
+        <div class="relative z-40 px-3 sm:px-5 py-2.5 sm:py-3 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-2.5 sm:gap-3 text-xs shrink-0" @click="isSrCustomerDropdownOpen=false;isSrInvoiceDropdownOpen=false;isSrBlDropdownOpen=false">
           <!-- Customer Party (4 cols) -->
           <div class="sm:col-span-2 md:col-span-4 relative" @click.stop>
             <div class="flex items-center justify-between mb-1">
@@ -689,18 +697,17 @@
                 type="text"
                 @focus="isSrInvoiceDropdownOpen = false; isSrBlDropdownOpen = false; srCustHighlight = 0"
                 @click="isSrInvoiceDropdownOpen = false; isSrBlDropdownOpen = false; srCustHighlight = 0"
-                @blur="isSrCustomerDropdownOpen = false"
-                @input="isSrCustomerDropdownOpen = Boolean((saleReturnForm.customer || '').trim()); srCustHighlight = 0; isSrInvoiceDropdownOpen = false; isSrBlDropdownOpen = false; onSaleReturnCustomerChange()"
-                @keydown="handleQuickDropdownKeydown($event, isSrCustomerDropdownOpen, filteredSrCustomers, srCustHighlight, v => (srCustHighlight = v), 'sr-cust', item => { saleReturnForm.customer = item.name; onSaleReturnCustomerChange(); isSrCustomerDropdownOpen = false }, () => (isSrCustomerDropdownOpen = false))"
+                @input="onSaleReturnCustomerInput(); srCustHighlight = 0"
+                @keydown="handleQuickDropdownKeydown($event, isSrCustomerDropdownOpen, filteredSrCustomers, srCustHighlight, v => (srCustHighlight = v), 'sr-cust', item => selectSaleReturnCustomer(item), () => (isSrCustomerDropdownOpen = false))"
                 @change="onSaleReturnCustomerChange"
-                placeholder="Type or select customer..."
+                placeholder="Type or select Customer / Party Account..."
                 autocomplete="off"
                 required
                 style="border:none!important;outline:none!important;box-shadow:none!important;background:transparent!important;padding:0!important;min-height:auto!important;height:auto!important;font-size:12px!important;"
                 class="flex-1 bg-transparent text-slate-900 dark:text-white font-bold focus:outline-none min-w-0"
               />
-              <button v-if="saleReturnForm.customer" type="button" @mousedown.prevent="saleReturnForm.customer='';saleReturnForm.invoiceNo='';saleReturnForm.blNumber='';isSrCustomerDropdownOpen=false" class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded cursor-pointer shrink-0">✕</button>
-              <button type="button" @mousedown.prevent="isSrCustomerDropdownOpen=!isSrCustomerDropdownOpen;isSrInvoiceDropdownOpen=false;isSrBlDropdownOpen=false" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer shrink-0">
+              <button v-if="saleReturnForm.customer" type="button" @mousedown.prevent="clearSaleReturnCustomer" class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0" title="Clear customer and reset items">✕</button>
+              <button type="button" @mousedown.prevent="isSrCustomerDropdownOpen=!isSrCustomerDropdownOpen;isSrInvoiceDropdownOpen=false;isSrBlDropdownOpen=false" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0">
                 <ChevronDown :size="14" :class="{'rotate-180':isSrCustomerDropdownOpen}" class="transition-transform" />
               </button>
             </div>
@@ -712,7 +719,7 @@
               <div v-for="(c, optIdx) in filteredSrCustomers" :key="c._id||c.name"
                 :data-qa-opt="`sr-cust-${optIdx}`"
                 @mouseenter="srCustHighlight = optIdx"
-                @mousedown.prevent="saleReturnForm.customer=c.name;onSaleReturnCustomerChange();isSrCustomerDropdownOpen=false"
+                @mousedown.prevent="selectSaleReturnCustomer(c)"
                 :class="[
                   'p-2.5 cursor-pointer transition-colors flex items-center justify-between gap-2 text-xs',
                   srCustHighlight === optIdx
@@ -721,7 +728,7 @@
                 ]">
                 <div class="min-w-0">
                   <div class="font-bold text-slate-900 dark:text-white truncate">{{ c.name }}</div>
-                  <div v-if="c.phone||c.city" class="text-[10px] text-slate-500 dark:text-slate-400 truncate">{{ c.phone }}{{ c.city ? ' · '+c.city : '' }}</div>
+                  <div v-if="c.phone||c.city||c.branch" class="text-[10px] text-slate-500 dark:text-slate-400 truncate">{{ c.phone || c.category || 'REGULAR' }}{{ (c.city || c.branch) ? ' · ' + (c.city || c.branch) : '' }}</div>
                 </div>
                 <span
                   :class="[
@@ -752,17 +759,16 @@
                 type="text"
                 @focus="isSrCustomerDropdownOpen=false;isSrBlDropdownOpen=false;srInvHighlight=0"
                 @click="isSrCustomerDropdownOpen=false;isSrBlDropdownOpen=false;srInvHighlight=0"
-                @blur="isSrInvoiceDropdownOpen=false"
-                @input="isSrInvoiceDropdownOpen=Boolean((saleReturnForm.invoiceNo || '').trim()); srInvHighlight=0; onSaleReturnInvoiceChange()"
-                @keydown="handleQuickDropdownKeydown($event, isSrInvoiceDropdownOpen, filteredSrInvoices, srInvHighlight, v => (srInvHighlight = v), 'sr-inv', item => { saleReturnForm.invoiceNo = item.invoiceNo; onSaleReturnInvoiceChange(); isSrInvoiceDropdownOpen = false }, () => (isSrInvoiceDropdownOpen = false))"
+                @input="onSaleReturnInvoiceInput(); srInvHighlight=0"
+                @keydown="handleQuickDropdownKeydown($event, isSrInvoiceDropdownOpen, filteredSrInvoices, srInvHighlight, v => (srInvHighlight = v), 'sr-inv', item => selectSaleReturnInvoice(item), () => (isSrInvoiceDropdownOpen = false))"
                 @change="onSaleReturnInvoiceChange"
-                placeholder="Search invoice..."
+                placeholder="Type or search invoice..."
                 autocomplete="off"
                 style="border:none!important;outline:none!important;box-shadow:none!important;background:transparent!important;padding:0!important;min-height:auto!important;height:auto!important;font-size:12px!important;"
                 class="flex-1 bg-transparent text-slate-900 dark:text-white font-mono font-bold focus:outline-none min-w-0"
               />
-              <button v-if="saleReturnForm.invoiceNo" type="button" @mousedown.prevent="saleReturnForm.invoiceNo='';isSrInvoiceDropdownOpen=false" class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded cursor-pointer shrink-0">✕</button>
-              <button type="button" @mousedown.prevent="isSrInvoiceDropdownOpen=!isSrInvoiceDropdownOpen;isSrCustomerDropdownOpen=false;isSrBlDropdownOpen=false" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer shrink-0">
+              <button v-if="saleReturnForm.invoiceNo" type="button" @mousedown.prevent="clearSaleReturnInvoice" class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0" title="Clear invoice and reset items">✕</button>
+              <button type="button" @mousedown.prevent="isSrInvoiceDropdownOpen=!isSrInvoiceDropdownOpen;isSrCustomerDropdownOpen=false;isSrBlDropdownOpen=false" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0">
                 <ChevronDown :size="14" :class="{'rotate-180':isSrInvoiceDropdownOpen}" class="transition-transform" />
               </button>
             </div>
@@ -773,7 +779,7 @@
               <div v-for="(inv, optIdx) in filteredSrInvoices" :key="inv.invoiceNo||inv.id"
                 :data-qa-opt="`sr-inv-${optIdx}`"
                 @mouseenter="srInvHighlight = optIdx"
-                @mousedown.prevent="saleReturnForm.invoiceNo=inv.invoiceNo;onSaleReturnInvoiceChange();isSrInvoiceDropdownOpen=false"
+                @mousedown.prevent="selectSaleReturnInvoice(inv)"
                 :class="[
                   'p-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs',
                   srInvHighlight === optIdx
@@ -800,14 +806,40 @@
               <input
                 v-model="saleReturnForm.blNumber"
                 type="text"
-                @focus="isSrBlDropdownOpen=true"
-                @click="isSrBlDropdownOpen=true"
-                placeholder="BL Consignment..."
+                @focus="isSrCustomerDropdownOpen=false;isSrInvoiceDropdownOpen=false;srBlHighlight=0"
+                @click="isSrCustomerDropdownOpen=false;isSrInvoiceDropdownOpen=false;srBlHighlight=0"
+                @input="onSaleReturnBlInput(); srBlHighlight=0"
+                @keydown="handleQuickDropdownKeydown($event, isSrBlDropdownOpen, filteredSrBlList, srBlHighlight, v => (srBlHighlight = v), 'sr-bl', item => selectSaleReturnBl(item), () => (isSrBlDropdownOpen = false))"
+                placeholder="Type or search BL consignment..."
                 autocomplete="off"
                 style="border:none!important;outline:none!important;box-shadow:none!important;background:transparent!important;padding:0!important;min-height:auto!important;height:auto!important;font-size:12px!important;"
                 class="flex-1 bg-transparent text-slate-900 dark:text-white font-mono font-bold focus:outline-none min-w-0"
               />
-              <button v-if="saleReturnForm.blNumber" type="button" @click.stop="saleReturnForm.blNumber=''" class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded cursor-pointer shrink-0">✕</button>
+              <button v-if="saleReturnForm.blNumber" type="button" @mousedown.prevent="clearSaleReturnBl" class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0" title="Clear BL and reset items">✕</button>
+              <button type="button" @mousedown.prevent="isSrBlDropdownOpen=!isSrBlDropdownOpen;isSrCustomerDropdownOpen=false;isSrInvoiceDropdownOpen=false" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0">
+                <ChevronDown :size="14" :class="{'rotate-180':isSrBlDropdownOpen}" class="transition-transform" />
+              </button>
+            </div>
+            <!-- BL Dropdown -->
+            <div v-if="isSrBlDropdownOpen && filteredSrBlList.length > 0"
+              class="absolute left-0 top-full mt-1.5 z-[999999] bg-white dark:bg-[#0f172a] border-2 border-amber-500 rounded-xl shadow-2xl max-h-56 overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800 w-full"
+              style="box-shadow:0 25px 50px -12px rgba(0,0,0,0.5);z-index:999999!important;">
+              <div v-for="(bl, optIdx) in filteredSrBlList" :key="bl.blNumber"
+                :data-qa-opt="`sr-bl-${optIdx}`"
+                @mouseenter="srBlHighlight = optIdx"
+                @mousedown.prevent="selectSaleReturnBl(bl)"
+                :class="[
+                  'p-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs',
+                  srBlHighlight === optIdx
+                    ? 'dropdown-opt-active'
+                    : 'bg-white hover:bg-amber-50 dark:bg-[#0f172a] dark:hover:bg-amber-950/60'
+                ]">
+                <div class="min-w-0">
+                  <div class="font-mono font-bold text-slate-900 dark:text-white truncate">{{ bl.blNumber }}</div>
+                  <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">{{ bl.supplierName || 'Consignment' }}</div>
+                </div>
+                <span v-if="bl.branch" class="text-[9px] font-mono font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-200 dark:border-amber-800/40 shrink-0">{{ bl.branch }}</span>
+              </div>
             </div>
           </div>
 
@@ -866,11 +898,10 @@
                               <input
                                 v-model="row.itemDescription"
                                 type="text"
-                                @focus="activeSrComboboxIndex = (row.itemDescription || '').trim() ? idx : null; srProdHighlight = 0"
-                                @click="activeSrComboboxIndex = (row.itemDescription || '').trim() ? idx : null; srProdHighlight = 0"
-                                @blur="activeSrComboboxIndex = null"
-                                @input="activeSrComboboxIndex = (row.itemDescription || '').trim() ? idx : null; srProdHighlight = 0"
-                                @keydown="handleQuickDropdownKeydown($event, activeSrComboboxIndex === idx && (row.itemDescription || '').trim().length > 0, getFilteredDcProducts(row.itemDescription), srProdHighlight, v => (srProdHighlight = v), 'sr-prod', item => onSelectSaleReturnProductItem(row, item), () => (activeSrComboboxIndex = null))"
+                                @focus="isSrCustomerDropdownOpen = false; isSrInvoiceDropdownOpen = false; isSrBlDropdownOpen = false; srProdHighlight = 0"
+                                @click="isSrCustomerDropdownOpen = false; isSrInvoiceDropdownOpen = false; isSrBlDropdownOpen = false; srProdHighlight = 0"
+                                @input="onSaleReturnProductInput(row, idx); srProdHighlight = 0"
+                                @keydown="handleQuickDropdownKeydown($event, activeSrComboboxIndex === idx, getFilteredDcProducts(row.itemDescription), srProdHighlight, v => (srProdHighlight = v), 'sr-prod', item => onSelectSaleReturnProductItem(row, item), () => (activeSrComboboxIndex = null))"
                                 placeholder="Search equipment or type product name..."
                                 autocomplete="off"
                                 style="border: none !important; outline: none !important; box-shadow: none !important; background: transparent !important; padding: 0 !important; min-height: auto !important; height: auto !important; font-size: 12px !important;"
@@ -879,22 +910,23 @@
                               <button
                                 v-if="row.itemDescription"
                                 type="button"
-                                @mousedown.prevent="row.itemDescription = ''; row.productId = ''; row.sku = ''; activeSrComboboxIndex = null"
-                                class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded cursor-pointer shrink-0"
-                                title="Clear equipment"
+                                @mousedown.prevent="clearSaleReturnProductRow(row)"
+                                class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                                title="Clear equipment, serials, qty & price"
                               >✕</button>
                               <button
                                 type="button"
-                                @mousedown.prevent="activeSrComboboxIndex = (activeSrComboboxIndex !== idx && (row.itemDescription || '').trim()) ? idx : null"
-                                class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer shrink-0"
+                                @mousedown.prevent="activeSrComboboxIndex = activeSrComboboxIndex === idx ? null : idx; isSrCustomerDropdownOpen = false; isSrInvoiceDropdownOpen = false; isSrBlDropdownOpen = false"
+                                class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                                title="Show equipment list"
                               >
-                                <ChevronDown :size="14" :class="{ 'rotate-180': activeSrComboboxIndex === idx && (row.itemDescription || '').trim() }" class="transition-transform" />
+                                <ChevronDown :size="14" :class="{ 'rotate-180': activeSrComboboxIndex === idx }" class="transition-transform" />
                               </button>
                             </div>
 
                             <!-- Floating Equipment Suggestions Dropdown -->
                             <div
-                              v-if="activeSrComboboxIndex === idx && (row.itemDescription || '').trim().length > 0"
+                              v-if="activeSrComboboxIndex === idx"
                               class="absolute left-0 top-full mt-1.5 z-[999999] bg-white dark:bg-[#0f172a] border-2 border-amber-500 rounded-xl shadow-2xl max-h-64 overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800 text-left w-full min-w-[380px]"
                               style="box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); z-index: 999999 !important;"
                             >
@@ -1247,8 +1279,8 @@
                 type="text"
                 @focus="isPrBlDropdownOpen = false; prSuppHighlight = 0"
                 @click="isPrBlDropdownOpen = false; prSuppHighlight = 0"
-                @input="isPrSupplierDropdownOpen = Boolean((purchaseReturnForm.supplier || '').trim()); prSuppHighlight = 0; isPrBlDropdownOpen = false; onPurchaseReturnSupplierChange()"
-                @keydown="handleQuickDropdownKeydown($event, isPrSupplierDropdownOpen, filteredPurchaseReturnSuppliers, prSuppHighlight, v => (prSuppHighlight = v), 'pr-supp', item => { purchaseReturnForm.supplier = (item.name || item); onPurchaseReturnSupplierChange(); isPrSupplierDropdownOpen = false }, () => (isPrSupplierDropdownOpen = false))"
+                @input="onPurchaseReturnSupplierInput(); prSuppHighlight = 0"
+                @keydown="handleQuickDropdownKeydown($event, isPrSupplierDropdownOpen, filteredPurchaseReturnSuppliers, prSuppHighlight, v => (prSuppHighlight = v), 'pr-supp', item => selectPurchaseReturnSupplier(item), () => (isPrSupplierDropdownOpen = false))"
                 @change="onPurchaseReturnSupplierChange"
                 placeholder="Type or select supplier/party..."
                 autocomplete="off"
@@ -1256,8 +1288,8 @@
                 style="border:none!important;outline:none!important;box-shadow:none!important;background:transparent!important;padding:0!important;min-height:auto!important;height:auto!important;font-size:12px!important;"
                 class="flex-1 bg-transparent text-slate-900 dark:text-white font-bold focus:outline-none min-w-0"
               />
-              <button v-if="purchaseReturnForm.supplier" type="button" @mousedown.prevent="purchaseReturnForm.supplier='';purchaseReturnForm.blNumber='';isPrSupplierDropdownOpen=false" class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded cursor-pointer shrink-0">✕</button>
-              <button type="button" @mousedown.prevent="isPrSupplierDropdownOpen=!isPrSupplierDropdownOpen;isPrBlDropdownOpen=false" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer shrink-0">
+              <button v-if="purchaseReturnForm.supplier" type="button" @mousedown.prevent="clearPurchaseReturnSupplier" class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0" title="Clear supplier and reset items">✕</button>
+              <button type="button" @mousedown.prevent="isPrSupplierDropdownOpen=!isPrSupplierDropdownOpen;isPrBlDropdownOpen=false" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0">
                 <ChevronDown :size="14" :class="{'rotate-180':isPrSupplierDropdownOpen}" class="transition-transform" />
               </button>
             </div>
@@ -1269,7 +1301,7 @@
               <div v-for="(s, optIdx) in filteredPurchaseReturnSuppliers" :key="s._id||s.name||s"
                 :data-qa-opt="`pr-supp-${optIdx}`"
                 @mouseenter="prSuppHighlight = optIdx"
-                @mousedown.prevent="purchaseReturnForm.supplier=(s.name||s);onPurchaseReturnSupplierChange();isPrSupplierDropdownOpen=false"
+                @mousedown.prevent="selectPurchaseReturnSupplier(s)"
                 :class="[
                   'p-2.5 cursor-pointer transition-colors flex items-center justify-between gap-2 text-xs',
                   prSuppHighlight === optIdx
@@ -1315,17 +1347,16 @@
                 type="text"
                 @focus="isPrSupplierDropdownOpen=false;prBlHighlight=0"
                 @click="isPrSupplierDropdownOpen=false;prBlHighlight=0"
-                @blur="isPrBlDropdownOpen=false"
-                @input="isPrBlDropdownOpen=Boolean((purchaseReturnForm.blNumber || '').trim()); prBlHighlight=0; onPurchaseReturnBlChange()"
-                @keydown="handleQuickDropdownKeydown($event, isPrBlDropdownOpen, filteredPurchaseReturnBlList, prBlHighlight, v => (prBlHighlight = v), 'pr-bl', item => { purchaseReturnForm.blNumber = item.blNumber; onPurchaseReturnBlChange(); isPrBlDropdownOpen = false }, () => (isPrBlDropdownOpen = false))"
+                @input="onPurchaseReturnBlInput(); prBlHighlight=0"
+                @keydown="handleQuickDropdownKeydown($event, isPrBlDropdownOpen, filteredPurchaseReturnBlList, prBlHighlight, v => (prBlHighlight = v), 'pr-bl', item => selectPurchaseReturnBl(item), () => (isPrBlDropdownOpen = false))"
                 @change="onPurchaseReturnBlChange"
                 placeholder="Search or enter BL consignment..."
                 autocomplete="off"
                 style="border:none!important;outline:none!important;box-shadow:none!important;background:transparent!important;padding:0!important;min-height:auto!important;height:auto!important;font-size:12px!important;"
                 class="flex-1 bg-transparent text-slate-900 dark:text-white font-mono font-bold focus:outline-none min-w-0"
               />
-              <button v-if="purchaseReturnForm.blNumber" type="button" @mousedown.prevent="purchaseReturnForm.blNumber='';isPrBlDropdownOpen=false" class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded cursor-pointer shrink-0">✕</button>
-              <button type="button" @mousedown.prevent="isPrBlDropdownOpen=!isPrBlDropdownOpen;isPrSupplierDropdownOpen=false" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer shrink-0">
+              <button v-if="purchaseReturnForm.blNumber" type="button" @mousedown.prevent="clearPurchaseReturnBl" class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0" title="Clear BL and reset items">✕</button>
+              <button type="button" @mousedown.prevent="isPrBlDropdownOpen=!isPrBlDropdownOpen;isPrSupplierDropdownOpen=false" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0">
                 <ChevronDown :size="14" :class="{'rotate-180':isPrBlDropdownOpen}" class="transition-transform" />
               </button>
             </div>
@@ -1336,7 +1367,7 @@
               <div v-for="(bl, optIdx) in filteredPurchaseReturnBlList" :key="bl.blNumber"
                 :data-qa-opt="`pr-bl-${optIdx}`"
                 @mouseenter="prBlHighlight = optIdx"
-                @mousedown.prevent="purchaseReturnForm.blNumber=bl.blNumber;onPurchaseReturnBlChange();isPrBlDropdownOpen=false"
+                @mousedown.prevent="selectPurchaseReturnBl(bl)"
                 :class="[
                   'p-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs',
                   prBlHighlight === optIdx
@@ -1420,8 +1451,9 @@
                               <button
                                 v-if="row.itemDescription"
                                 type="button"
-                                @click.stop="row.itemDescription = ''; row.productId = ''; activePrComboboxIndex = null"
+                                @click.stop="clearPurchaseReturnProductRow(row)"
                                 class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded cursor-pointer shrink-0"
+                                title="Clear equipment, serials, qty & price"
                               >✕</button>
                               <button
                                 type="button"
@@ -2014,19 +2046,66 @@ const dcCustHighlight = ref(0)
 const dcProdHighlight = ref(0)
 const srCustHighlight = ref(0)
 const srInvHighlight = ref(0)
+const srBlHighlight = ref(0)
 const srProdHighlight = ref(0)
 const prSuppHighlight = ref(0)
 const prBlHighlight = ref(0)
 const prProdHighlight = ref(0)
+
+function onSaleReturnProductInput(row, idx) {
+  if (!row) return
+  const typed = String(row.itemDescription || '').trim()
+  activeSrComboboxIndex.value = typed.length > 0 ? idx : null
+  isSrCustomerDropdownOpen.value = false
+  isSrInvoiceDropdownOpen.value = false
+  isSrBlDropdownOpen.value = false
+  if (!typed) {
+    row.productId = ''
+    row.sku = ''
+    row.serials = []
+    row.availableSerialsList = []
+    row.qty = 0
+    row.unitCost = 0
+    saleReturnForm.value.refundAmount = saleReturnTotalAmount.value
+  }
+}
 
 function onSelectSaleReturnProductItem(row, p) {
   if (!row || !p) return
   row.productId = p.id || ''
   row.itemDescription = p.name || ''
   row.sku = p.sku || ''
-  if (!row.unitCost) {
-    row.unitCost = Number(p.salePrice || p.sellingPrice || 0)
+  row.unitCost = Number(p.salePrice || p.sellingPrice || row.unitCost || 0)
+
+  const targetCustomerLower = String(saleReturnForm.value.customer || '').trim().toLowerCase()
+  const targetInvLower = String(saleReturnForm.value.invoiceNo || '').trim().toLowerCase()
+  const matchedSerials = (dataStore.serials || []).filter(s => {
+    const matchesProd =
+      (p.id && s.productId === p.id) ||
+      (p.sku && s.sku && String(s.sku).trim().toLowerCase() === String(p.sku).trim().toLowerCase()) ||
+      (p.name && s.productName && String(s.productName).trim().toLowerCase() === String(p.name).trim().toLowerCase())
+    if (!matchesProd) return false
+    if (targetInvLower) {
+      return String(s.invoiceNo || '').trim().toLowerCase() === targetInvLower
+    }
+    if (targetCustomerLower) {
+      return String(s.customer || '').trim().toLowerCase() === targetCustomerLower
+    }
+    return true
+  })
+
+  row.availableSerialsList = matchedSerials.map(s => ({
+    serialCode: s.serialCode,
+    machineCode: s.machineCode || s.serialCode
+  }))
+  if (row.availableSerialsList.length > 0) {
+    row.serials = row.availableSerialsList.slice(0, 1)
+    row.qty = row.serials.length
+  } else {
+    row.serials = []
+    row.qty = Number(row.qty) > 0 ? Number(row.qty) : 1
   }
+  saleReturnForm.value.refundAmount = saleReturnTotalAmount.value
   activeSrComboboxIndex.value = null
 }
 
@@ -2700,6 +2779,7 @@ const saleReturnForm = ref({
   customer: '',
   invoiceNo: '',
   blNumber: '',
+  branch: authStore.userBranch || 'Peshawar',
   creditNoteNo: `CRN-2026-${String(Math.floor(Math.random() * 900) + 100)}`,
   returnDate: new Date().toISOString().substring(0, 10),
   refundAmount: 0,
@@ -2837,12 +2917,46 @@ const filteredSrCustomers = computed(() => {
 
 const filteredSrInvoices = computed(() => {
   const q = String(saleReturnForm.value.invoiceNo || '').trim().toLowerCase()
+  const custQ = String(saleReturnForm.value.customer || '').trim().replace(/\s+/g, ' ').toLowerCase()
   const list = dataStore.salesInvoices || []
-  if (!q) return list.slice(0, 30)
+  if (!q) {
+    if (custQ) {
+      const custMatched = list.filter(inv => {
+        const invCust = String(inv.customer || inv.customerName || inv.party || '').trim().replace(/\s+/g, ' ').toLowerCase()
+        return invCust === custQ
+      })
+      if (custMatched.length > 0) return custMatched.slice(0, 30)
+    }
+    return list.slice(0, 30)
+  }
   return list.filter(inv =>
     (inv.invoiceNo && inv.invoiceNo.toLowerCase().includes(q)) ||
     (inv.customer && inv.customer.toLowerCase().includes(q)) ||
     (inv.customerName && inv.customerName.toLowerCase().includes(q))
+  ).slice(0, 30)
+})
+
+const filteredSrBlList = computed(() => {
+  const q = String(saleReturnForm.value.blNumber || '').trim().toLowerCase()
+  const list = []
+  const seen = new Set()
+  const addBl = (blNo, supplierName = '', branch = '') => {
+    const clean = String(blNo || '').trim()
+    if (!clean) return
+    const key = clean.toLowerCase()
+    if (!seen.has(key)) {
+      seen.add(key)
+      list.push({ blNumber: clean, supplierName, branch })
+    }
+  }
+  ;(dataStore.blList || []).forEach(b => addBl(b.blNumber || b.containerNo, b.supplierName || b.supplier || '', b.branch || ''))
+  ;(dataStore.salesInvoices || []).forEach(inv => addBl(inv.blNumber, inv.customer || inv.customerName || '', inv.branch || ''))
+  ;(dataStore.containers || []).forEach(c => addBl(c.blNumber || c.containerNo, c.supplierName || '', c.branch || ''))
+  ;(dataStore.serials || []).forEach(s => addBl(s.blNumber || s.containerNo, s.supplierName || s.customer || '', s.allocationCity || ''))
+  if (!q) return list.slice(0, 30)
+  return list.filter(bl =>
+    bl.blNumber.toLowerCase().includes(q) ||
+    (bl.supplierName && bl.supplierName.toLowerCase().includes(q))
   ).slice(0, 30)
 })
 
@@ -2867,9 +2981,93 @@ function addSaleReturnRow() {
   })
 }
 
+function resetSaleReturnRows() {
+  saleReturnRows.value = [{
+    id: `sr_row_${Date.now()}_${Math.random()}`,
+    productId: '',
+    sku: '',
+    itemDescription: '',
+    serials: [],
+    availableSerialsList: [],
+    qty: 0,
+    unitCost: 0
+  }]
+  saleReturnForm.value.refundAmount = 0
+  activeSrComboboxIndex.value = null
+}
+
+function resetSaleReturnDependentFields() {
+  saleReturnForm.value.invoiceNo = ''
+  saleReturnForm.value.blNumber = ''
+  saleReturnForm.value.refundAmount = 0
+  saleReturnForm.value.serialCode = ''
+  resetSaleReturnRows()
+}
+
+function resetSaleReturnModalState() {
+  saleReturnForm.value = {
+    customer: '',
+    invoiceNo: '',
+    blNumber: '',
+    branch: authStore.userBranch || 'Peshawar',
+    creditNoteNo: `CRN-2026-${String(Math.floor(Math.random() * 900) + 100)}`,
+    returnDate: new Date().toISOString().substring(0, 10),
+    refundAmount: 0,
+    serialCode: '',
+    reason: 'Customer Equipment Return'
+  }
+  isSrCustomerDropdownOpen.value = false
+  isSrInvoiceDropdownOpen.value = false
+  isSrBlDropdownOpen.value = false
+  showSrSerialModal.value = false
+  resetSaleReturnRows()
+}
+
+function clearSaleReturnCustomer() {
+  saleReturnForm.value.customer = ''
+  isSrCustomerDropdownOpen.value = false
+  isSrInvoiceDropdownOpen.value = false
+  isSrBlDropdownOpen.value = false
+  resetSaleReturnDependentFields()
+}
+
+function clearSaleReturnInvoice() {
+  saleReturnForm.value.invoiceNo = ''
+  saleReturnForm.value.blNumber = ''
+  saleReturnForm.value.refundAmount = 0
+  isSrInvoiceDropdownOpen.value = false
+  isSrBlDropdownOpen.value = false
+  resetSaleReturnRows()
+}
+
+function clearSaleReturnBl() {
+  saleReturnForm.value.blNumber = ''
+  saleReturnForm.value.invoiceNo = ''
+  saleReturnForm.value.refundAmount = 0
+  isSrBlDropdownOpen.value = false
+  isSrInvoiceDropdownOpen.value = false
+  resetSaleReturnRows()
+}
+
+function clearSaleReturnProductRow(row) {
+  if (!row) return
+  row.productId = ''
+  row.sku = ''
+  row.itemDescription = ''
+  row.serials = []
+  row.availableSerialsList = []
+  row.qty = 0
+  row.unitCost = 0
+  saleReturnForm.value.refundAmount = saleReturnTotalAmount.value
+  activeSrComboboxIndex.value = null
+}
+
 function removeSaleReturnRow(idx) {
   if (saleReturnRows.value.length > 1) {
     saleReturnRows.value.splice(idx, 1)
+    saleReturnForm.value.refundAmount = saleReturnTotalAmount.value
+  } else {
+    resetSaleReturnRows()
   }
 }
 
@@ -2945,16 +3143,41 @@ function populateSaleReturnFromInvoice(inv) {
   }
 }
 
-function onSaleReturnCustomerChange() {
-  const rawCustomer = String(saleReturnForm.value.customer || '').trim()
+function onSaleReturnCustomerInput() {
+  const typed = String(saleReturnForm.value.customer || '').trim()
+  isSrCustomerDropdownOpen.value = typed.length > 0
+  isSrInvoiceDropdownOpen.value = false
+  isSrBlDropdownOpen.value = false
+  if (!typed) {
+    resetSaleReturnDependentFields()
+  }
+}
+
+function selectSaleReturnCustomer(c) {
+  const name = typeof c === 'string' ? c : (c?.name || '')
+  saleReturnForm.value.customer = name
+  isSrCustomerDropdownOpen.value = false
+  isSrInvoiceDropdownOpen.value = false
+  isSrBlDropdownOpen.value = false
+  if (authStore.isSuperAdmin && c && typeof c === 'object' && c.branch) {
+    saleReturnForm.value.branch = c.branch
+  }
+  resetSaleReturnDependentFields()
+  if (name.trim()) {
+    matchSaleReturnCustomerRecords(name)
+  }
+}
+
+function matchSaleReturnCustomerRecords(rawCustomerName) {
+  const rawCustomer = String(rawCustomerName || '').trim()
   if (!rawCustomer) return
   const cleanQ = rawCustomer.replace(/\s+/g, ' ').toLowerCase()
 
   const customerSales = (dataStore.salesInvoices || [])
     .filter(inv => {
       if (!inv) return false
-      const invCust = String(inv.customer || inv.customerName || inv.party || '').replace(/\s+/g, ' ').toLowerCase()
-      return invCust === cleanQ || cleanQ.includes(invCust) || (invCust && invCust.includes(cleanQ))
+      const invCust = String(inv.customer || inv.customerName || inv.party || '').trim().replace(/\s+/g, ' ').toLowerCase()
+      return invCust === cleanQ
     })
     .sort((a, b) => new Date(b.date || b.createdAt || 0) - new Date(a.date || a.createdAt || 0))
 
@@ -2962,8 +3185,8 @@ function onSaleReturnCustomerChange() {
     populateSaleReturnFromInvoice(customerSales[0])
   } else {
     const custSerials = (dataStore.serials || []).filter(s => {
-      const sCust = String(s.customer || '').replace(/\s+/g, ' ').toLowerCase()
-      return sCust && (sCust === cleanQ || cleanQ.includes(sCust))
+      const sCust = String(s.customer || '').trim().replace(/\s+/g, ' ').toLowerCase()
+      return sCust === cleanQ
     })
     if (custSerials.length > 0) {
       saleReturnForm.value.blNumber = custSerials[0].blNumber || ''
@@ -2986,12 +3209,110 @@ function onSaleReturnCustomerChange() {
   }
 }
 
+function onSaleReturnCustomerChange() {
+  const rawCustomer = String(saleReturnForm.value.customer || '').trim()
+  if (!rawCustomer) {
+    resetSaleReturnDependentFields()
+    return
+  }
+  const cleanQ = rawCustomer.replace(/\s+/g, ' ').toLowerCase()
+  const exactInv = (dataStore.salesInvoices || []).find(inv => {
+    const invCust = String(inv?.customer || inv?.customerName || inv?.party || '').trim().replace(/\s+/g, ' ').toLowerCase()
+    return invCust === cleanQ
+  })
+  const exactSerial = (dataStore.serials || []).find(s =>
+    String(s?.customer || '').trim().replace(/\s+/g, ' ').toLowerCase() === cleanQ
+  )
+  if (exactInv || exactSerial) {
+    resetSaleReturnDependentFields()
+    matchSaleReturnCustomerRecords(rawCustomer)
+  }
+}
+
+function onSaleReturnInvoiceInput() {
+  const typed = String(saleReturnForm.value.invoiceNo || '').trim()
+  isSrInvoiceDropdownOpen.value = typed.length > 0
+  isSrCustomerDropdownOpen.value = false
+  isSrBlDropdownOpen.value = false
+  if (!typed) {
+    saleReturnForm.value.blNumber = ''
+    saleReturnForm.value.refundAmount = 0
+    resetSaleReturnRows()
+    return
+  }
+  const exactInv = (dataStore.salesInvoices || []).find(inv =>
+    inv.invoiceNo && inv.invoiceNo.toLowerCase() === typed.toLowerCase()
+  )
+  if (exactInv) {
+    populateSaleReturnFromInvoice(exactInv)
+  }
+}
+
+function selectSaleReturnInvoice(inv) {
+  if (!inv) return
+  saleReturnForm.value.invoiceNo = inv.invoiceNo || ''
+  isSrInvoiceDropdownOpen.value = false
+  isSrCustomerDropdownOpen.value = false
+  isSrBlDropdownOpen.value = false
+  resetSaleReturnRows()
+  populateSaleReturnFromInvoice(inv)
+}
+
 function onSaleReturnInvoiceChange() {
   const invNo = String(saleReturnForm.value.invoiceNo || '').trim().toLowerCase()
-  if (!invNo) return
+  if (!invNo) {
+    saleReturnForm.value.blNumber = ''
+    saleReturnForm.value.refundAmount = 0
+    resetSaleReturnRows()
+    return
+  }
   const matchedInv = (dataStore.salesInvoices || []).find(inv =>
     inv.invoiceNo && inv.invoiceNo.toLowerCase() === invNo
   )
+  if (matchedInv) {
+    populateSaleReturnFromInvoice(matchedInv)
+  }
+}
+
+function onSaleReturnBlInput() {
+  const typed = String(saleReturnForm.value.blNumber || '').trim()
+  isSrBlDropdownOpen.value = typed.length > 0
+  isSrCustomerDropdownOpen.value = false
+  isSrInvoiceDropdownOpen.value = false
+  if (!typed) {
+    saleReturnForm.value.invoiceNo = ''
+    saleReturnForm.value.refundAmount = 0
+    resetSaleReturnRows()
+    return
+  }
+  const exactInv = (dataStore.salesInvoices || []).find(inv =>
+    inv.blNumber && String(inv.blNumber).trim().toLowerCase() === typed.toLowerCase()
+  )
+  if (exactInv) {
+    populateSaleReturnFromInvoice(exactInv)
+  }
+}
+
+function selectSaleReturnBl(bl) {
+  const blNo = typeof bl === 'string' ? bl : (bl?.blNumber || '')
+  saleReturnForm.value.blNumber = blNo
+  isSrBlDropdownOpen.value = false
+  isSrCustomerDropdownOpen.value = false
+  isSrInvoiceDropdownOpen.value = false
+  if (!blNo.trim()) {
+    clearSaleReturnBl()
+    return
+  }
+  const cleanBl = blNo.trim().toLowerCase()
+  const custQ = String(saleReturnForm.value.customer || '').trim().toLowerCase()
+  const matchedInv = (dataStore.salesInvoices || []).find(inv => {
+    const invBl = String(inv.blNumber || '').trim().toLowerCase()
+    if (invBl !== cleanBl) return false
+    if (!custQ) return true
+    const invCust = String(inv.customer || inv.customerName || '').trim().toLowerCase()
+    return invCust === custQ
+  }) || (dataStore.salesInvoices || []).find(inv => String(inv.blNumber || '').trim().toLowerCase() === cleanBl)
+
   if (matchedInv) {
     populateSaleReturnFromInvoice(matchedInv)
   }
@@ -3019,7 +3340,7 @@ async function handleSaveSaleReturn() {
     customer: saleReturnForm.value.customer,
     invoiceNo: saleReturnForm.value.invoiceNo || 'DIRECT-RET',
     blNumber: saleReturnForm.value.blNumber || '',
-    branch: authStore.userBranch || 'Peshawar',
+    branch: saleReturnForm.value.branch || authStore.userBranch || 'Peshawar',
     serials: returnSerials,
     items: saleReturnRows.value.map(r => ({
       productName: r.itemDescription,
@@ -3207,9 +3528,54 @@ function addPurchaseReturnRow() {
   })
 }
 
+function resetPurchaseReturnRows() {
+  purchaseReturnRows.value = [{
+    id: `pr_row_${Date.now()}_${Math.random()}`,
+    productId: '',
+    sku: '',
+    itemDescription: '',
+    serials: [],
+    availableSerialsList: [],
+    qty: 0,
+    unitCost: 0
+  }]
+  purchaseReturnForm.value.totalReturnAmount = 0
+  activePrComboboxIndex.value = null
+}
+
+function clearPurchaseReturnSupplier() {
+  purchaseReturnForm.value.supplier = ''
+  purchaseReturnForm.value.blNumber = ''
+  purchaseReturnForm.value.totalReturnAmount = 0
+  isPrSupplierDropdownOpen.value = false
+  isPrBlDropdownOpen.value = false
+  resetPurchaseReturnRows()
+}
+
+function clearPurchaseReturnBl() {
+  purchaseReturnForm.value.blNumber = ''
+  purchaseReturnForm.value.totalReturnAmount = 0
+  isPrBlDropdownOpen.value = false
+  resetPurchaseReturnRows()
+}
+
+function clearPurchaseReturnProductRow(row) {
+  if (!row) return
+  row.productId = ''
+  row.sku = ''
+  row.itemDescription = ''
+  row.serials = []
+  row.availableSerialsList = []
+  row.qty = 0
+  row.unitCost = 0
+  activePrComboboxIndex.value = null
+}
+
 function removePurchaseReturnRow(idx) {
   if (purchaseReturnRows.value.length > 1) {
     purchaseReturnRows.value.splice(idx, 1)
+  } else {
+    resetPurchaseReturnRows()
   }
 }
 
@@ -3331,9 +3697,54 @@ function populatePurchaseReturnItemsFromBl(blRef, supplierStr) {
   }
 }
 
+function resetPurchaseReturnModalState() {
+  purchaseReturnForm.value = {
+    supplier: '',
+    blNumber: '',
+    debitNoteNo: `DRN-2026-${String(Math.floor(Math.random() * 900) + 100)}`,
+    returnDate: new Date().toISOString().substring(0, 10),
+    totalReturnAmount: 0,
+    serialCode: '',
+    reason: 'Defective Consignment Unit'
+  }
+  isPrSupplierDropdownOpen.value = false
+  isPrBlDropdownOpen.value = false
+  showPrSerialModal.value = false
+  resetPurchaseReturnRows()
+}
+
+function onPurchaseReturnSupplierInput() {
+  const typed = String(purchaseReturnForm.value.supplier || '').trim()
+  isPrSupplierDropdownOpen.value = typed.length > 0
+  isPrBlDropdownOpen.value = false
+  if (!typed) {
+    purchaseReturnForm.value.blNumber = ''
+    purchaseReturnForm.value.totalReturnAmount = 0
+    resetPurchaseReturnRows()
+  }
+}
+
+function selectPurchaseReturnSupplier(s) {
+  const name = typeof s === 'string' ? s : (s?.name || '')
+  purchaseReturnForm.value.supplier = name
+  isPrSupplierDropdownOpen.value = false
+  isPrBlDropdownOpen.value = false
+  purchaseReturnForm.value.blNumber = ''
+  purchaseReturnForm.value.totalReturnAmount = 0
+  resetPurchaseReturnRows()
+  if (name.trim()) {
+    onPurchaseReturnSupplierChange()
+  }
+}
+
 function onPurchaseReturnSupplierChange() {
   const rawSupplier = String(purchaseReturnForm.value.supplier || '').trim()
-  if (!rawSupplier) return
+  if (!rawSupplier) {
+    purchaseReturnForm.value.blNumber = ''
+    purchaseReturnForm.value.totalReturnAmount = 0
+    resetPurchaseReturnRows()
+    return
+  }
 
   const cleanQ = rawSupplier.replace(/\s+/g, ' ').toLowerCase()
   const codeMatch = rawSupplier.match(/([A-Z0-9_-]{5,})/i)
@@ -3347,15 +3758,15 @@ function onPurchaseReturnSupplierChange() {
 
   const cByCode = containerList.find(c =>
     (extractedCode && (c.blNumber === extractedCode || c.containerNo === extractedCode)) ||
-    (c.supplierName && c.supplierName.toLowerCase().includes(cleanQ))
+    (c.supplierName && c.supplierName.trim().toLowerCase() === cleanQ)
   )
   const blByCode = blList.find(b =>
     (extractedCode && b.blNumber === extractedCode) ||
-    (b.supplierName && b.supplierName.toLowerCase().includes(cleanQ))
+    (b.supplierName && b.supplierName.trim().toLowerCase() === cleanQ)
   )
   const poByCode = poList.find(p =>
     (extractedCode && (p.blNumber === extractedCode || p.poNumber === extractedCode)) ||
-    (p.supplierName && p.supplierName.toLowerCase().includes(cleanQ))
+    (p.supplierName && p.supplierName.trim().toLowerCase() === cleanQ)
   )
 
   if (cByCode) {
@@ -3380,9 +3791,43 @@ function onPurchaseReturnSupplierChange() {
   populatePurchaseReturnItemsFromBl(matchedBl || extractedCode, rawSupplier)
 }
 
+function onPurchaseReturnBlInput() {
+  const typed = String(purchaseReturnForm.value.blNumber || '').trim()
+  isPrBlDropdownOpen.value = typed.length > 0
+  isPrSupplierDropdownOpen.value = false
+  if (!typed) {
+    purchaseReturnForm.value.totalReturnAmount = 0
+    resetPurchaseReturnRows()
+    return
+  }
+  const exactBl = (filteredPurchaseReturnBlList.value || []).find(bl =>
+    bl.blNumber && bl.blNumber.toLowerCase() === typed.toLowerCase()
+  )
+  if (exactBl) {
+    populatePurchaseReturnItemsFromBl(exactBl.blNumber, purchaseReturnForm.value.supplier)
+  }
+}
+
+function selectPurchaseReturnBl(bl) {
+  const blNo = typeof bl === 'string' ? bl : (bl?.blNumber || '')
+  purchaseReturnForm.value.blNumber = blNo
+  isPrBlDropdownOpen.value = false
+  isPrSupplierDropdownOpen.value = false
+  if (!blNo.trim()) {
+    clearPurchaseReturnBl()
+    return
+  }
+  resetPurchaseReturnRows()
+  populatePurchaseReturnItemsFromBl(blNo, purchaseReturnForm.value.supplier)
+}
+
 function onPurchaseReturnBlChange() {
   const blVal = String(purchaseReturnForm.value.blNumber || '').trim()
-  if (!blVal) return
+  if (!blVal) {
+    purchaseReturnForm.value.totalReturnAmount = 0
+    resetPurchaseReturnRows()
+    return
+  }
   populatePurchaseReturnItemsFromBl(blVal, purchaseReturnForm.value.supplier)
 }
 
@@ -3520,20 +3965,26 @@ async function handleSaveNewParty() {
 
 watch(() => uiStore.showSaleReturnModal, (isOpen) => {
   if (isOpen) {
+    resetSaleReturnModalState()
     if (uiStore.saleReturnInitialData) {
       populateSaleReturnFromInvoice(uiStore.saleReturnInitialData)
     }
+  } else {
+    resetSaleReturnModalState()
   }
 })
 
 watch(() => uiStore.showPurchaseReturnModal, (isOpen) => {
   if (isOpen) {
+    resetPurchaseReturnModalState()
     if (uiStore.purchaseReturnInitialData) {
       const data = uiStore.purchaseReturnInitialData
       if (data.supplier) purchaseReturnForm.value.supplier = data.supplier
       if (data.blNumber) purchaseReturnForm.value.blNumber = data.blNumber
       populatePurchaseReturnItemsFromBl(data.blNumber || '', data.supplier || '')
     }
+  } else {
+    resetPurchaseReturnModalState()
   }
 })
 
