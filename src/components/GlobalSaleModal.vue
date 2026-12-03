@@ -392,7 +392,7 @@
                     <th class="py-2.5 px-1 w-7 text-center"></th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-[#0f172a]">
+                <tbody @keydown="handleSaleTableArrowNav" class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-[#0f172a]">
                   <tr
                     v-for="(row, index) in saleRows"
                     :key="row.id"
@@ -833,11 +833,22 @@
             </button>
 
             <button
+              type="button"
+              :disabled="isSubmittingSale"
+              @click="handleProcessSale(true)"
+              class="btn btn-secondary text-xs font-bold px-3 sm:px-4 py-2 flex items-center gap-1.5 cursor-pointer shadow-sm text-emerald-700 dark:text-emerald-400 border-emerald-400/60 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 disabled:opacity-50"
+              title="Save Invoice & open direct WhatsApp message to this party"
+            >
+              <span>💬 Save &amp; WhatsApp</span>
+            </button>
+
+            <button
               type="submit"
-              class="btn btn-primary bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm px-4 sm:px-6 py-2.5 rounded-lg shadow-lg flex items-center gap-2 cursor-pointer"
+              :disabled="isSubmittingSale"
+              class="btn btn-primary bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-black text-xs sm:text-sm px-4 sm:px-6 py-2.5 rounded-lg shadow-lg flex items-center gap-2 cursor-pointer"
             >
               <CheckCircle :size="16" />
-              <span>{{ uiStore.editingSaleData ? 'Update & Save Sale Invoice' : 'Save & Dispatch Invoice' }}</span>
+              <span>{{ isSubmittingSale ? 'Saving...' : (uiStore.editingSaleData ? 'Update & Save Sale Invoice' : 'Save & Dispatch Invoice') }}</span>
             </button>
           </div>
         </div>
@@ -1193,8 +1204,8 @@
                         <th class="py-2.5 px-3">Product Description</th>
                         <th class="py-2.5 px-3">Machine Code & Serial Numbers</th>
                         <th class="py-2.5 px-3 w-16 text-center">Qty</th>
-                        <th class="py-2.5 px-3 text-right">Price</th>
-                        <th class="py-2.5 px-3 text-right">Total</th>
+                        <th class="py-2.5 px-3 text-center">Unit Price</th>
+                        <th class="py-2.5 px-3 text-center">Amount</th>
                       </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
@@ -1219,8 +1230,8 @@
                           <span v-else class="text-[10px] text-slate-400 italic">No serials assigned</span>
                         </td>
                         <td class="py-2 px-3 text-center font-mono font-bold">{{ row.qty }}</td>
-                        <td class="py-2 px-3 text-right font-mono">PKR {{ Number(row.unitPrice || 0).toLocaleString() }}</td>
-                        <td class="py-2 px-3 text-right font-mono font-bold text-slate-900 dark:text-white">PKR {{ Number(row.amount || 0).toLocaleString() }}</td>
+                        <td class="py-2 px-3 text-center font-mono">PKR {{ Number(row.unitPrice || 0).toLocaleString() }}</td>
+                        <td class="py-2 px-3 text-center font-mono font-bold text-slate-900 dark:text-white">PKR {{ Number(row.amount || 0).toLocaleString() }}</td>
                       </tr>
                     </tbody>
                   </table>
@@ -1267,6 +1278,14 @@
                   class="btn btn-secondary text-xs px-4 py-1.5"
                 >
                   Close
+                </button>
+                <button
+                  type="button"
+                  @click="shareInvoiceOnWhatsApp()"
+                  class="btn btn-secondary text-xs font-bold px-3.5 py-1.5 flex items-center gap-1.5 cursor-pointer text-emerald-700 dark:text-emerald-400 border-emerald-400/60"
+                  title="Send invoice directly to party on WhatsApp"
+                >
+                  <span>💬 WhatsApp</span>
                 </button>
                 <button
                   type="button"
@@ -2644,11 +2663,38 @@ function getFilteredSaleProducts(query) {
   }).slice(0, 50)
 }
 
+function getLastCustomerProductSellingPrice(customerName, product) {
+  const custLower = String(customerName || '').trim().toLowerCase()
+  if (!custLower || !product) return 0
+  const prodId = product.id || product._id || ''
+  const prodSku = String(product.sku || '').trim().toLowerCase()
+  const prodName = String(product.name || '').trim().toLowerCase()
+
+  const customerInvoices = (dataStore.salesInvoices || [])
+    .filter(inv => {
+      const invCust = String(inv?.customer || inv?.customerName || inv?.partyName || '').trim().toLowerCase()
+      return invCust === custLower
+    })
+    .sort((a, b) => new Date(b.saleDate || b.date || b.createdAt || 0) - new Date(a.saleDate || a.date || a.createdAt || 0))
+
+  for (const inv of customerInvoices) {
+    const matchItem = (inv.items || []).find(it => {
+      const itSku = String(it.sku || it.productCode || '').trim().toLowerCase()
+      const itName = String(it.productName || it.name || '').trim().toLowerCase()
+      return (prodId && it.productId === prodId) || (prodSku && itSku === prodSku) || (prodName && itName === prodName)
+    })
+    if (matchItem && Number(matchItem.unitPrice || matchItem.sellingPrice || matchItem.salePrice || 0) > 0) {
+      return Number(matchItem.unitPrice || matchItem.sellingPrice || matchItem.salePrice || 0)
+    }
+  }
+  return 0
+}
+
 function onSelectSaleProductItem(row, p) {
   row.productId = p.id
   row.productSearchText = p.name
   row.productObj = p
-  row.unitPrice = p.sellingPrice || p.costPrice || 0
+  row.unitPrice = getLastCustomerProductSellingPrice(posForm.value.customer, p)
   row.costPrice = p.costPrice || 0
   row.productName = p.name
   row.isSparePart = Boolean(p.isSparePart)
@@ -2918,7 +2964,7 @@ const nextSaleMachineCodePlaceholder = computed(() => {
   const row = activeSaleRow.value
   const currentCount = row?.serials?.length || 0
   const next = calculateSaleMachineCodeForIndex(currentCount)
-  return next || 'e.g. WD-30'
+  return next || 'Enter Machine Code'
 })
 
 function updateNextSaleMachineCode() {
@@ -3051,6 +3097,14 @@ function toggleSaleSerialItem(sDoc) {
   if (existingIdx >= 0) {
     row.serials.splice(existingIdx, 1)
   } else {
+    const sLower = String(sCode || '').trim().toLowerCase()
+    const dupInOtherRow = saleRows.value.some(r =>
+      r !== row && (r.serials || []).some(s => String(typeof s === 'string' ? s : (s.serialCode || '')).trim().toLowerCase() === sLower)
+    )
+    if (dupInOtherRow) {
+      uiStore.showModal('Duplicate Serial Number', `Serial Number "${sCode}" is already selected in another row of this Sales Invoice.`, 'danger')
+      return
+    }
     row.serials.push({ serialCode: sCode, machineCode: mCode })
   }
   row.qty = row.serials.length
@@ -3080,6 +3134,26 @@ function commitSaleNewSerial() {
   if (!sCode) {
     uiStore.showModal('Serial Number Required', 'Please add serial number before adding unit.', 'warning')
     return
+  }
+
+  // Immediate duplicate validation across all rows in this sales invoice
+  const sLower = sCode.toLowerCase()
+  const mLower = mCode ? mCode.toLowerCase() : ''
+  const dupSerial = saleRows.value.some(r =>
+    (r.serials || []).some(s => String(typeof s === 'string' ? s : (s.serialCode || '')).trim().toLowerCase() === sLower)
+  )
+  if (dupSerial) {
+    uiStore.showModal('Duplicate Serial Number', `Serial Number "${sCode}" is already entered in this Sales Invoice.`, 'danger')
+    return
+  }
+  if (mLower) {
+    const dupMc = saleRows.value.some(r =>
+      (r.serials || []).some(s => String(typeof s === 'object' ? (s.machineCode || '') : '').trim().toLowerCase() === mLower)
+    )
+    if (dupMc) {
+      uiStore.showModal('Duplicate Machine Code', `Machine / Product Code "${mCode}" is already entered in this Sales Invoice.`, 'danger')
+      return
+    }
   }
 
   // Check if there is an existing unit generated in auto-range with empty serial number
@@ -3298,11 +3372,75 @@ const calculatedFinalBalance = computed(() => {
   return Math.max(0, prev + inv - paid)
 })
 
-async function handleProcessSale() {
+const isSubmittingSale = ref(false)
+
+function handleSaleTableArrowNav(e) {
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+  const target = e.target
+  if (!target || target.tagName !== 'INPUT') return
+  const td = target.closest('td')
+  const tr = target.closest('tr')
+  const tbody = target.closest('tbody')
+  if (!td || !tr || !tbody) return
+  const visibleRows = Array.from(tbody.querySelectorAll('tr')).filter(r => r.style.display !== 'none')
+  const rowIdx = visibleRows.indexOf(tr)
+  const nextRow = e.key === 'ArrowDown' ? visibleRows[rowIdx + 1] : visibleRows[rowIdx - 1]
+  if (!nextRow) return
+  const colIdx = Array.from(tr.children).indexOf(td)
+  const targetCell = nextRow.children[colIdx]
+  const nextInput = targetCell ? targetCell.querySelector('input:not([disabled]):not([readonly])') : null
+  if (nextInput) {
+    e.preventDefault()
+    nextInput.focus()
+    if (typeof nextInput.select === 'function') nextInput.select()
+  }
+}
+
+function shareInvoiceOnWhatsApp(overrideInvoiceNo = null) {
+  const custName = String(posForm.value.customer || posForm.value.partyName || 'Valued Customer').trim()
+  const custDoc = (dataStore.customers || []).find(c => (c?.name || '').trim().toLowerCase() === custName.toLowerCase())
+  let rawPhone = String(posForm.value.customerPhone || custDoc?.phone || '').replace(/[^\d]/g, '')
+  if (rawPhone.startsWith('0') && rawPhone.length === 11) {
+    rawPhone = '92' + rawPhone.slice(1)
+  }
+  const invNo = overrideInvoiceNo || posForm.value.invoiceNo || 'DRAFT'
+  const itemsLines = saleRows.value
+    .filter(r => r.productId || (r.productSearchText || '').trim())
+    .map((r, i) => {
+      const name = r.productName || r.productSearchText || getProductName(r.productId)
+      const serialsText = (r.serials || []).map(s => typeof s === 'string' ? s : s.serialCode).filter(Boolean).join(', ')
+      return `${i + 1}. ${name} x${r.qty || 0} — PKR ${Number(r.amount || 0).toLocaleString()}${serialsText ? ` (SN: ${serialsText})` : ''}`
+    })
+    .join('\n')
+  const message = [
+    `*SALE INVOICE — ${invNo}*`,
+    `Party: ${custName}`,
+    `Date: ${posForm.value.deliveryDate}`,
+    `Branch: ${posForm.value.branch}`,
+    '',
+    itemsLines || 'Equipment Items',
+    '',
+    `Total Amount: PKR ${computedSaleGrandTotal.value.toLocaleString()}`,
+    `Received: PKR ${Number(posForm.value.receivedAmount || 0).toLocaleString()}`,
+    `Balance Due: PKR ${computedSaleBalanceDue.value.toLocaleString()}`,
+    '',
+    'Thank you for your business!'
+  ].join('\n')
+
+  const waUrl = rawPhone
+    ? `https://wa.me/${rawPhone}?text=${encodeURIComponent(message)}`
+    : `https://wa.me/?text=${encodeURIComponent(message)}`
+  window.open(waUrl, '_blank', 'noopener,noreferrer')
+}
+
+async function handleProcessSale(openWhatsAppAfterSave = false) {
+  if (isSubmittingSale.value) return
   if (!posForm.value.customer || !posForm.value.customer.trim()) {
     uiStore.showModal('Validation Error', 'Please select or enter a Customer / Party account.', 'warning')
     return
   }
+  isSubmittingSale.value = true
+  try {
   await autoEnsurePartyExists(posForm.value.customer)
   if (saleRows.value.length === 0) {
     uiStore.showModal('Validation Error', 'Please add at least one equipment item to the order.', 'warning')
@@ -3397,6 +3535,9 @@ async function handleProcessSale() {
       status: resolvedStatus
     }, authStore.user)
 
+    if (openWhatsAppAfterSave === true) {
+      shareInvoiceOnWhatsApp(editInvNo)
+    }
     uiStore.closeSaleModal()
     uiStore.showModal(
       'Sale Invoice Updated',
@@ -3601,6 +3742,10 @@ async function handleProcessSale() {
 
   dataStore.saveState()
 
+  if (openWhatsAppAfterSave === true) {
+    shareInvoiceOnWhatsApp(invoiceNo)
+  }
+
   uiStore.showModal(
     'Invoice Saved Successfully',
     `Sales Invoice ${invoiceNo} generated for ${posForm.value.customer} (${resolvedStatus} — PKR ${grandTotal.toLocaleString()}) under ${posForm.value.branch} Depot.`,
@@ -3608,6 +3753,9 @@ async function handleProcessSale() {
   )
 
   uiStore.closeSaleModal()
+  } finally {
+    isSubmittingSale.value = false
+  }
 }
 
 function handlePreviewInvoice() {

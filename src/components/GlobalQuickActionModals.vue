@@ -200,7 +200,7 @@
                       <th class="py-3 px-2 w-8 text-center"></th>
                     </tr>
                   </thead>
-                  <tbody class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-[#0f172a]">
+                  <tbody @keydown="handleQuickModalTableArrowNav" class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-[#0f172a]">
                     <tr
                       v-for="(row, idx) in dcRows"
                       :key="row.id"
@@ -814,7 +814,7 @@
                       <th class="py-3 px-2 w-8 text-center"></th>
                     </tr>
                   </thead>
-                  <tbody class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-[#0f172a]">
+                  <tbody @keydown="handleQuickModalTableArrowNav" class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-[#0f172a]">
                     <tr
                       v-for="(row, idx) in saleReturnRows"
                       :key="row.id"
@@ -1266,7 +1266,7 @@
                       <th class="py-3 px-2 w-8 text-center"></th>
                     </tr>
                   </thead>
-                  <tbody class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-[#0f172a]">
+                  <tbody @keydown="handleQuickModalTableArrowNav" class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-[#0f172a]">
                     <tr
                       v-for="(row, idx) in purchaseReturnRows"
                       :key="row.id"
@@ -1877,6 +1877,28 @@ import {
 const uiStore = useUiStore()
 const dataStore = useDataStore()
 const authStore = useAuthStore()
+
+function handleQuickModalTableArrowNav(e) {
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+  const target = e.target
+  if (!target || target.tagName !== 'INPUT') return
+  const td = target.closest('td')
+  const tr = target.closest('tr')
+  const tbody = target.closest('tbody')
+  if (!td || !tr || !tbody) return
+  const visibleRows = Array.from(tbody.querySelectorAll('tr')).filter(r => r.style.display !== 'none')
+  const rowIdx = visibleRows.indexOf(tr)
+  const nextRow = e.key === 'ArrowDown' ? visibleRows[rowIdx + 1] : visibleRows[rowIdx - 1]
+  if (!nextRow) return
+  const colIdx = Array.from(tr.children).indexOf(td)
+  const targetCell = nextRow.children[colIdx]
+  const nextInput = targetCell ? targetCell.querySelector('input:not([disabled]):not([readonly])') : null
+  if (nextInput) {
+    e.preventDefault()
+    nextInput.focus()
+    if (typeof nextInput.select === 'function') nextInput.select()
+  }
+}
 
 // 1. Delivery Challan Form & Line Items
 const dcForm = ref({
@@ -2686,13 +2708,19 @@ function populateSaleReturnFromInvoice(inv) {
         }).filter(s => s.serialCode)
       }
 
-      // Query dataStore.serials by productId, sku, or customer/inv
-      const matched = (dataStore.serials || []).filter(s =>
-        (s.invoiceNo && s.invoiceNo === inv.invoiceNo) ||
-        (it.productId && s.productId === it.productId) ||
-        (it.sku && s.sku === it.sku) ||
-        (prod && (s.productId === prod.id || s.sku === prod.sku))
-      )
+      // Strictly filter dataStore.serials to ONLY serials originally sold to this specific customer / invoice
+      const targetCustomerLower = String(inv.customer || inv.customerName || saleReturnForm.value.customer || '').trim().toLowerCase()
+      const matched = (dataStore.serials || []).filter(s => {
+        const matchesInvoice = Boolean(inv.invoiceNo && s.invoiceNo && String(s.invoiceNo).trim().toLowerCase() === String(inv.invoiceNo).trim().toLowerCase())
+        const matchesCustomer = Boolean(targetCustomerLower && s.customer && String(s.customer).trim().toLowerCase() === targetCustomerLower)
+        if (!matchesInvoice && !matchesCustomer) return false
+        const matchesProd =
+          (it.productId && s.productId === it.productId) ||
+          (it.sku && s.sku && String(s.sku).trim().toLowerCase() === String(it.sku).trim().toLowerCase()) ||
+          (prod && (s.productId === prod.id || (prod.sku && s.sku === prod.sku))) ||
+          (it.productName && s.productName && String(s.productName).trim().toLowerCase() === String(it.productName).trim().toLowerCase())
+        return matchesProd
+      })
       
       matched.forEach(m => {
         if (!availableList.some(a => a.serialCode === m.serialCode)) {

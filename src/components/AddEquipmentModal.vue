@@ -48,72 +48,24 @@
             />
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <div class="flex items-center justify-between mb-1">
-                <label class="font-bold text-slate-700 dark:text-slate-300">Category</label>
-                <button
-                  type="button"
-                  @click="promptAddEquipmentCategory"
-                  class="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold hover:underline cursor-pointer"
-                >
-                  + Add Category
-                </button>
-              </div>
-              <select
-                v-model="newProductForm.category"
-                class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-bold text-xs focus:outline-none focus:border-emerald-500 shadow-sm cursor-pointer"
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="font-bold text-slate-700 dark:text-slate-300">Category</label>
+              <button
+                type="button"
+                @click="promptAddEquipmentCategory"
+                class="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold hover:underline cursor-pointer"
               >
-                <option value="">Select Category (Optional)</option>
-                <option v-for="cat in dataStore.productCategories" :key="cat" :value="cat">{{ cat }}</option>
-              </select>
+                + Add Category
+              </button>
             </div>
-
-            <div>
-              <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">HSN / Tariff Code</label>
-              <input
-                v-model="newProductForm.hsnCode"
-                type="text"
-                placeholder="e.g. 9018.1200"
-                class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono font-bold text-xs focus:outline-none focus:border-emerald-500 shadow-sm"
-              />
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Cost Price (PKR)</label>
-              <input
-                v-model.number="newProductForm.costPrice"
-                type="number"
-                min="0"
-                placeholder="Optional"
-                class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono font-bold text-xs focus:outline-none focus:border-emerald-500 shadow-sm"
-              />
-            </div>
-
-            <div>
-              <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Sale Price (PKR)</label>
-              <input
-                v-model.number="newProductForm.salePrice"
-                type="number"
-                min="0"
-                placeholder="Optional"
-                class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono font-bold text-xs focus:outline-none focus:border-emerald-500 shadow-sm"
-              />
-            </div>
-
-            <div>
-              <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Sales Tax %</label>
-              <input
-                v-model.number="newProductForm.taxRatio"
-                type="number"
-                min="0"
-                max="100"
-                placeholder="Optional"
-                class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono font-bold text-xs focus:outline-none focus:border-emerald-500 shadow-sm"
-              />
-            </div>
+            <select
+              v-model="newProductForm.category"
+              class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-bold text-xs focus:outline-none focus:border-emerald-500 shadow-sm cursor-pointer"
+            >
+              <option value="">Select Category (Optional)</option>
+              <option v-for="cat in dataStore.productCategories" :key="cat" :value="cat">{{ cat }}</option>
+            </select>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">

@@ -161,8 +161,9 @@
                 v-for="bl in paginatedBLList"
                 :key="bl.blNumber"
                 @click="uiStore.openPurchaseModal(bl)"
+                @dblclick="uiStore.openPurchaseModal(bl)"
                 class="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors group"
-                title="Click anywhere to open Purchase Consignment Invoice"
+                title="Click or double-click to open Purchase Consignment Invoice"
               >
                 <td class="font-mono text-xs whitespace-nowrap">
                   <div class="font-bold text-blue-600 dark:text-blue-400 group-hover:underline">

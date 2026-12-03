@@ -2028,7 +2028,7 @@
                       <th style="width: 45px; text-align: center; padding: 0.6rem 0.3rem;">Action</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody @keydown="handleWorkshopTableArrowNav">
                     <tr
                       v-for="(p, pIdx) in (newJobForm.partsUsed || [])"
                       :key="pIdx"
@@ -4513,7 +4513,7 @@
                       <th style="width: 45px; text-align: center; padding: 0.6rem 0.3rem;">Action</th>
                     </tr>
                   </thead>
-                  <tbody class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-[#0f172a]">
+                  <tbody @keydown="handleWorkshopTableArrowNav" class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-[#0f172a]">
                     <tr
                       v-for="(row, index) in invoiceForm.parts"
                       :key="index"
@@ -8271,6 +8271,28 @@ function exportJobCardsExcel() {
     'Remaining Balance (PKR)': j.remainingBalance || 0
   }))
   exportXLSX(rows, `Workshop_Job_Cards_${new Date().toISOString().substring(0, 10)}.xlsx`)
+}
+
+function handleWorkshopTableArrowNav(e) {
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+  const target = e.target
+  if (!target || target.tagName !== 'INPUT') return
+  const td = target.closest('td')
+  const tr = target.closest('tr')
+  const tbody = target.closest('tbody')
+  if (!td || !tr || !tbody) return
+  const visibleRows = Array.from(tbody.querySelectorAll('tr')).filter(r => r.style.display !== 'none')
+  const rowIdx = visibleRows.indexOf(tr)
+  const nextRow = e.key === 'ArrowDown' ? visibleRows[rowIdx + 1] : visibleRows[rowIdx - 1]
+  if (!nextRow) return
+  const colIdx = Array.from(tr.children).indexOf(td)
+  const targetCell = nextRow.children[colIdx]
+  const nextInput = targetCell ? targetCell.querySelector('input:not([disabled]):not([readonly])') : null
+  if (nextInput) {
+    e.preventDefault()
+    nextInput.focus()
+    if (typeof nextInput.select === 'function') nextInput.select()
+  }
 }
 </script>
 

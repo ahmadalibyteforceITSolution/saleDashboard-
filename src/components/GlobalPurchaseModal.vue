@@ -221,7 +221,7 @@
                     <th class="py-2.5 px-1 w-7 text-center"></th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-[#0f172a]">
+                <tbody @keydown="handlePurchaseTableArrowNav" class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-[#0f172a]">
                   <tr
                     v-for="(row, index) in rows"
                     :key="row.id"
@@ -507,81 +507,28 @@
             <!-- LEFT COLUMN (7 Cols): Payment Type, Inbound Expenses Breakdown, Description -->
             <div class="lg:col-span-7 space-y-3">
               
-              <!-- Direct & Indirect Expenses Tabs / Accordion -->
-              <div class="bg-white dark:bg-slate-900/90 rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 shadow-md">
-                <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
-                  <span class="font-bold text-slate-800 dark:text-slate-200 text-xs uppercase tracking-wider flex items-center gap-1.5">
-                    <Truck :size="14" class="text-blue-500" />
-                    <span>Inbound Landed Cost Expenditures</span>
-                  </span>
-                </div>
-
-                <!-- Direct Inbound Expenses Fields -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                  <div>
-                    <label class="text-slate-600 dark:text-slate-400 block mb-1">Customs Duty & Tariffs</label>
-                    <input
-                      v-model.number="form.directCustomsDuty"
-                      type="number"
-                      min="0"
-                      placeholder="PKR 0"
-                      class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-amber-700 dark:text-amber-300 font-mono font-bold"
-                    />
+              <!-- Compact Direct & Indirect Expenses Card (Popup for Detailed Entry) -->
+              <div class="bg-white dark:bg-slate-900/90 rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 shadow-sm">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <Truck :size="15" class="text-blue-500 shrink-0" />
+                    <div>
+                      <div class="font-bold text-slate-800 dark:text-slate-200 text-xs uppercase tracking-wider">Direct &amp; Indirect Expenses</div>
+                      <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400 flex items-center gap-2 flex-wrap mt-0.5">
+                        <span>Direct: <strong class="text-amber-600 dark:text-amber-400">PKR {{ computedDirectExpenses.toLocaleString() }}</strong></span>
+                        <span>•</span>
+                        <span>Indirect: <strong class="text-purple-600 dark:text-purple-400">PKR {{ computedIndirectExpenses.toLocaleString() }}</strong></span>
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <label class="text-slate-600 dark:text-slate-400 block mb-1">Freight & Port Clearance</label>
-                    <input
-                      v-model.number="form.directFreightPort"
-                      type="number"
-                      min="0"
-                      placeholder="PKR 0"
-                      class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-amber-700 dark:text-amber-300 font-mono font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label class="text-slate-600 dark:text-slate-400 block mb-1">Demurrage / Landing</label>
-                    <input
-                      v-model.number="form.directDemurrageLanding"
-                      type="number"
-                      min="0"
-                      placeholder="PKR 0"
-                      class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-amber-700 dark:text-amber-300 font-mono font-bold"
-                    />
-                  </div>
-                </div>
-
-                <!-- Indirect Operating & Overhead Expenses Fields -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs pt-1 border-t border-slate-200 dark:border-slate-800/60">
-                  <div>
-                    <label class="text-slate-600 dark:text-slate-400 block mb-1">Inland Transportation</label>
-                    <input
-                      v-model.number="form.indirectTransportation"
-                      type="number"
-                      min="0"
-                      placeholder="PKR 0"
-                      class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-purple-700 dark:text-purple-300 font-mono font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label class="text-slate-600 dark:text-slate-400 block mb-1">Marine Transit Insurance</label>
-                    <input
-                      v-model.number="form.indirectInsurance"
-                      type="number"
-                      min="0"
-                      placeholder="PKR 0"
-                      class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-purple-700 dark:text-purple-300 font-mono font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label class="text-slate-600 dark:text-slate-400 block mb-1">Warehousing & Misc</label>
-                    <input
-                      v-model.number="form.indirectWarehousingMisc"
-                      type="number"
-                      min="0"
-                      placeholder="PKR 0"
-                      class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-purple-700 dark:text-purple-300 font-mono font-bold"
-                    />
-                  </div>
+                  <button
+                    type="button"
+                    @click="showExpensesModal = true"
+                    class="px-3 py-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900/70 border border-teal-300 dark:border-teal-700 text-teal-700 dark:text-teal-300 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+                  >
+                    <Plus :size="13" />
+                    <span>Enter / Edit Expenses</span>
+                  </button>
                 </div>
               </div>
 
@@ -701,10 +648,31 @@
                   />
                 </div>
 
-                <!-- Balance Due -->
-                <div class="flex items-center justify-between text-xs py-2 px-3 bg-amber-50 dark:bg-amber-950/30 rounded-lg border border-amber-200 dark:border-amber-500/30">
-                  <span class="font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">Balance Due</span>
-                  <span class="font-mono font-black text-sm text-amber-700 dark:text-amber-400">PKR {{ computedBalanceDue.toLocaleString() }}</span>
+                <!-- Payable Balance Due (Vyapar RED highlight when > 0) -->
+                <div
+                  :class="[
+                    'flex items-center justify-between text-xs py-2 px-3 rounded-lg border',
+                    computedBalanceDue > 0
+                      ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-700/70'
+                      : 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-700/50'
+                  ]"
+                >
+                  <span
+                    :class="[
+                      'font-bold uppercase tracking-wider',
+                      computedBalanceDue > 0 ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-300'
+                    ]"
+                  >
+                    Payable Balance
+                  </span>
+                  <span
+                    :class="[
+                      'font-mono font-black text-sm',
+                      computedBalanceDue > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
+                    ]"
+                  >
+                    PKR {{ computedBalanceDue.toLocaleString() }}
+                  </span>
                 </div>
               </div>
             </div>
@@ -746,11 +714,22 @@
             </button>
 
             <button
+              type="button"
+              :disabled="isSubmittingPurchase"
+              @click="handleCreateBL(true)"
+              class="btn btn-secondary text-xs font-bold px-3.5 py-2 flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 border-emerald-400/60 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 disabled:opacity-50 cursor-pointer"
+              title="Save Purchase Bill & open direct WhatsApp message to this party"
+            >
+              <span>💬 Save &amp; WhatsApp</span>
+            </button>
+
+            <button
               type="submit"
-              class="btn btn-primary bg-teal-600 hover:bg-teal-500 text-white font-black text-xs sm:text-sm px-6 py-2.5 rounded-lg shadow-lg flex items-center gap-2 cursor-pointer"
+              :disabled="isSubmittingPurchase"
+              class="btn btn-primary bg-teal-600 hover:bg-teal-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-black text-xs sm:text-sm px-6 py-2.5 rounded-lg shadow-lg flex items-center gap-2 cursor-pointer"
             >
               <Check :size="16" />
-              <span>{{ uiStore.editingPurchaseData ? 'Update & Save BL Record' : 'Save & Register Bill' }}</span>
+              <span>{{ isSubmittingPurchase ? 'Saving...' : (uiStore.editingPurchaseData ? 'Update & Save BL Record' : 'Save & Register Bill') }}</span>
             </button>
           </div>
         </div>
@@ -916,7 +895,7 @@
                     <input
                       v-model="serialGenerator.startCode"
                       type="text"
-                      placeholder="e.g. WD-30 or 101"
+                      placeholder="e.g. 101"
                       class="w-full rounded px-2.5 py-1.5 bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white font-mono font-bold text-xs border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-teal-500 placeholder:text-slate-400"
                     />
                   </div>
@@ -925,7 +904,7 @@
                     <input
                       v-model="serialGenerator.endCode"
                       type="text"
-                      placeholder="e.g. WD-40 or 110"
+                      placeholder="e.g. 110"
                       class="w-full rounded px-2.5 py-1.5 bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white font-mono font-bold text-xs border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-teal-500 placeholder:text-slate-400"
                     />
                   </div>
@@ -1373,6 +1352,71 @@
               >
                 Save Equipment
               </button>
+            </div>
+          </div>
+        </div>
+      </Teleport>
+
+      <!-- ══════════════════════════════════════════════════════════════
+           POPUP: Direct & Indirect Inbound Expenses Modal
+      ══════════════════════════════════════════════════════════════ -->
+      <Teleport to="body">
+        <div
+          v-if="showExpensesModal"
+          class="fixed inset-0 z-[99999] flex items-center justify-center p-3 animate-in fade-in duration-150"
+          style="position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important; width: 100vw !important; height: 100vh !important; z-index: 99999 !important; background-color: rgba(15, 23, 42, 0.7) !important; backdrop-filter: blur(8px) !important; -webkit-backdrop-filter: blur(8px) !important; display: flex !important; align-items: center !important; justify-content: center !important;"
+          @click.self="showExpensesModal = false"
+        >
+          <div
+            class="w-full rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden flex flex-col bg-white dark:bg-[#0f172a] text-slate-800 dark:text-slate-100 relative"
+            style="width: 92% !important; max-width: 600px !important; margin: auto !important;"
+          >
+            <div class="px-5 py-3.5 bg-slate-50 dark:bg-[#090d16] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div class="flex items-center gap-2 font-black text-sm text-slate-900 dark:text-white">
+                <Truck :size="16" class="text-teal-500" />
+                <span>Direct &amp; Indirect Inbound Expenses</span>
+              </div>
+              <button type="button" @click="showExpensesModal = false" class="text-slate-400 hover:text-slate-600 dark:hover:text-white font-bold text-lg cursor-pointer">✕</button>
+            </div>
+            <div class="p-5 space-y-4 text-xs">
+              <div>
+                <div class="text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 mb-2">Direct Inbound Expenses</div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label class="text-slate-600 dark:text-slate-400 block mb-1">Customs Duty &amp; Tariffs</label>
+                    <input v-model.number="form.directCustomsDuty" type="number" min="0" placeholder="0" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-2 text-amber-700 dark:text-amber-300 font-mono font-bold" />
+                  </div>
+                  <div>
+                    <label class="text-slate-600 dark:text-slate-400 block mb-1">Freight &amp; Port Clearance</label>
+                    <input v-model.number="form.directFreightPort" type="number" min="0" placeholder="0" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-2 text-amber-700 dark:text-amber-300 font-mono font-bold" />
+                  </div>
+                  <div>
+                    <label class="text-slate-600 dark:text-slate-400 block mb-1">Demurrage / Landing</label>
+                    <input v-model.number="form.directDemurrageLanding" type="number" min="0" placeholder="0" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-2 text-amber-700 dark:text-amber-300 font-mono font-bold" />
+                  </div>
+                </div>
+              </div>
+              <div class="pt-3 border-t border-slate-200 dark:border-slate-800">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400 mb-2">Indirect Operating Expenses</div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label class="text-slate-600 dark:text-slate-400 block mb-1">Inland Transportation</label>
+                    <input v-model.number="form.indirectTransportation" type="number" min="0" placeholder="0" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-2 text-purple-700 dark:text-purple-300 font-mono font-bold" />
+                  </div>
+                  <div>
+                    <label class="text-slate-600 dark:text-slate-400 block mb-1">Marine Transit Insurance</label>
+                    <input v-model.number="form.indirectInsurance" type="number" min="0" placeholder="0" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-2 text-purple-700 dark:text-purple-300 font-mono font-bold" />
+                  </div>
+                  <div>
+                    <label class="text-slate-600 dark:text-slate-400 block mb-1">Warehousing &amp; Misc</label>
+                    <input v-model.number="form.indirectWarehousingMisc" type="number" min="0" placeholder="0" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-2 text-purple-700 dark:text-purple-300 font-mono font-bold" />
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="px-5 py-3 bg-slate-50 dark:bg-[#090d16] border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
+              <span class="font-mono font-bold text-slate-600 dark:text-slate-300">Total Expenses: PKR {{ (computedDirectExpenses + computedIndirectExpenses).toLocaleString() }}</span>
+              <button type="button" @click="showExpensesModal = false" class="px-5 py-2 rounded-lg bg-teal-600 hover:bg-teal-500 text-white font-bold cursor-pointer">Done</button>
             </div>
           </div>
         </div>
@@ -2266,7 +2310,7 @@ function onSelectPurchaseProductItem(row, p) {
   row.productObj = p
   row.productSearchText = p.name
   row.productName = p.name
-  row.unitPrice = p.costPrice || p.purchasePrice || 0
+  row.unitPrice = 0
   row.newPartSellingPrice = p.sellingPrice || p.salePrice || 0
   row.isSparePart = Boolean(p.isSparePart)
   calculateRow(row)
@@ -2298,7 +2342,7 @@ function onPurchaseProductInput(row, query) {
     row.productId = prod.id
     row.productObj = prod
     row.productSearchText = prod.name
-    row.unitPrice = prod.costPrice || prod.purchasePrice || 0
+    row.unitPrice = 0
     row.newPartSellingPrice = prod.sellingPrice || prod.salePrice || 0
     row.productName = prod.name
     calculateRow(row)
@@ -2308,7 +2352,7 @@ function onPurchaseProductInput(row, query) {
 function onProductSelect(row) {
   const prod = (allAvailableProducts.value || []).find(p => p.id === row.productId) || (dataStore.products || []).find(p => p.id === row.productId)
   if (prod) {
-    row.unitPrice = prod.costPrice || 0
+    row.unitPrice = 0
     row.newPartSellingPrice = prod.sellingPrice || 0
     row.productName = prod.name
     row.isSparePart = Boolean(prod.isSparePart)
@@ -2688,6 +2732,32 @@ function commitNewSerial() {
     return
   }
 
+  // Immediate duplicate check across all rows in this purchase bill (Serial Number & Machine Code)
+  const sLower = sCode.toLowerCase()
+  const mLower = mCode ? mCode.toLowerCase() : ''
+  const duplicateSerial = rows.value.some(r =>
+    (r.serials || []).some(u => {
+      const existingS = String(typeof u === 'string' ? u : (u.serialCode || '')).trim().toLowerCase()
+      return existingS && existingS === sLower
+    })
+  )
+  if (duplicateSerial) {
+    uiStore.showModal('Duplicate Serial Number', `Serial Number "${sCode}" is already entered in this Purchase Bill.`, 'danger')
+    return
+  }
+  if (mLower) {
+    const duplicateMc = rows.value.some(r =>
+      (r.serials || []).some(u => {
+        const existingM = String(typeof u === 'object' ? (u.machineCode || '') : '').trim().toLowerCase()
+        return existingM && existingM === mLower
+      })
+    )
+    if (duplicateMc) {
+      uiStore.showModal('Duplicate Machine Code', `Machine / Product Code "${mCode}" is already entered in this Purchase Bill.`, 'danger')
+      return
+    }
+  }
+
   // Check if there is an existing unit generated in auto-range with empty serial number
   const emptySerialUnit = row.serials.find(u => !u.serialCode || u.serialCode.trim() === '')
   if (emptySerialUnit && sCode) {
@@ -2812,8 +2882,72 @@ const isFullyPaidChecked = computed({
   }
 })
 
+const showExpensesModal = ref(false)
+const isSubmittingPurchase = ref(false)
+
+function handlePurchaseTableArrowNav(e) {
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+  const target = e.target
+  if (!target || (target.tagName !== 'INPUT' && target.tagName !== 'SELECT')) return
+  if (target.tagName === 'SELECT') return
+  const td = target.closest('td')
+  const tr = target.closest('tr')
+  const tbody = target.closest('tbody')
+  if (!td || !tr || !tbody) return
+  const visibleRows = Array.from(tbody.querySelectorAll('tr')).filter(r => r.style.display !== 'none')
+  const rowIdx = visibleRows.indexOf(tr)
+  const nextRow = e.key === 'ArrowDown' ? visibleRows[rowIdx + 1] : visibleRows[rowIdx - 1]
+  if (!nextRow) return
+  const colIdx = Array.from(tr.children).indexOf(td)
+  const targetCell = nextRow.children[colIdx]
+  const nextInput = targetCell ? targetCell.querySelector('input:not([disabled]):not([readonly])') : null
+  if (nextInput) {
+    e.preventDefault()
+    nextInput.focus()
+    if (typeof nextInput.select === 'function') nextInput.select()
+  }
+}
+
+function sharePurchaseOnWhatsApp(overrideBlNo = null) {
+  const partyName = String(form.value.supplier || 'Supplier').trim()
+  const partyDoc = (dataStore.customers || []).find(c => (c?.name || '').trim().toLowerCase() === partyName.toLowerCase())
+  let rawPhone = String(form.value.phone || partyDoc?.phone || '').replace(/[^\d]/g, '')
+  if (rawPhone.startsWith('0') && rawPhone.length === 11) {
+    rawPhone = '92' + rawPhone.slice(1)
+  }
+  const blRef = overrideBlNo || form.value.blNumber || 'DRAFT'
+  const invRef = form.value.invoiceNumber?.trim() || `INV-${blRef}`
+  const itemsLines = rows.value
+    .filter(r => r.productId || (r.productSearchText || '').trim() || (r.isNewPart && (r.newPartName || '').trim()))
+    .map((r, i) => {
+      const name = r.isNewPart ? r.newPartName : (r.productName || r.productSearchText || 'Equipment')
+      const serialsText = (r.serials || []).map(s => typeof s === 'string' ? s : s.serialCode).filter(Boolean).join(', ')
+      return `${i + 1}. ${name} x${r.qty || 0} — PKR ${Number(r.amount || 0).toLocaleString()}${serialsText ? ` (SN: ${serialsText})` : ''}`
+    })
+    .join('\n')
+  const balanceDue = Math.max(0, Number(computedGrandTotal.value || 0) - Number(form.value.paidAmount || 0))
+  const message = [
+    `*PURCHASE BILL — ${invRef}*`,
+    `BL Ref: ${blRef}`,
+    `Party: ${partyName}`,
+    `Date: ${form.value.billDate}`,
+    `Branch: ${form.value.branch}`,
+    '',
+    itemsLines || 'Consignment Items',
+    '',
+    `Total Amount: PKR ${computedGrandTotal.value.toLocaleString()}`,
+    `Paid: PKR ${Number(form.value.paidAmount || 0).toLocaleString()}`,
+    `Payable Balance: PKR ${balanceDue.toLocaleString()}`
+  ].join('\n')
+  const waUrl = rawPhone
+    ? `https://wa.me/${rawPhone}?text=${encodeURIComponent(message)}`
+    : `https://wa.me/?text=${encodeURIComponent(message)}`
+  window.open(waUrl, '_blank', 'noopener,noreferrer')
+}
+
 // ── Submit & Register Bill ──
-async function handleCreateBL() {
+async function handleCreateBL(openWhatsAppAfterSave = false) {
+  if (isSubmittingPurchase.value) return
   if (!form.value.blNumber.trim()) {
     uiStore.showModal('Validation Error', 'Please specify a valid BL Number.', 'warning')
     return
@@ -2908,6 +3042,7 @@ async function handleCreateBL() {
   }
   const primaryCustomer = headerCustomers.join(', ')
 
+  isSubmittingPurchase.value = true
   try {
     const generatedSerialsList = []
     const poItems = []
@@ -3141,6 +3276,9 @@ async function handleCreateBL() {
         dataStore.saveState()
       }
 
+      if (openWhatsAppAfterSave === true) {
+        sharePurchaseOnWhatsApp(blNo)
+      }
       uiStore.closePurchaseModal()
       uiStore.showModal(
         'BL Consignment Updated',
@@ -3256,11 +3394,17 @@ async function handleCreateBL() {
 
     dataStore.saveState()
 
+    if (openWhatsAppAfterSave === true) {
+      sharePurchaseOnWhatsApp(blNo)
+    }
+
     // Automatically and immediately close the modal
     uiStore.closePurchaseModal()
     uiStore.showToast(`Purchase Bill & BL Consignment ${blNo} saved successfully!`, 'success')
   } catch (err) {
     uiStore.showModal('Save Error', err.message || 'An unexpected error occurred while saving the bill.', 'danger')
+  } finally {
+    isSubmittingPurchase.value = false
   }
 }
 
