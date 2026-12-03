@@ -3080,9 +3080,40 @@ function closeSaleSerialModal() {
   saleSerialGenerator.value.endCode = ''
 }
 
+function findSaleDuplicateError() {
+  const seenSerials = new Set()
+  const seenMachines = new Set()
+  for (const r of saleRows.value) {
+    for (const u of (r.serials || [])) {
+      const sn = String(typeof u === 'string' ? u : (u?.serialCode || '')).trim()
+      const mc = String(typeof u === 'object' ? (u?.machineCode || '') : '').trim()
+      if (sn) {
+        const key = sn.toLowerCase()
+        if (seenSerials.has(key)) {
+          return `Duplicate Serial Number "${sn}" detected! Each unit must have a unique Serial Number.`
+        }
+        seenSerials.add(key)
+      }
+      if (mc) {
+        const key = mc.toLowerCase()
+        if (seenMachines.has(key)) {
+          return `Duplicate Machine Code "${mc}" detected! Each unit must have a unique Machine Code.`
+        }
+        seenMachines.add(key)
+      }
+    }
+  }
+  return ''
+}
+
 function saveSaleSerialModal() {
   if (newSaleSerialInputText.value.trim()) {
     commitSaleNewSerial()
+  }
+  const dupErr = findSaleDuplicateError()
+  if (dupErr) {
+    uiStore.showModal('Duplicate Code / Serial Error', dupErr, 'danger')
+    return
   }
   const row = activeSaleRow.value
   if (row) {

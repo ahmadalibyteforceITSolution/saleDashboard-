@@ -991,6 +991,15 @@
                   <span class="font-mono text-teal-600 dark:text-teal-400 font-bold">{{ activeRowSerials.length }} registered</span>
                 </div>
 
+                <!-- Immediate Duplicate Warning Banner -->
+                <div
+                  v-if="purchaseSerialDuplicateError"
+                  class="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 border border-rose-400 text-rose-700 dark:text-rose-300 text-xs font-bold flex items-center gap-2"
+                >
+                  <span>⚠️</span>
+                  <span>{{ purchaseSerialDuplicateError }}</span>
+                </div>
+
                 <div
                   class="space-y-1.5 overflow-y-auto pr-1 custom-scrollbar"
                   style="max-height: 200px !important; overflow-y: auto !important;"
@@ -998,7 +1007,12 @@
                   <div
                     v-for="(s, sIdx) in activeRowSerials"
                     :key="sIdx"
-                    class="flex items-center justify-between p-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1e293b] hover:border-blue-500/60 transition-colors gap-2"
+                    :class="[
+                      'flex items-center justify-between p-2 rounded-lg border transition-colors gap-2',
+                      isPurchaseMachineDup(s.machineCode, sIdx) || isPurchaseSerialDup(s.serialCode, sIdx)
+                        ? 'border-rose-500 bg-rose-50/70 dark:bg-rose-950/30'
+                        : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1e293b] hover:border-blue-500/60'
+                    ]"
                   >
                     <div class="flex items-center gap-2 flex-1 min-w-0 flex-wrap sm:flex-nowrap">
                       <span class="badge badge-purple text-[9px] py-0.5 px-1.5 font-mono shrink-0">#{{ sIdx + 1 }}</span>
@@ -1010,7 +1024,12 @@
                           v-model="s.machineCode"
                           type="text"
                           placeholder="e.g. WD-35"
-                          class="w-24 px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-mono font-bold text-xs text-purple-600 dark:text-purple-400 focus:outline-none focus:border-purple-500"
+                          :class="[
+                            'w-24 px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border font-mono font-bold text-xs focus:outline-none',
+                            isPurchaseMachineDup(s.machineCode, sIdx)
+                              ? 'border-rose-500 text-rose-600 dark:text-rose-400 ring-1 ring-rose-500'
+                              : 'border-slate-300 dark:border-slate-700 text-purple-600 dark:text-purple-400 focus:border-purple-500'
+                          ]"
                         />
                       </div>
 
@@ -1021,7 +1040,12 @@
                           v-model="s.serialCode"
                           type="text"
                           placeholder="Enter / Scan Serial #"
-                          class="w-full px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-mono font-bold text-xs text-slate-900 dark:text-white focus:outline-none focus:border-teal-500"
+                          :class="[
+                            'w-full px-2 py-0.5 rounded bg-white dark:bg-slate-900 border font-mono font-bold text-xs focus:outline-none',
+                            isPurchaseSerialDup(s.serialCode, sIdx)
+                              ? 'border-rose-500 text-rose-600 dark:text-rose-400 ring-1 ring-rose-500'
+                              : 'border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:border-teal-500'
+                          ]"
                         />
                       </div>
                     </div>
@@ -1055,7 +1079,8 @@
               <button
                 type="button"
                 @click="saveSerialModal"
-                class="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-md transition-all cursor-pointer"
+                style="background-color: #2563eb !important; color: #ffffff !important;"
+                class="px-5 py-2 rounded-lg font-bold text-xs shadow-md transition-all cursor-pointer hover:opacity-95"
               >
                 Save
               </button>
@@ -2709,9 +2734,69 @@ function closeSerialModal() {
   serialGenerator.value.endCode = ''
 }
 
+function findPurchaseDuplicateError() {
+  const seenSerials = new Set()
+  const seenMachines = new Set()
+  for (const r of rows.value) {
+    for (const u of (r.serials || [])) {
+      const sn = String(typeof u === 'string' ? u : (u?.serialCode || '')).trim()
+      const mc = String(typeof u === 'object' ? (u?.machineCode || '') : '').trim()
+      if (sn) {
+        const key = sn.toLowerCase()
+        if (seenSerials.has(key)) {
+          return `Duplicate Serial Number "${sn}" detected! Each unit must have a unique Serial Number.`
+        }
+        seenSerials.add(key)
+      }
+      if (mc) {
+        const key = mc.toLowerCase()
+        if (seenMachines.has(key)) {
+          return `Duplicate Machine Code "${mc}" detected! Each unit must have a unique Machine Code.`
+        }
+        seenMachines.add(key)
+      }
+    }
+  }
+  return ''
+}
+
+const purchaseSerialDuplicateError = computed(() => findPurchaseDuplicateError())
+
+function isPurchaseMachineDup(mcVal, selfIdx) {
+  const key = String(mcVal || '').trim().toLowerCase()
+  if (!key) return false
+  let count = 0
+  for (const r of rows.value) {
+    for (const u of (r.serials || [])) {
+      const m = String(typeof u === 'object' ? (u?.machineCode || '') : '').trim().toLowerCase()
+      if (m && m === key) count++
+    }
+  }
+  return count > 1
+}
+
+function isPurchaseSerialDup(snVal, selfIdx) {
+  const key = String(snVal || '').trim().toLowerCase()
+  if (!key) return false
+  let count = 0
+  for (const r of rows.value) {
+    for (const u of (r.serials || [])) {
+      const s = String(typeof u === 'string' ? u : (u?.serialCode || '')).trim().toLowerCase()
+      if (s && s === key) count++
+    }
+  }
+  return count > 1
+}
+
 function saveSerialModal() {
   if (newSerialInputText.value.trim()) {
-    commitNewSerial()
+    const added = commitNewSerial()
+    if (added === false) return
+  }
+  const dupErr = findPurchaseDuplicateError()
+  if (dupErr) {
+    uiStore.showModal('Duplicate Code / Serial Error', dupErr, 'danger')
+    return
   }
   const row = activeSerialRow.value
   if (row) {
@@ -2751,7 +2836,7 @@ function commitNewSerial() {
   )
   if (duplicateSerial) {
     uiStore.showModal('Duplicate Serial Number', `Serial Number "${sCode}" is already entered in this Purchase Bill.`, 'danger')
-    return
+    return false
   }
   if (mLower) {
     const duplicateMc = rows.value.some(r =>
@@ -2762,7 +2847,7 @@ function commitNewSerial() {
     )
     if (duplicateMc) {
       uiStore.showModal('Duplicate Machine Code', `Machine / Product Code "${mCode}" is already entered in this Purchase Bill.`, 'danger')
-      return
+      return false
     }
   }
 
@@ -3040,6 +3125,13 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
     r.productId || (r.productSearchText || '').trim() || (r.isNewPart && (r.newPartName || '').trim()) || Number(r.qty || 0) > 0 || (r.serials || []).length > 0
   )
   const submissionRows = populatedRows.length > 0 ? populatedRows : rows.value
+
+  // Validate duplicate serial numbers / machine codes across all rows before saving
+  const billDupErr = findPurchaseDuplicateError()
+  if (billDupErr) {
+    uiStore.showModal('Duplicate Code / Serial Error', billDupErr, 'danger')
+    return
+  }
 
   // Validate serial numbers for all rows (No auto-generation!)
   for (const r of submissionRows) {
