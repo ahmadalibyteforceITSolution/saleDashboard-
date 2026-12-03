@@ -780,6 +780,7 @@
               <select v-else v-model="editPOForm.allocationCity" class="form-select w-full p-2 border rounded font-bold">
                 <option value="Karachi">Karachi Branch</option>
                 <option value="Peshawar">Peshawar HO</option>
+                <option value="Peshawar Workshop">Peshawar Workshop</option>
                 <option value="Lahore">Lahore Branch</option>
                 <option value="Multan">Multan Branch</option>
                 <option value="Islamabad">Islamabad Branch</option>
@@ -978,6 +979,7 @@
               </div>
               <select v-else v-model="newBLForm.branch" class="form-select font-bold">
                 <option value="Peshawar">Peshawar HO</option>
+                <option value="Peshawar Workshop">Peshawar Workshop</option>
                 <option value="Multan">Multan Branch</option>
                 <option value="Lahore">Lahore Branch</option>
                 <option value="Islamabad">Islamabad Branch</option>
@@ -1050,6 +1052,7 @@
               <label class="form-label text-slate-700 dark:text-slate-300">Branch / Depot *</label>
               <select v-model="editBLForm.branch" class="form-select font-bold bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700">
                 <option value="Peshawar">Peshawar HO</option>
+                <option value="Peshawar Workshop">Peshawar Workshop</option>
                 <option value="Multan">Multan Branch</option>
                 <option value="Lahore">Lahore Branch</option>
                 <option value="Islamabad">Islamabad Branch</option>
@@ -1118,6 +1121,7 @@
                 <select v-else v-model="form.allocationCity" required class="form-select font-bold">
                   <option value="Karachi">Karachi Branch</option>
                   <option value="Peshawar">Peshawar HO</option>
+                  <option value="Peshawar Workshop">Peshawar Workshop</option>
                   <option value="Lahore">Lahore Branch</option>
                   <option value="Multan">Multan Branch</option>
                   <option value="Islamabad">Islamabad Branch</option>

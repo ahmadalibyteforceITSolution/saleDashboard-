@@ -40,6 +40,7 @@
           <select v-if="authStore.isSuperAdmin" v-model="selectedCity" class="form-select city-select">
             <option value="ALL">All Allocation Cities</option>
             <option value="Peshawar">Peshawar</option>
+            <option value="Peshawar Workshop">Peshawar Workshop</option>
             <option value="Lahore">Lahore</option>
             <option value="Multan">Multan</option>
             <option value="Karachi">Karachi</option>

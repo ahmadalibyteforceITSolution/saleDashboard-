@@ -22,6 +22,7 @@
             </span>
             <select v-else v-model="newProductForm.allocationCity" class="bg-transparent text-emerald-700 dark:text-emerald-400 font-bold focus:outline-none cursor-pointer">
               <option value="Peshawar" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Peshawar HO</option>
+              <option value="Peshawar Workshop" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Peshawar Workshop</option>
               <option value="Lahore" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Lahore Branch</option>
               <option value="Multan" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Multan Branch</option>
               <option value="Islamabad" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Islamabad Branch</option>
@@ -109,6 +110,7 @@
               >
                 <option value="">Select Branch (Optional)</option>
                 <option value="Peshawar">Peshawar HO</option>
+                <option value="Peshawar Workshop">Peshawar Workshop</option>
                 <option value="Multan">Multan Branch</option>
                 <option value="Lahore">Lahore Branch</option>
                 <option value="Islamabad">Islamabad Branch</option>

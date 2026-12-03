@@ -1065,18 +1065,22 @@
               <label class="form-label font-bold mb-1 block">From Branch *</label>
               <select v-model="transferForm.fromBranch" class="form-select w-full p-2 border rounded font-bold">
                 <option value="Peshawar">Peshawar HO</option>
-                <option value="Lahore">Lahore Depot</option>
+                <option value="Peshawar Workshop">Peshawar Workshop</option>
+                <option value="Lahore">Lahore Branch</option>
                 <option value="Multan">Multan Branch</option>
+                <option value="Islamabad">Islamabad Branch</option>
+                <option value="Karachi">Karachi Branch</option>
               </select>
             </div>
             <div class="form-group">
               <label class="form-label font-bold mb-1 block">To Branch *</label>
               <select v-model="transferForm.toBranch" class="form-select w-full p-2 border rounded font-bold">
-                <option value="Lahore">Lahore Depot</option>
-                <option value="Multan">Multan Branch</option>
                 <option value="Peshawar">Peshawar HO</option>
-                <option value="Karachi">Karachi Hub</option>
+                <option value="Peshawar Workshop">Peshawar Workshop</option>
+                <option value="Lahore">Lahore Branch</option>
+                <option value="Multan">Multan Branch</option>
                 <option value="Islamabad">Islamabad Branch</option>
+                <option value="Karachi">Karachi Branch</option>
               </select>
             </div>
           </div>

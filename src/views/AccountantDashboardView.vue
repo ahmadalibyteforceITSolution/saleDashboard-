@@ -746,6 +746,7 @@
               </div>
               <select v-else v-model="newContainerForm.destinationCity" class="form-select text-xs font-bold" required>
                 <option value="Peshawar">Peshawar Central Depot</option>
+                <option value="Peshawar Workshop">Peshawar Workshop</option>
                 <option value="Lahore">Lahore Hub</option>
                 <option value="Multan">Multan Branch</option>
                 <option value="Karachi">Karachi Port Depot</option>

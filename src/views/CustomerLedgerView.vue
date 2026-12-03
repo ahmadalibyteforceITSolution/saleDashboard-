@@ -1030,6 +1030,7 @@
               <select v-else v-model="newPartyForm.branch" class="form-select w-full p-2 border rounded">
                 <option value="Lahore">Lahore</option>
                 <option value="Peshawar">Peshawar</option>
+                <option value="Peshawar Workshop">Peshawar Workshop</option>
                 <option value="Multan">Multan</option>
                 <option value="Islamabad">Islamabad</option>
                 <option value="Karachi">Karachi</option>

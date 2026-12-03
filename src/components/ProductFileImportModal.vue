@@ -108,9 +108,12 @@
                   </td>
                   <td>
                     <select v-model="p.allocationCity" class="form-select text-xs py-1 px-2">
-                      <option value="Peshawar">Peshawar</option>
-                      <option value="Multan">Multan</option>
-                      <option value="Lahore">Lahore</option>
+                      <option value="Peshawar">Peshawar HO</option>
+                      <option value="Peshawar Workshop">Peshawar Workshop</option>
+                      <option value="Lahore">Lahore Branch</option>
+                      <option value="Multan">Multan Branch</option>
+                      <option value="Islamabad">Islamabad Branch</option>
+                      <option value="Karachi">Karachi Branch</option>
                     </select>
                   </td>
                   <td>

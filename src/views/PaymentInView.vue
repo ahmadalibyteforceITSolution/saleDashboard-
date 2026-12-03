@@ -91,6 +91,7 @@
         <select v-model="filterBranch" class="form-select filter-select font-bold" :disabled="!authStore.isSuperAdmin">
           <option v-if="authStore.isSuperAdmin" value="ALL">🏢 All Branches</option>
           <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'peshawar'" value="Peshawar">🏢 Peshawar HO</option>
+          <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'peshawar'" value="Peshawar Workshop">Peshawar Workshop</option>
           <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'lahore'" value="Lahore">🏢 Lahore Office</option>
           <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'multan'" value="Multan">🏢 Multan Branch</option>
           <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'islamabad'" value="Islamabad">🏢 Islamabad Branch</option>
@@ -390,6 +391,7 @@
               <label class="form-label">Receiving Branch *</label>
               <select v-model="form.branch" :disabled="!authStore.isSuperAdmin" required class="form-select font-bold disabled:opacity-80">
                 <option v-if="authStore.isSuperAdmin" value="Peshawar">Peshawar HO</option>
+                <option v-if="authStore.isSuperAdmin" value="Peshawar Workshop">Peshawar Workshop</option>
                 <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'lahore'" value="Lahore">Lahore Office</option>
                 <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'multan'" value="Multan">Multan Branch</option>
                 <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'islamabad'" value="Islamabad">Islamabad Branch</option>
@@ -519,6 +521,7 @@
               <label class="form-label">Disbursing Branch *</label>
               <select v-model="outForm.branch" :disabled="!authStore.isSuperAdmin" required class="form-select font-bold disabled:opacity-80">
                 <option v-if="authStore.isSuperAdmin" value="Peshawar">Peshawar HO</option>
+                <option v-if="authStore.isSuperAdmin" value="Peshawar Workshop">Peshawar Workshop</option>
                 <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'lahore'" value="Lahore">Lahore Office</option>
                 <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'multan'" value="Multan">Multan Branch</option>
                 <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'islamabad'" value="Islamabad">Islamabad Branch</option>
@@ -633,6 +636,7 @@
               <label class="form-label block font-bold mb-1">Branch *</label>
               <select v-model="newAccountForm.branch" class="form-select w-full p-2 bg-slate-950 border border-slate-700 rounded font-bold">
                 <option value="Peshawar">Peshawar HO</option>
+                <option value="Peshawar Workshop">Peshawar Workshop</option>
                 <option value="Lahore">Lahore</option>
                 <option value="Multan">Multan</option>
                 <option value="Islamabad">Islamabad</option>

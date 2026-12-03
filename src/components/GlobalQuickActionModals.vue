@@ -600,6 +600,7 @@
                 <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Depot Branch</label>
                 <select v-model="paymentInForm.branch" class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-bold text-xs focus:outline-none focus:border-emerald-500 shadow-sm cursor-pointer">
                   <option value="Peshawar">Peshawar HO</option>
+                  <option value="Peshawar Workshop">Peshawar Workshop</option>
                   <option value="Lahore">Lahore Branch</option>
                   <option value="Multan">Multan Branch</option>
                   <option value="Karachi">Karachi Branch</option>
@@ -1921,6 +1922,7 @@
                   class="w-full rounded-lg px-3.5 py-2.5 bg-slate-50 dark:bg-[#1e293b] text-slate-900 dark:text-white font-bold text-xs border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-teal-500 cursor-pointer"
                 >
                   <option value="Peshawar">Peshawar</option>
+                  <option value="Peshawar Workshop">Peshawar Workshop</option>
                   <option value="Lahore">Lahore</option>
                   <option value="Multan">Multan</option>
                   <option value="Islamabad">Islamabad</option>

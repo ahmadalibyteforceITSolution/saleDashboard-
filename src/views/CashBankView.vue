@@ -429,6 +429,7 @@
             <select v-model="filterBranch" class="form-select text-xs font-bold py-2 px-3 rounded-lg bg-slate-900/90 border-slate-700/80 w-full cursor-pointer" :disabled="!authStore.isSuperAdmin">
               <option v-if="authStore.isSuperAdmin" value="ALL">🏢 All Branches</option>
               <option value="Peshawar">Peshawar HO</option>
+              <option value="Peshawar Workshop">Peshawar Workshop</option>
               <option value="Lahore">Lahore Depot</option>
               <option value="Multan">Multan Branch</option>
               <option value="Islamabad">Islamabad Branch</option>
@@ -719,6 +720,7 @@
               <label class="form-label block font-bold mb-1">Branch City *</label>
               <select v-model="newCashForm.branch" required class="form-select w-full p-2 bg-slate-950 border border-slate-700 rounded font-bold">
                 <option value="Peshawar">Peshawar HO</option>
+                <option value="Peshawar Workshop">Peshawar Workshop</option>
                 <option value="Lahore">Lahore Depot</option>
                 <option value="Multan">Multan Branch</option>
                 <option value="Islamabad">Islamabad Branch</option>

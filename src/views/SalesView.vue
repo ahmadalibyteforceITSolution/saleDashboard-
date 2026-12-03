@@ -1526,6 +1526,7 @@
           <select v-model="salesPaymentBranch" class="form-select filter-select font-bold text-xs" :disabled="!authStore.isSuperAdmin">
             <option v-if="authStore.isSuperAdmin" value="ALL">🏢 All Branches</option>
             <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'peshawar'" value="Peshawar">🏢 Peshawar HO</option>
+            <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'peshawar'" value="Peshawar Workshop">Peshawar Workshop</option>
             <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'lahore'" value="Lahore">🏢 Lahore Office</option>
             <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'multan'" value="Multan">🏢 Multan Branch</option>
             <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'islamabad'" value="Islamabad">🏢 Islamabad Branch</option>
@@ -1926,6 +1927,7 @@
                 class="form-select text-xs font-bold w-full"
               >
                 <option value="Peshawar">Peshawar (Head Office)</option>
+                <option value="Peshawar Workshop">Peshawar Workshop</option>
                 <option value="Lahore">Lahore</option>
                 <option value="Multan">Multan</option>
                 <option value="Islamabad">Islamabad</option>
@@ -2501,6 +2503,7 @@
 
               <select v-else v-model="newPartyForm.branch" required class="form-select text-xs font-bold">
                 <option value="Peshawar">Peshawar</option>
+                <option value="Peshawar Workshop">Peshawar Workshop</option>
                 <option value="Lahore">Lahore</option>
                 <option value="Multan">Multan</option>
                 <option value="Islamabad">Islamabad</option>
@@ -2964,7 +2967,7 @@
             </FormField>
 
             <FormField label="Branch" input-id="retBranch" :required="true">
-              <SelectInput id="retBranch" v-model="returnForm.branch" :options="['Peshawar', 'Multan', 'Lahore']" class="font-bold" />
+              <SelectInput id="retBranch" v-model="returnForm.branch" :options="['Peshawar', 'Peshawar Workshop', 'Lahore', 'Multan', 'Islamabad', 'Karachi']" class="font-bold" />
             </FormField>
           </div>
 
@@ -3119,6 +3122,7 @@
               <label class="form-label">Receiving Branch *</label>
               <select v-model="salesPaymentInForm.branch" :disabled="!authStore.isSuperAdmin" required class="form-select font-bold disabled:opacity-80">
                 <option v-if="authStore.isSuperAdmin" value="Peshawar">Peshawar HO</option>
+                <option v-if="authStore.isSuperAdmin" value="Peshawar Workshop">Peshawar Workshop</option>
                 <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'lahore'" value="Lahore">Lahore Office</option>
                 <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'multan'" value="Multan">Multan Branch</option>
                 <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'islamabad'" value="Islamabad">Islamabad Branch</option>
@@ -3304,6 +3308,7 @@
               <label class="form-label">Disbursing Branch *</label>
               <select v-model="salesPaymentOutForm.branch" :disabled="!authStore.isSuperAdmin" required class="form-select font-bold disabled:opacity-80">
                 <option v-if="authStore.isSuperAdmin" value="Peshawar">Peshawar HO</option>
+                <option v-if="authStore.isSuperAdmin" value="Peshawar Workshop">Peshawar Workshop</option>
                 <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'lahore'" value="Lahore">Lahore Office</option>
                 <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'multan'" value="Multan">Multan Branch</option>
                 <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'islamabad'" value="Islamabad">Islamabad Branch</option>

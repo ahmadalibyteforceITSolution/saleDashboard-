@@ -149,6 +149,7 @@
             <div class="input-wrapper">
               <select v-if="authStore.isSuperAdmin" v-model="reportBranchFilter" class="filter-select">
                 <option value="Peshawar">🏢 Peshawar HO (Default)</option>
+                <option value="Peshawar Workshop">Peshawar Workshop</option>
                 <option value="ALL">🌐 All Branches (Consolidated)</option>
                 <option value="Lahore">Lahore Branch</option>
                 <option value="Multan">Multan Branch</option>
@@ -352,7 +353,7 @@
         <!-- BRANCH KPI CARDS -->
         <div class="kpi-grid">
           <KpiCard
-            v-for="bName in ['Peshawar', 'Multan', 'Lahore']"
+            v-for="bName in ['Peshawar', 'Peshawar Workshop', 'Lahore', 'Multan', 'Islamabad', 'Karachi']"
             :key="bName"
             :label="`${bName} Branch`"
             :value="formatBalance(getBranchSalesTotal(bName))"
@@ -696,8 +697,11 @@
               class="form-select text-xs bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white"
             >
               <option value="Peshawar">Peshawar HO</option>
-              <option value="Multan">Multan Branch</option>
+              <option value="Peshawar Workshop">Peshawar Workshop</option>
               <option value="Lahore">Lahore Branch</option>
+              <option value="Multan">Multan Branch</option>
+              <option value="Islamabad">Islamabad Branch</option>
+              <option value="Karachi">Karachi Branch</option>
             </select>
           </div>
 
@@ -1374,7 +1378,7 @@ const chartDataPoints = computed(() => {
 })
 
 const branchMetrics = computed(() => {
-  const branches = ['Peshawar', 'Multan', 'Lahore']
+  const branches = ['Peshawar', 'Peshawar Workshop', 'Lahore', 'Multan', 'Islamabad', 'Karachi']
   const totals = branches.map(b => getBranchSalesTotal(b))
   const maxRev = Math.max(...totals, 0)
   return branches.map(bName => {
