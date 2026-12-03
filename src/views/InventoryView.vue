@@ -354,10 +354,10 @@
                       </strong>
                     </div>
 
-                    <div class="p-2.5 bg-slate-900/90 dark:bg-slate-900/90 rounded-xl border border-slate-800 shadow-xs">
+                    <div v-if="selectedItem.hsnCode" class="p-2.5 bg-slate-900/90 dark:bg-slate-900/90 rounded-xl border border-slate-800 shadow-xs">
                       <span class="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">HSN Code</span>
                       <strong class="text-slate-200 font-mono text-xs sm:text-sm font-black block mt-1">
-                        {{ selectedItem.hsnCode || '9018.9000' }}
+                        {{ selectedItem.hsnCode }}
                       </strong>
                     </div>
                   </div>
@@ -2691,10 +2691,15 @@ watch(() => route.query.action, (act) => {
 })
 
 watch(filteredItemList, (list) => {
-  if (list.length > 0 && (!selectedItem.value || !list.some(i => i.sku === selectedItem.value.sku))) {
-    selectedItem.value = list[0]
+  if (!list || list.length === 0) {
+    selectedItem.value = null
+    return
   }
-})
+  const matched = selectedItem.value
+    ? list.find(i => (i.sku && i.sku === selectedItem.value.sku) || (i.id && i.id === selectedItem.value.id))
+    : null
+  selectedItem.value = matched || list[0]
+}, { immediate: true })
 </script>
 
 <style scoped>
