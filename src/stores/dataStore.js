@@ -3311,7 +3311,9 @@ export const useDataStore = defineStore('data', () => {
       const itemsSumUnits = (c.items || []).reduce((s, it) => s + (Number(it.quantity || it.qty) || 0), 0)
 
       const calcPurchaseCost = Number(c.purchaseCost !== undefined ? c.purchaseCost : (c.totalCostValue || c.totalAmount || itemsSumCost || 0))
+      const calcDiscount = Number(c.discount || 0)
       const calcLandingCost = Number(c.landingCost || 0)
+      const calcNetTotal = Math.max(0, calcPurchaseCost - calcDiscount + calcLandingCost)
       const calcTotalUnits = linkedSerials.length || itemsSumUnits || Number(c.totalUnits || c.quantity || 0)
 
       return {
@@ -3322,9 +3324,10 @@ export const useDataStore = defineStore('data', () => {
         supplierName: c.supplierName || c.companyName || c.supplier || 'Consignment Supplier',
         shipmentDetails: c.shipmentDetails || `${c.destinationCity || c.branch || c.allocationCity || 'Depot'} Destination Consignment`,
         purchaseCost: calcPurchaseCost,
+        discount: calcDiscount,
         landingCost: calcLandingCost,
-        totalCostValue: calcPurchaseCost + calcLandingCost,
-        totalAmount: calcPurchaseCost + calcLandingCost,
+        totalCostValue: calcNetTotal,
+        totalAmount: calcNetTotal,
         receivingDate: c.receivingDate || c.arrivalDate || c.blDate,
         branch: c.branch || c.destinationCity || c.allocationCity || 'Peshawar',
         allocationCity: c.allocationCity || c.branch || c.destinationCity || 'Peshawar',

@@ -268,7 +268,10 @@
                   {{ bl.totalUnits || bl.quantity || (bl.items ? bl.items.reduce((s, it) => s + Number(it.quantity || 0), 0) : 0) }} units
                 </td>
                 <td class="font-mono text-xs font-bold text-slate-900 dark:text-slate-100">
-                  PKR {{ (bl.purchaseCost || bl.totalCostValue || getBLCalculatedPurchaseCost(bl) || 0).toLocaleString() }}
+                  <div>PKR {{ (bl.totalCostValue !== undefined ? bl.totalCostValue : (bl.purchaseCost || getBLCalculatedPurchaseCost(bl) || 0)).toLocaleString() }}</div>
+                  <div v-if="Number(bl.discount || 0) > 0" class="text-[10px] font-semibold text-rose-500 dark:text-rose-400">
+                    Disc: -PKR {{ Number(bl.discount).toLocaleString() }}
+                  </div>
                 </td>
                 <td class="font-mono text-xs font-black text-amber-600 dark:text-amber-400">
                   PKR {{ (bl.landingCost || 0).toLocaleString() }}
