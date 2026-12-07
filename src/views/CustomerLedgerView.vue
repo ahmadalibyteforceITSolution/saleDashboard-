@@ -690,7 +690,10 @@
 
                       <!-- Total -->
                       <td class="py-3 px-3 text-right font-mono font-bold text-slate-800 dark:text-slate-100">
-                        {{ formatVyaparBalance(tx.total, 'Rs ') }}
+                        <div>{{ formatVyaparBalance(tx.total, 'Rs ') }}</div>
+                        <div v-if="tx.discount > 0" class="text-[10px] font-semibold text-rose-500 dark:text-rose-400">
+                          Disc: -Rs {{ Number(tx.discount).toLocaleString() }}
+                        </div>
                       </td>
 
                       <!-- Balance -->
@@ -2262,9 +2265,10 @@ const partyTransactions = computed(() => {
 
   // 1. Sales Invoices
   ;(ledger.value?.invoices || []).forEach(inv => {
-    const total = Number(inv.grandTotal || 0)
+    const discount = Number(inv.discount || 0)
+    const total = Number(inv.grandTotal || Math.max(0, (Number(inv.subtotal || 0) + Number(inv.tax || 0)) - discount))
     const paid = Number(inv.paidAmount || 0)
-    const bal = inv.paymentStatus === 'Paid' ? 0 : ((inv.outstandingBalance !== undefined && inv.outstandingBalance !== null && Number(inv.outstandingBalance) > 0) ? Number(inv.outstandingBalance) : Math.max(0, total - paid))
+    const bal = inv.paymentStatus === 'Paid' ? 0 : Math.max(0, total - paid)
     txList.push({
       id: `inv_${inv.invoiceNo}`,
       type: 'Sale',
@@ -2272,6 +2276,7 @@ const partyTransactions = computed(() => {
       number: inv.invoiceNo,
       date: inv.saleDate || '2026-08-12',
       total: total,
+      discount,
       balance: bal,
       raw: inv
     })
@@ -2354,6 +2359,7 @@ const partyTransactions = computed(() => {
       number: bl.blNumber,
       date: bl.blDate || '2026-08-05',
       total: blTotal,
+      discount: Number(bl.discount || 0),
       balance: blBal,
       raw: bl
     })
@@ -2384,6 +2390,7 @@ const partyTransactions = computed(() => {
       number: po.poNumber || po.blNumber || 'PO-2026',
       date: po.orderDate || po.date || '2026-08-10',
       total: poTotal,
+      discount: Number(po.discount || 0),
       balance: poBal,
       raw: po
     })

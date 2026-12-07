@@ -5744,10 +5744,11 @@ export const useDataStore = defineStore('data', () => {
       target.receivingDate = updatedData.receivingDate
       target.arrivalDate = updatedData.receivingDate
     }
+    if (updatedData.discount !== undefined) target.discount = Number(updatedData.discount || 0)
     if (updatedData.landingCost !== undefined) target.landingCost = Number(updatedData.landingCost || 0)
     if (updatedData.purchaseCost !== undefined) {
       target.purchaseCost = Number(updatedData.purchaseCost || 0)
-      target.totalCostValue = Number(updatedData.purchaseCost || 0) + Number(target.landingCost || 0)
+      target.totalCostValue = Math.max(0, Number(updatedData.purchaseCost || 0) - Number(target.discount || 0) + Number(target.landingCost || 0))
       target.totalAmount = target.totalCostValue
     }
     if (updatedData.totalCostValue !== undefined) {
@@ -5803,6 +5804,7 @@ export const useDataStore = defineStore('data', () => {
       poMatch.orderDate = target.blDate || poMatch.orderDate
       poMatch.totalAmount = target.totalCostValue || target.purchaseCost || 0
       poMatch.totalCostValue = poMatch.totalAmount
+      poMatch.discount = Number(target.discount || 0)
       if (target.paidAmount !== undefined) poMatch.paidAmount = Number(target.paidAmount || 0)
       poMatch.balance = Math.max(0, Number(poMatch.totalAmount || 0) - Number(poMatch.paidAmount || 0))
       if (updatedData.items !== undefined) poMatch.items = updatedData.items
@@ -5841,6 +5843,7 @@ export const useDataStore = defineStore('data', () => {
           orderDate: target.blDate || target.arrivalDate,
           totalAmount: target.totalCostValue || target.purchaseCost || 0,
           totalCostValue: target.totalCostValue || target.purchaseCost || 0,
+          discount: Number(target.discount || 0),
           paidAmount: Number(target.paidAmount || 0),
           balance: Math.max(0, Number(target.totalCostValue || target.purchaseCost || 0) - Number(target.paidAmount || 0)),
           purchaseCost: target.purchaseCost,

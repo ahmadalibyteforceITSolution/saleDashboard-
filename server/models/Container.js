@@ -46,8 +46,12 @@ const containerSchema = new mongoose.Schema({
   },
   basePurchaseCost: { type: Number, default: 0 },
   purchaseCost: { type: Number, default: 0 },
+  discount: { type: Number, default: 0 },
   landingCost: { type: Number, default: 0 },
   totalCostValue: { type: Number, default: 0 },
+  paidAmount: { type: Number, default: 0 },
+  balance: { type: Number, default: 0 },
+  principal: { type: String, default: '' },
   totalRetailValue: { type: Number, default: 0 },
   totalUnits: { type: Number, default: 0 },
   serialNumbers: [mongoose.Schema.Types.Mixed]
