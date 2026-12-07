@@ -3095,12 +3095,17 @@ function handlePurchaseTableArrowNav(e) {
   }
 }
 
-function sharePurchaseOnWhatsApp(overrideBlNo = null) {
+function sharePurchaseOnWhatsApp(overrideBlNo = null, preOpenedWin = null) {
   const partyName = String(form.value.supplier || 'Supplier').trim()
-  const partyDoc = (dataStore.customers || []).find(c => (c?.name || '').trim().toLowerCase() === partyName.toLowerCase())
-  let rawPhone = String(form.value.phone || partyDoc?.phone || '').replace(/[^\d]/g, '')
+  const partyLower = partyName.toLowerCase()
+  const partyDoc = (dataStore.customers || []).find(c => (c?.name || '').trim().toLowerCase() === partyLower)
+  const suppDoc = (dataStore.suppliers || []).find(s => (typeof s === 'object' ? (s?.name || s?.companyName || '') : '').trim().toLowerCase() === partyLower)
+  let rawPhone = String(form.value.phone || partyDoc?.phone || suppDoc?.phone || '').replace(/[^\d]/g, '')
+  if (rawPhone.startsWith('00')) rawPhone = rawPhone.slice(2)
   if (rawPhone.startsWith('0') && rawPhone.length === 11) {
     rawPhone = '92' + rawPhone.slice(1)
+  } else if (rawPhone.length === 10 && rawPhone.startsWith('3')) {
+    rawPhone = '92' + rawPhone
   }
   const blRef = overrideBlNo || form.value.blNumber || 'DRAFT'
   const invRef = form.value.invoiceNumber?.trim() || `INV-${blRef}`
@@ -3117,7 +3122,7 @@ function sharePurchaseOnWhatsApp(overrideBlNo = null) {
     `*PURCHASE BILL — ${invRef}*`,
     `BL Ref: ${blRef}`,
     `Party: ${partyName}`,
-    `Date: ${form.value.billDate}`,
+    `Date: ${form.value.blDate}`,
     `Branch: ${form.value.branch}`,
     '',
     itemsLines || 'Consignment Items',
@@ -3127,9 +3132,16 @@ function sharePurchaseOnWhatsApp(overrideBlNo = null) {
     `Payable Balance: PKR ${balanceDue.toLocaleString()}`
   ].join('\n')
   const waUrl = rawPhone
-    ? `https://wa.me/${rawPhone}?text=${encodeURIComponent(message)}`
-    : `https://wa.me/?text=${encodeURIComponent(message)}`
-  window.open(waUrl, '_blank', 'noopener,noreferrer')
+    ? `https://api.whatsapp.com/send?phone=${rawPhone}&text=${encodeURIComponent(message)}`
+    : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`
+  if (preOpenedWin && !preOpenedWin.closed) {
+    preOpenedWin.location.href = waUrl
+    return
+  }
+  const opened = window.open(waUrl, '_blank', 'noopener,noreferrer')
+  if (!opened) {
+    window.location.href = waUrl
+  }
 }
 
 // ── Submit & Register Bill ──
@@ -3149,6 +3161,9 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
     uiStore.showModal('Validation Error', 'Please select or enter a Supplier / Exporter.', 'warning')
     return
   }
+  // Pre-open WhatsApp tab synchronously inside click gesture so browsers never block it
+  const waTab = openWhatsAppAfterSave === true ? window.open('about:blank', '_blank') : null
+  let waRedirected = false
   await autoEnsureSupplierExists(form.value.supplier)
 
   // Filter out untouched blank placeholder rows when other populated rows exist
@@ -3421,11 +3436,56 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
     }
 
     if (uiStore.editingPurchaseData) {
-      const origId = uiStore.editingPurchaseData.blNumber ||
+      const origId = uiStore.editingPurchaseData.id ||
+        uiStore.editingPurchaseData._id ||
+        uiStore.editingPurchaseData.blNumber ||
         uiStore.editingPurchaseData.containerNo ||
         uiStore.editingPurchaseData.poNumber ||
-        uiStore.editingPurchaseData.id ||
         blNo
+
+      const origBlLower = String(uiStore.editingPurchaseData.blNumber || uiStore.editingPurchaseData.containerNo || blNo).trim().toLowerCase()
+      const origSuppLower = String(uiStore.editingPurchaseData.supplierName || uiStore.editingPurchaseData.supplier || partyName).trim().toLowerCase()
+
+      // 1. Subtract stock for any product that was removed completely during edit
+      const newProductIds = new Set(containerItems.map(ci => ci.productId).filter(Boolean))
+      const newProductSkus = new Set(containerItems.map(ci => String(ci.sku || '').toLowerCase()).filter(Boolean))
+      ;(uiStore.editingPurchaseData.items || []).forEach(prevIt => {
+        const stillExists = (prevIt.productId && newProductIds.has(prevIt.productId)) ||
+          (prevIt.sku && newProductSkus.has(String(prevIt.sku).toLowerCase()))
+        if (!stillExists) {
+          const prod = (dataStore.products || []).find(p =>
+            (prevIt.productId && p.id === prevIt.productId) ||
+            (prevIt.sku && p.sku && p.sku.toLowerCase() === String(prevIt.sku).toLowerCase())
+          )
+          if (prod) {
+            const removedQty = Number(prevIt.quantity || prevIt.qty || 0)
+            prod.stockQty = Math.max(0, Number(prod.stockQty || 0) - removedQty)
+          }
+        }
+      })
+
+      // 2. Prune Available serials that were removed when decreasing quantity during edit (never touch Sold serials)
+      const keptSerialCodes = new Set(generatedSerialsList.map(s => String(s.serialCode || '').trim().toLowerCase()).filter(Boolean))
+      dataStore.serials = (dataStore.serials || []).filter(s => {
+        const sBl = String(s.blNumber || s.containerNo || '').trim().toLowerCase()
+        const sSupp = String(s.supplierName || '').trim().toLowerCase()
+        const belongsToThisBL = (sBl === origBlLower || sBl === blNo.toLowerCase()) && (!origSuppLower || !sSupp || sSupp === origSuppLower)
+        if (!belongsToThisBL) return true
+        if (String(s.status || '').toLowerCase() === 'sold') return true
+        return keptSerialCodes.has(String(s.serialCode || '').trim().toLowerCase())
+      })
+
+      // 3. Re-sync paymentOutVouchers for this BL if paidAmount changed
+      const paidVal = Number(form.value.paidAmount || 0)
+      const matchingVoucher = (dataStore.paymentOutVouchers || []).find(v =>
+        String(v.refInvoiceNo || '').trim().toLowerCase() === origBlLower &&
+        String(v.payee || v.supplier || '').trim().toLowerCase() === origSuppLower
+      )
+      if (matchingVoucher) {
+        matchingVoucher.amount = paidVal
+        matchingVoucher.payee = partyName
+        matchingVoucher.refInvoiceNo = blNo
+      }
 
       try {
         await dataStore.updateBL(origId, {
@@ -3445,6 +3505,9 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
           branch: branchName,
           receivingDate: blDate,
           arrivalDate: blDate,
+          paidAmount: paidVal,
+          paymentType: form.value.paymentType || 'Bank Transfer',
+          balance: Math.max(0, computedGrandTotal.value - paidVal),
           directExpenses: {
             customsDuty: Number(form.value.directCustomsDuty || 0),
             freightPort: Number(form.value.directFreightPort || 0),
@@ -3473,7 +3536,11 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
       }
 
       if (openWhatsAppAfterSave === true) {
-        sharePurchaseOnWhatsApp(blNo)
+        sharePurchaseOnWhatsApp(blNo, waTab)
+        waRedirected = true
+      }
+      if (typeof dataStore.syncWithBackend === 'function') {
+        dataStore.syncWithBackend().catch(() => {})
       }
       uiStore.closePurchaseModal()
       uiStore.showModal(
@@ -3593,7 +3660,11 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
     dataStore.saveState()
 
     if (openWhatsAppAfterSave === true) {
-      sharePurchaseOnWhatsApp(blNo)
+      sharePurchaseOnWhatsApp(blNo, waTab)
+      waRedirected = true
+    }
+    if (typeof dataStore.syncWithBackend === 'function') {
+      dataStore.syncWithBackend().catch(() => {})
     }
 
     // Automatically and immediately close the modal
@@ -3602,6 +3673,9 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
   } catch (err) {
     uiStore.showModal('Save Error', err.message || 'An unexpected error occurred while saving the bill.', 'danger')
   } finally {
+    if (waTab && !waRedirected && !waTab.closed) {
+      try { waTab.close() } catch (e) {}
+    }
     isSubmittingPurchase.value = false
   }
 }

@@ -3362,6 +3362,9 @@ async function handleSaveSaleReturn() {
       paymentMethod: 'Cash Payment'
     })
     uiStore.showToast(`Sales Return recorded & credit note issued!`, 'success')
+    if (typeof dataStore.syncWithBackend === 'function') {
+      dataStore.syncWithBackend().catch(() => {})
+    }
     uiStore.closeSaleReturnModal()
   } finally {
     isQuickSaving.value = false
@@ -3966,6 +3969,9 @@ async function handleSavePurchaseReturn() {
     })
 
     uiStore.showToast(`Purchase Return recorded & Debit Note generated!`, 'success')
+    if (typeof dataStore.syncWithBackend === 'function') {
+      dataStore.syncWithBackend().catch(() => {})
+    }
     uiStore.closePurchaseReturnModal()
   } finally {
     isQuickSaving.value = false

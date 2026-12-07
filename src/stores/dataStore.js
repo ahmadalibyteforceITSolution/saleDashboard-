@@ -1313,9 +1313,13 @@ export const useDataStore = defineStore('data', () => {
 
     const totalInvoiced = invoices.reduce((acc, i) => acc + (Number(i.grandTotal) || 0), 0)
     const totalPaid = receipts.reduce((acc, r) => acc + (Number(r.amount) || 0), 0)
-    const totalReturned = returns.reduce((acc, ret) => acc + (Number(ret.totalRefundAmount) || 0), 0)
-    const totalDisbursed = paymentsOut.reduce((acc, p) => acc + (Number(p.amount) || 0), 0)
-    const outstandingBalance = Math.max(0, totalInvoiced - totalPaid - totalReturned + totalDisbursed)
+    const totalReturned = returns.reduce((acc, ret) => acc + (Number(ret.totalRefundAmount || ret.totalReturnAmount || ret.grandTotal || 0)), 0)
+    const customerRefundsOut = paymentsOut
+      .filter(p => p.category === 'Customer Refund')
+      .reduce((acc, p) => acc + (Number(p.amount) || 0), 0)
+    const totalDisbursed = customerRefundsOut
+    const netReceivable = totalInvoiced - totalPaid - totalReturned + customerRefundsOut
+    const outstandingBalance = Math.max(0, netReceivable)
 
     // Items bought breakdown
     const purchasedItemsMap = {}
@@ -1350,6 +1354,7 @@ export const useDataStore = defineStore('data', () => {
       totalPaid,
       totalReturned,
       totalDisbursed,
+      netReceivable,
       outstandingBalance,
       purchasedItems: Object.values(purchasedItemsMap)
     }
@@ -1383,8 +1388,10 @@ export const useDataStore = defineStore('data', () => {
 
     const totalInvoiced = invoices.reduce((acc, i) => acc + (Number(i.grandTotal) || 0), 0)
     const totalPaid = receipts.reduce((acc, r) => acc + (Number(r.amount) || 0), 0)
-    const totalReturned = returns.reduce((acc, ret) => acc + (Number(ret.totalRefundAmount) || 0), 0)
-    const totalDisbursed = paymentsOut.reduce((acc, p) => acc + (Number(p.amount) || 0), 0)
+    const totalReturned = returns.reduce((acc, ret) => acc + (Number(ret.totalRefundAmount || ret.totalReturnAmount || ret.grandTotal || 0)), 0)
+    const totalDisbursed = paymentsOut
+      .filter(p => p.category === 'Customer Refund')
+      .reduce((acc, p) => acc + (Number(p.amount) || 0), 0)
 
     return Math.max(0, totalInvoiced - totalPaid - totalReturned + totalDisbursed)
   }
@@ -1408,25 +1415,10 @@ export const useDataStore = defineStore('data', () => {
       ((pr.supplier || pr.supplierName || '').trim().toLowerCase() === sNameClean)
     )
 
-    // Deduplicate PO and BL sharing the same blNumber so totalPurchases is not double-counted
+    // Deduplicate BL and PO sharing the same blNumber: authoritative BLs first, then orphan POs
     const seenKeys = new Set()
     let totalPurchases = 0
     let directPaidFromDocs = 0
-
-    matchingPOs.forEach(po => {
-      const blKey = String(po.blNumber || po.poNumber || po.id || '').trim().toLowerCase()
-      if (blKey) seenKeys.add(blKey)
-      totalPurchases += Number(po.totalAmount || po.totalCostValue || po.totalCost || 0)
-      const poPaid = Number(po.paidAmount || 0)
-      // Only count po.paidAmount directly if no paymentOutVoucher already references this BL/PO
-      const hasVoucher = matchingPayOut.some(v => {
-        const ref = String(v.refInvoiceNo || '').trim().toLowerCase()
-        return ref && (ref === blKey || ref === String(po.poNumber || '').trim().toLowerCase())
-      })
-      if (!hasVoucher && poPaid > 0) {
-        directPaidFromDocs += poPaid
-      }
-    })
 
     matchingBLs.forEach(bl => {
       const blKey = String(bl.blNumber || bl.containerNo || bl.id || '').trim().toLowerCase()
@@ -1440,6 +1432,23 @@ export const useDataStore = defineStore('data', () => {
       })
       if (!hasVoucher && blPaid > 0) {
         directPaidFromDocs += blPaid
+      }
+    })
+
+    matchingPOs.forEach(po => {
+      const rawPo = String(po.poNumber || '').trim().toLowerCase()
+      const strippedPo = rawPo.replace(/^po-/, '')
+      const blKey = String(po.blNumber || strippedPo || po.id || '').trim().toLowerCase()
+      if (blKey && (seenKeys.has(blKey) || (strippedPo && seenKeys.has(strippedPo)))) return
+      if (blKey) seenKeys.add(blKey)
+      totalPurchases += Number(po.totalAmount || po.totalCostValue || po.totalCost || 0)
+      const poPaid = Number(po.paidAmount || 0)
+      const hasVoucher = matchingPayOut.some(v => {
+        const ref = String(v.refInvoiceNo || '').trim().toLowerCase()
+        return ref && (ref === blKey || ref === rawPo)
+      })
+      if (!hasVoucher && poPaid > 0) {
+        directPaidFromDocs += poPaid
       }
     })
 
@@ -1464,13 +1473,15 @@ export const useDataStore = defineStore('data', () => {
 
     const vouchersPaid = matchingPayOut.reduce((acc, v) => acc + Number(v.amount || 0), 0)
     const totalPaidOut = vouchersPaid + directPaidFromDocs
-    const totalReturned = matchingReturns.reduce((acc, pr) => acc + Number(pr.totalReturnAmount || 0), 0)
-    const payableBalance = Math.max(0, totalPurchases - totalPaidOut - totalReturned)
+    const totalReturned = matchingReturns.reduce((acc, pr) => acc + Number(pr.totalReturnAmount || pr.totalRefundAmount || pr.totalAmount || 0), 0)
+    const netPayable = totalPurchases - totalPaidOut - totalReturned
+    const payableBalance = Math.max(0, netPayable)
 
     return {
       totalPurchases,
       totalPaidOut,
       totalReturned,
+      netPayable,
       payableBalance
     }
   }
@@ -5741,29 +5752,62 @@ export const useDataStore = defineStore('data', () => {
     }
     if (updatedData.blStatus !== undefined) target.blStatus = updatedData.blStatus
     if (updatedData.notes !== undefined) target.notes = updatedData.notes
+    if (updatedData.invoiceNumber !== undefined) target.invoiceNumber = updatedData.invoiceNumber
+    if (updatedData.invoiceNo !== undefined) target.invoiceNo = updatedData.invoiceNo
+    if (updatedData.principal !== undefined) target.principal = updatedData.principal
+    if (updatedData.customer !== undefined) target.customer = updatedData.customer
+    if (updatedData.customerName !== undefined) target.customerName = updatedData.customerName
+    if (updatedData.customers !== undefined) target.customers = updatedData.customers
+    if (updatedData.directExpenses !== undefined) target.directExpenses = updatedData.directExpenses
+    if (updatedData.indirectExpenses !== undefined) target.indirectExpenses = updatedData.indirectExpenses
+    if (updatedData.paidAmount !== undefined) target.paidAmount = Number(updatedData.paidAmount || 0)
+    if (updatedData.paymentType !== undefined) target.paymentType = updatedData.paymentType
+    if (updatedData.balance !== undefined) target.balance = Number(updatedData.balance || 0)
     if (updatedData.items !== undefined) target.items = updatedData.items
     if (updatedData.serialNumbers !== undefined) target.serialNumbers = updatedData.serialNumbers
     if (updatedData.machineCodes !== undefined) target.machineCodes = updatedData.machineCodes
     if (updatedData.serials !== undefined) target.serials = updatedData.serials
     if (updatedData.totalUnits !== undefined) target.totalUnits = updatedData.totalUnits
 
-    // Also synchronize corresponding purchaseOrder if it exists
-    const poMatch = (purchaseOrders.value || []).find(p =>
-      String(p.poNumber || '').toLowerCase() === cleanId ||
-      String(p.blNumber || '').toLowerCase() === cleanId ||
-      String(p.id || '').toLowerCase() === cleanId
-    )
-    if (poMatch) {
+    // Remove any accidental duplicate containers sharing the same id or (blNumber + supplierName)
+    const targetBlLower = String(target.blNumber || target.containerNo || '').trim().toLowerCase()
+    const targetSuppLower = String(target.supplierName || target.supplier || target.companyName || '').trim().toLowerCase()
+    containers.value = containers.value.filter(c => {
+      if (c === target) return true
+      if (target.id && c.id && String(c.id) === String(target.id)) return false
+      const cBl = String(c.blNumber || c.containerNo || '').trim().toLowerCase()
+      const cSupp = String(c.supplierName || c.supplier || c.companyName || '').trim().toLowerCase()
+      if (targetBlLower && cBl === targetBlLower && targetSuppLower && cSupp === targetSuppLower) return false
+      return true
+    })
+
+    // Synchronize ALL corresponding purchaseOrders so Parties never shows stale or duplicate POs
+    const poMatches = (purchaseOrders.value || []).filter(p => {
+      const pPo = String(p.poNumber || '').trim().toLowerCase()
+      const pBl = String(p.blNumber || '').trim().toLowerCase()
+      const pId = String(p.id || p._id || '').trim().toLowerCase()
+      return pPo === cleanId ||
+        pBl === cleanId ||
+        pId === cleanId ||
+        (targetBlLower && (pBl === targetBlLower || pPo === `po-${targetBlLower}` || pPo === targetBlLower))
+    })
+    poMatches.forEach(poMatch => {
+      poMatch.blNumber = target.blNumber
       poMatch.supplier = target.supplierName
       poMatch.supplierName = target.supplierName
       poMatch.companyName = target.companyName
-      poMatch.totalAmount = target.totalCostValue || target.purchaseCost
-      poMatch.items = target.items
+      poMatch.orderDate = target.blDate || poMatch.orderDate
+      poMatch.totalAmount = target.totalCostValue || target.purchaseCost || 0
+      poMatch.totalCostValue = poMatch.totalAmount
+      if (target.paidAmount !== undefined) poMatch.paidAmount = Number(target.paidAmount || 0)
+      poMatch.balance = Math.max(0, Number(poMatch.totalAmount || 0) - Number(poMatch.paidAmount || 0))
+      if (updatedData.items !== undefined) poMatch.items = updatedData.items
+      else poMatch.items = target.items
       poMatch.branch = target.branch
       poMatch.allocationCity = target.branch
       poMatch.landingCost = target.landingCost
       poMatch.purchaseCost = target.purchaseCost
-    }
+    })
 
     const uName = user?.name || 'SuperAdmin'
     const uRole = user?.role || 'superadmin'

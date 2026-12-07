@@ -850,9 +850,9 @@ export function exportInvoicePrint(invoice, ledgerSummary = {}) {
           <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin: 0; background: #ffffff;">
             <thead>
               <tr style="background: #f1f5f9;">
-                <th style="padding: 3px 6px; text-align: center; font-size: 10px; color: #475569; border: 1px solid #cbd5e1; width: 28px;">#</th>
-                <th style="padding: 3px 8px; text-align: left; font-size: 10px; color: #6b21a8; border: 1px solid #cbd5e1;">Machine Code</th>
-                <th style="padding: 3px 8px; text-align: left; font-size: 10px; color: #0284c7; border: 1px solid #cbd5e1;">Serial Number</th>
+                <th style="padding: 3px 6px; text-align: center; font-size: 10px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; width: 28px;">#</th>
+                <th style="padding: 3px 8px; text-align: left; font-size: 10px; background: #f1f5f9; color: #6b21a8; border: 1px solid #cbd5e1;">Machine Code</th>
+                <th style="padding: 3px 8px; text-align: left; font-size: 10px; background: #f1f5f9; color: #0284c7; border: 1px solid #cbd5e1;">Serial Number</th>
               </tr>
             </thead>
             <tbody>
@@ -879,15 +879,15 @@ export function exportInvoicePrint(invoice, ledgerSummary = {}) {
 
     return `
       <tr>
-        <td style="text-align: center; vertical-align: top; padding-top: 10px;">${idx + 1}</td>
-        <td style="vertical-align: top;">
+        <td style="text-align: center; vertical-align: middle;">${idx + 1}</td>
+        <td style="vertical-align: middle;">
           <div style="font-weight: 700; color: #0f172a; font-size: 13px;">${it.productName}</div>
           ${(it.productCode || it.sku) ? `<div style="font-size: 10px; color: #64748b; font-family: monospace; margin-top: 1px;">SKU: ${it.productCode || it.sku}</div>` : ''}
           ${unitsHtml}
         </td>
-        <td style="text-align: center; font-family: monospace; font-weight: 700; vertical-align: top; padding-top: 10px;">${it.qty}</td>
-        <td style="text-align: center; font-family: monospace; vertical-align: top; padding-top: 10px;">PKR ${unitPrice.toLocaleString()}</td>
-        <td style="text-align: center; font-family: monospace; font-weight: 700; color: #047857; vertical-align: top; padding-top: 10px;">PKR ${lineTotal.toLocaleString()}</td>
+        <td style="text-align: center; font-family: monospace; font-weight: 700; vertical-align: middle; font-size: 13px;">${it.qty}</td>
+        <td style="text-align: center; font-family: monospace; vertical-align: middle;">PKR ${unitPrice.toLocaleString()}</td>
+        <td style="text-align: center; font-family: monospace; font-weight: 700; color: #047857; vertical-align: middle;">PKR ${lineTotal.toLocaleString()}</td>
       </tr>
     `
   }).join('')
@@ -3337,9 +3337,9 @@ export function exportSaleDeliveryChallanPrint(invoice, dcDetails = {}) {
           <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin: 0; background: #ffffff;">
             <thead>
               <tr style="background: #f1f5f9;">
-                <th style="padding: 3px 6px; text-align: center; font-size: 10px; color: #475569; border: 1px solid #cbd5e1; width: 28px;">#</th>
-                <th style="padding: 3px 8px; text-align: left; font-size: 10px; color: #6b21a8; border: 1px solid #cbd5e1;">Machine Code</th>
-                <th style="padding: 3px 8px; text-align: left; font-size: 10px; color: #0284c7; border: 1px solid #cbd5e1;">Serial Number</th>
+                <th style="padding: 3px 6px; text-align: center; font-size: 10px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; width: 28px;">#</th>
+                <th style="padding: 3px 8px; text-align: left; font-size: 10px; background: #f1f5f9; color: #6b21a8; border: 1px solid #cbd5e1;">Machine Code</th>
+                <th style="padding: 3px 8px; text-align: left; font-size: 10px; background: #f1f5f9; color: #0284c7; border: 1px solid #cbd5e1;">Serial Number</th>
               </tr>
             </thead>
             <tbody>

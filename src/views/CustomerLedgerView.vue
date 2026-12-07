@@ -1940,11 +1940,21 @@ const allPartiesList = computed(() => {
 
   const computePartyNetBalance = (partyName, fallbackBal = 0, isSupplierHint = false) => {
     const ledgerData = dataStore.getCustomerLedger(partyName)
-    const receivable = Number(ledgerData?.outstandingBalance || 0)
+    const netRec = ledgerData?.netReceivable !== undefined
+      ? Number(ledgerData.netReceivable)
+      : Number(ledgerData?.outstandingBalance || 0)
     const payableSummary = dataStore.getSupplierPayableSummary(partyName)
-    const payable = Number(payableSummary?.payableBalance || 0)
-    if (receivable > 0 || payable > 0) {
-      return receivable - payable
+    const netPay = payableSummary?.netPayable !== undefined
+      ? Number(payableSummary.netPayable)
+      : Number(payableSummary?.payableBalance || 0)
+    const hasActivity = (ledgerData?.invoices?.length || 0) > 0 ||
+      (ledgerData?.receipts?.length || 0) > 0 ||
+      (ledgerData?.returns?.length || 0) > 0 ||
+      Number(payableSummary?.totalPurchases || 0) > 0 ||
+      Number(payableSummary?.totalPaidOut || 0) > 0 ||
+      Number(payableSummary?.totalReturned || 0) > 0
+    if (hasActivity || netRec !== 0 || netPay !== 0) {
+      return netRec - netPay
     }
     const rawFallback = Number(fallbackBal || 0)
     if (isSupplierHint && rawFallback > 0) return -rawFallback
@@ -2309,42 +2319,19 @@ const partyTransactions = computed(() => {
     })
   })
 
-  // 5. Purchase Orders & BL Consignments (for Supplier / Vendor parties)
+  // 5. Purchase Consignments & Orphan Purchase Orders (deduplicated so same BL/ID never appears twice)
   const partyLower = (selectedCustomerName.value || '').trim().toLowerCase()
   const partyPayOutVouchers = (dataStore.paymentOutVouchers || []).filter(v =>
     (v.payee || v.supplier || '').trim().toLowerCase() === partyLower
   )
-
-  ;(dataStore.purchaseOrders || []).filter(po => (po.supplier || po.supplierName || po.companyName || '').trim().toLowerCase() === partyLower).forEach(po => {
-    const poTotal = Number(po.totalAmount || po.totalCostValue || po.totalCost || 0)
-    const blRef = String(po.blNumber || '').trim().toLowerCase()
-    const poRef = String(po.poNumber || '').trim().toLowerCase()
-    const voucherPaid = partyPayOutVouchers
-      .filter(v => {
-        const r = String(v.refInvoiceNo || '').trim().toLowerCase()
-        return r && (r === blRef || r === poRef)
-      })
-      .reduce((s, v) => s + Number(v.amount || 0), 0)
-    const poPaid = Math.max(Number(po.paidAmount || 0), voucherPaid)
-    const poBal = po.balance !== undefined && po.balance !== null && Number(po.balance) > 0
-      ? Number(po.balance)
-      : Math.max(0, poTotal - poPaid)
-
-    txList.push({
-      id: `po_${po.poNumber || po.id || Date.now()}`,
-      type: 'Purchase Order',
-      typeCategory: 'PURCHASE',
-      number: po.poNumber || po.blNumber || 'PO-2026',
-      date: po.orderDate || po.date || '2026-08-10',
-      total: poTotal,
-      balance: poBal,
-      raw: po
-    })
-  })
+  const seenPartyBlKeys = new Set()
 
   ;(dataStore.blList || []).filter(bl => (bl.supplierName || bl.supplier || bl.companyName || '').trim().toLowerCase() === partyLower).forEach(bl => {
+    const blRef = String(bl.blNumber || bl.containerNo || bl.id || '').trim().toLowerCase()
+    if (blRef && seenPartyBlKeys.has(blRef)) return
+    if (blRef) seenPartyBlKeys.add(blRef)
+
     const blTotal = Number(bl.totalCostValue || bl.totalAmount || bl.purchaseCost || 0)
-    const blRef = String(bl.blNumber || bl.containerNo || '').trim().toLowerCase()
     const voucherPaid = partyPayOutVouchers
       .filter(v => String(v.refInvoiceNo || '').trim().toLowerCase() === blRef)
       .reduce((s, v) => s + Number(v.amount || 0), 0)
@@ -2369,6 +2356,36 @@ const partyTransactions = computed(() => {
       total: blTotal,
       balance: blBal,
       raw: bl
+    })
+  })
+
+  ;(dataStore.purchaseOrders || []).filter(po => (po.supplier || po.supplierName || po.companyName || '').trim().toLowerCase() === partyLower).forEach(po => {
+    const rawPo = String(po.poNumber || '').trim().toLowerCase()
+    const strippedPo = rawPo.replace(/^po-/, '')
+    const blRef = String(po.blNumber || strippedPo || po.id || '').trim().toLowerCase()
+    // Skip if already represented by an authoritative Purchase BL record
+    if ((blRef && seenPartyBlKeys.has(blRef)) || (strippedPo && seenPartyBlKeys.has(strippedPo))) return
+    if (blRef) seenPartyBlKeys.add(blRef)
+
+    const poTotal = Number(po.totalAmount || po.totalCostValue || po.totalCost || 0)
+    const voucherPaid = partyPayOutVouchers
+      .filter(v => {
+        const r = String(v.refInvoiceNo || '').trim().toLowerCase()
+        return r && (r === blRef || r === rawPo)
+      })
+      .reduce((s, v) => s + Number(v.amount || 0), 0)
+    const poPaid = Math.max(Number(po.paidAmount || 0), voucherPaid)
+    const poBal = Math.max(0, poTotal - poPaid)
+
+    txList.push({
+      id: `po_${po.poNumber || po.id || Date.now()}`,
+      type: 'Purchase Order',
+      typeCategory: 'PURCHASE',
+      number: po.poNumber || po.blNumber || 'PO-2026',
+      date: po.orderDate || po.date || '2026-08-10',
+      total: poTotal,
+      balance: poBal,
+      raw: po
     })
   })
 

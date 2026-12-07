@@ -3560,13 +3560,23 @@ function handleSaleTableArrowNav(e) {
   }
 }
 
-function shareInvoiceOnWhatsApp(overrideInvoiceNo = null) {
-  const custName = String(posForm.value.customer || posForm.value.partyName || 'Valued Customer').trim()
-  const custDoc = (dataStore.customers || []).find(c => (c?.name || '').trim().toLowerCase() === custName.toLowerCase())
-  let rawPhone = String(posForm.value.customerPhone || custDoc?.phone || '').replace(/[^\d]/g, '')
-  if (rawPhone.startsWith('0') && rawPhone.length === 11) {
-    rawPhone = '92' + rawPhone.slice(1)
+function resolveWhatsAppPhone(name, directPhone = '') {
+  const cleanName = String(name || '').trim().toLowerCase()
+  const custDoc = (dataStore.customers || []).find(c => (c?.name || '').trim().toLowerCase() === cleanName)
+  const suppDoc = (dataStore.suppliers || []).find(s => (typeof s === 'object' ? (s?.name || s?.companyName || '') : '').trim().toLowerCase() === cleanName)
+  let digits = String(directPhone || custDoc?.phone || suppDoc?.phone || '').replace(/[^\d]/g, '')
+  if (digits.startsWith('00')) digits = digits.slice(2)
+  if (digits.startsWith('0') && digits.length === 11) {
+    digits = '92' + digits.slice(1)
+  } else if (digits.length === 10 && digits.startsWith('3')) {
+    digits = '92' + digits
   }
+  return digits
+}
+
+function buildSaleWhatsAppUrl(overrideInvoiceNo = null) {
+  const custName = String(posForm.value.customer || posForm.value.partyName || 'Valued Customer').trim()
+  const rawPhone = resolveWhatsAppPhone(custName, posForm.value.customerPhone)
   const invNo = overrideInvoiceNo || posForm.value.invoiceNo || 'DRAFT'
   const itemsLines = saleRows.value
     .filter(r => r.productId || (r.productSearchText || '').trim())
@@ -3591,10 +3601,21 @@ function shareInvoiceOnWhatsApp(overrideInvoiceNo = null) {
     'Thank you for your business!'
   ].join('\n')
 
-  const waUrl = rawPhone
-    ? `https://wa.me/${rawPhone}?text=${encodeURIComponent(message)}`
-    : `https://wa.me/?text=${encodeURIComponent(message)}`
-  window.open(waUrl, '_blank', 'noopener,noreferrer')
+  return rawPhone
+    ? `https://api.whatsapp.com/send?phone=${rawPhone}&text=${encodeURIComponent(message)}`
+    : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`
+}
+
+function shareInvoiceOnWhatsApp(overrideInvoiceNo = null, preOpenedWin = null) {
+  const waUrl = buildSaleWhatsAppUrl(overrideInvoiceNo)
+  if (preOpenedWin && !preOpenedWin.closed) {
+    preOpenedWin.location.href = waUrl
+    return
+  }
+  const opened = window.open(waUrl, '_blank', 'noopener,noreferrer')
+  if (!opened) {
+    window.location.href = waUrl
+  }
 }
 
 async function handleProcessSale(openWhatsAppAfterSave = false) {
@@ -3603,6 +3624,9 @@ async function handleProcessSale(openWhatsAppAfterSave = false) {
     uiStore.showModal('Validation Error', 'Please select or enter a Customer / Party account.', 'warning')
     return
   }
+  // Pre-open WhatsApp tab synchronously inside click gesture so browsers never block it
+  const waTab = openWhatsAppAfterSave === true ? window.open('about:blank', '_blank') : null
+  let waRedirected = false
   isSubmittingSale.value = true
   try {
   await autoEnsurePartyExists(posForm.value.customer)
@@ -3707,7 +3731,11 @@ async function handleProcessSale(openWhatsAppAfterSave = false) {
     }, authStore.user)
 
     if (openWhatsAppAfterSave === true) {
-      shareInvoiceOnWhatsApp(editInvNo)
+      shareInvoiceOnWhatsApp(editInvNo, waTab)
+      waRedirected = true
+    }
+    if (typeof dataStore.syncWithBackend === 'function') {
+      dataStore.syncWithBackend().catch(() => {})
     }
     uiStore.closeSaleModal()
     uiStore.showModal(
@@ -3914,7 +3942,11 @@ async function handleProcessSale(openWhatsAppAfterSave = false) {
   dataStore.saveState()
 
   if (openWhatsAppAfterSave === true) {
-    shareInvoiceOnWhatsApp(invoiceNo)
+    shareInvoiceOnWhatsApp(invoiceNo, waTab)
+    waRedirected = true
+  }
+  if (typeof dataStore.syncWithBackend === 'function') {
+    dataStore.syncWithBackend().catch(() => {})
   }
 
   uiStore.showModal(
@@ -3925,6 +3957,9 @@ async function handleProcessSale(openWhatsAppAfterSave = false) {
 
   uiStore.closeSaleModal()
   } finally {
+    if (waTab && !waRedirected && !waTab.closed) {
+      try { waTab.close() } catch (e) {}
+    }
     isSubmittingSale.value = false
   }
 }
