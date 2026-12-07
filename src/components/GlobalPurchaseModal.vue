@@ -3475,16 +3475,39 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
         return keptSerialCodes.has(String(s.serialCode || '').trim().toLowerCase())
       })
 
-      // 3. Re-sync paymentOutVouchers for this BL if paidAmount changed
+      // 3. Re-sync paymentOutVouchers for this BL in state AND MongoDB if paidAmount changed
       const paidVal = Number(form.value.paidAmount || 0)
       const matchingVoucher = (dataStore.paymentOutVouchers || []).find(v =>
-        String(v.refInvoiceNo || '').trim().toLowerCase() === origBlLower &&
-        String(v.payee || v.supplier || '').trim().toLowerCase() === origSuppLower
+        (String(v.refInvoiceNo || '').trim().toLowerCase() === origBlLower || String(v.refInvoiceNo || '').trim().toLowerCase() === blNo.toLowerCase()) &&
+        (!origSuppLower || String(v.payee || v.supplier || '').trim().toLowerCase() === origSuppLower || String(v.payee || v.supplier || '').trim().toLowerCase() === partyName.toLowerCase())
       )
       if (matchingVoucher) {
         matchingVoucher.amount = paidVal
         matchingVoucher.payee = partyName
         matchingVoucher.refInvoiceNo = blNo
+        matchingVoucher.paymentType = form.value.paymentType || matchingVoucher.paymentType || 'Bank Transfer'
+        if (matchingVoucher.voucherNo) {
+          try {
+            await fetch(`/api/payments-out/${encodeURIComponent(matchingVoucher.voucherNo)}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(matchingVoucher)
+            })
+          } catch (e) {}
+        }
+      } else if (paidVal > 0) {
+        try {
+          await dataStore.recordPaymentOut({
+            payee: partyName,
+            category: 'Equipment Purchase Payment',
+            paymentDate: blDate,
+            paymentType: form.value.paymentType || 'Bank Transfer',
+            amount: paidVal,
+            branch: branchName,
+            refInvoiceNo: blNo,
+            description: `Purchase Payment for BL Consignment ${blNo}`
+          }, authStore.user)
+        } catch (e) {}
       }
 
       try {

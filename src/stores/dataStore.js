@@ -1426,12 +1426,14 @@ export const useDataStore = defineStore('data', () => {
       if (blKey) seenKeys.add(blKey)
       totalPurchases += Number(bl.totalCostValue || bl.totalAmount || bl.purchaseCost || 0)
       const blPaid = Number(bl.paidAmount || 0)
-      const hasVoucher = matchingPayOut.some(v => {
-        const ref = String(v.refInvoiceNo || '').trim().toLowerCase()
-        return ref && ref === blKey
-      })
-      if (!hasVoucher && blPaid > 0) {
-        directPaidFromDocs += blPaid
+      const voucherSumForBl = matchingPayOut
+        .filter(v => {
+          const ref = String(v.refInvoiceNo || '').trim().toLowerCase()
+          return ref && ref === blKey
+        })
+        .reduce((s, v) => s + Number(v.amount || 0), 0)
+      if (blPaid > voucherSumForBl) {
+        directPaidFromDocs += (blPaid - voucherSumForBl)
       }
     })
 
@@ -1443,12 +1445,14 @@ export const useDataStore = defineStore('data', () => {
       if (blKey) seenKeys.add(blKey)
       totalPurchases += Number(po.totalAmount || po.totalCostValue || po.totalCost || 0)
       const poPaid = Number(po.paidAmount || 0)
-      const hasVoucher = matchingPayOut.some(v => {
-        const ref = String(v.refInvoiceNo || '').trim().toLowerCase()
-        return ref && (ref === blKey || ref === rawPo)
-      })
-      if (!hasVoucher && poPaid > 0) {
-        directPaidFromDocs += poPaid
+      const voucherSumForPo = matchingPayOut
+        .filter(v => {
+          const ref = String(v.refInvoiceNo || '').trim().toLowerCase()
+          return ref && (ref === blKey || ref === rawPo)
+        })
+        .reduce((s, v) => s + Number(v.amount || 0), 0)
+      if (poPaid > voucherSumForPo) {
+        directPaidFromDocs += (poPaid - voucherSumForPo)
       }
     })
 
@@ -5814,32 +5818,43 @@ export const useDataStore = defineStore('data', () => {
     addAuditLog(uName, uRole, 'INVENTORY', `Updated BL / Registry ${target.blNumber || target.containerNo}`, `Supplier: ${target.supplierName}, Branch: ${target.branch}`, 'info')
     saveState()
 
-    // Persist to MongoDB (both containers and purchases) immediately
+    // Persist to MongoDB via PUT (update existing document in place — never POST duplicates!)
     try {
-      fetch('/api/containers', {
-        method: 'POST',
+      const containerUpdateKey = String(target._id || target.id || target.blNumber || target.containerNo || cleanId).trim()
+      const containerPayload = { ...target }
+      delete containerPayload._id
+      await fetch(`/api/containers/${encodeURIComponent(containerUpdateKey)}`, {
+        method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(target)
-      }).catch(err => console.warn('Container save warning:', err))
+        body: JSON.stringify(containerPayload)
+      }).catch(err => console.warn('Container update warning:', err))
 
-      fetch('/api/purchases', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          poNumber: target.blNumber || target.containerNo,
+      for (const poMatch of poMatches) {
+        const poKey = String(poMatch._id || poMatch.poNumber || poMatch.id || target.blNumber || '').trim()
+        if (!poKey) continue
+        const poPayload = {
+          poNumber: poMatch.poNumber || target.blNumber || target.containerNo,
           blNumber: target.blNumber || target.containerNo,
           supplierName: target.supplierName,
           supplier: target.supplierName,
           companyName: target.companyName,
           orderDate: target.blDate || target.arrivalDate,
-          totalAmount: target.totalCostValue || target.purchaseCost,
+          totalAmount: target.totalCostValue || target.purchaseCost || 0,
+          totalCostValue: target.totalCostValue || target.purchaseCost || 0,
+          paidAmount: Number(target.paidAmount || 0),
+          balance: Math.max(0, Number(target.totalCostValue || target.purchaseCost || 0) - Number(target.paidAmount || 0)),
           purchaseCost: target.purchaseCost,
           landingCost: target.landingCost,
           branch: target.branch,
           allocationCity: target.branch,
           items: target.items
-        })
-      }).catch(err => console.warn('Purchase save warning:', err))
+        }
+        await fetch(`/api/purchases/${encodeURIComponent(poKey)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(poPayload)
+        }).catch(err => console.warn('Purchase update warning:', err))
+      }
     } catch (e) {}
 
     return target
