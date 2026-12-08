@@ -1969,12 +1969,21 @@ watch(() => uiStore.showGlobalPurchaseModal, (isOpen) => {
           const unitPrice = Number(it.costPrice ?? it.unitPrice ?? it.unitCost ?? 0)
           
           let itemSerials = []
+          const findStoreSerial = (code) => {
+            const clean = String(code || '').trim().toLowerCase()
+            if (!clean) return null
+            return (dataStore.serials || []).find(ds => String(ds.serialCode || '').trim().toLowerCase() === clean) || null
+          }
           if (it.serials && it.serials.length > 0) {
             itemSerials = it.serials.map(s => {
-              if (typeof s === 'string') return { serialCode: s, machineCode: s }
+              const sCode = typeof s === 'string' ? s : (s.serialCode || s.machineCode || '')
+              const mCode = typeof s === 'string' ? s : (s.machineCode || s.serialCode || '')
+              const storeDoc = findStoreSerial(sCode)
               return {
-                serialCode: s.serialCode || s.machineCode || '',
-                machineCode: s.machineCode || s.serialCode || ''
+                _id: storeDoc?._id || s?._id || undefined,
+                origSerialCode: sCode,
+                serialCode: sCode,
+                machineCode: storeDoc?.machineCode || mCode
               }
             })
           } else {
@@ -1986,6 +1995,8 @@ watch(() => uiStore.showGlobalPurchaseModal, (isOpen) => {
             )
             if (matchedSerials.length > 0) {
               itemSerials = matchedSerials.map(s => ({
+                _id: s._id || undefined,
+                origSerialCode: s.serialCode,
                 serialCode: s.serialCode,
                 machineCode: s.machineCode || s.serialCode
               }))
@@ -2030,15 +2041,32 @@ watch(() => uiStore.showGlobalPurchaseModal, (isOpen) => {
         const unitPrice = Number(edit.purchaseCost && qty > 0 ? (edit.purchaseCost / qty) : (prod?.costPrice || 0))
         
         let serialsList = []
+        const findStoreSerialFallback = (code) => {
+          const clean = String(code || '').trim().toLowerCase()
+          if (!clean) return null
+          return (dataStore.serials || []).find(ds => String(ds.serialCode || '').trim().toLowerCase() === clean) || null
+        }
         if (edit.serialNumbers && edit.serialNumbers.length > 0) {
-          serialsList = edit.serialNumbers.map(s => typeof s === 'string' ? { serialCode: s, machineCode: s } : { serialCode: s.serialCode || s.machineCode || '', machineCode: s.machineCode || s.serialCode || '' })
+          serialsList = edit.serialNumbers.map(s => {
+            const sCode = typeof s === 'string' ? s : (s.serialCode || s.machineCode || '')
+            const mCode = typeof s === 'string' ? s : (s.machineCode || s.serialCode || '')
+            const storeDoc = findStoreSerialFallback(sCode)
+            return { _id: storeDoc?._id || undefined, origSerialCode: sCode, serialCode: sCode, machineCode: storeDoc?.machineCode || mCode }
+          })
         } else if (edit.serials && edit.serials.length > 0) {
-          serialsList = edit.serials.map(s => typeof s === 'string' ? { serialCode: s, machineCode: s } : { serialCode: s.serialCode || s.machineCode || '', machineCode: s.machineCode || s.serialCode || '' })
+          serialsList = edit.serials.map(s => {
+            const sCode = typeof s === 'string' ? s : (s.serialCode || s.machineCode || '')
+            const mCode = typeof s === 'string' ? s : (s.machineCode || s.serialCode || '')
+            const storeDoc = findStoreSerialFallback(sCode)
+            return { _id: storeDoc?._id || undefined, origSerialCode: sCode, serialCode: sCode, machineCode: storeDoc?.machineCode || mCode }
+          })
         } else {
           const blNo = edit.blNumber || edit.containerNo || edit.id || edit.poNumber
           const matchedSerials = (dataStore.serials || []).filter(s => s.containerNo === blNo || s.blNumber === blNo || s.purchaseInvoiceNo === blNo)
           if (matchedSerials.length > 0) {
             serialsList = matchedSerials.map(s => ({
+              _id: s._id || undefined,
+              origSerialCode: s.serialCode,
               serialCode: s.serialCode,
               machineCode: s.machineCode || s.serialCode
             }))
@@ -3221,11 +3249,11 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
         }
         dataStore.customers.unshift(custDoc)
         try {
-          fetch('/api/customers', {
+          await fetch('/api/customers', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(custDoc)
-          }).catch(() => {})
+          })
         } catch (e) {}
       }
     }
@@ -3252,11 +3280,11 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
       }
       dataStore.customers.unshift(custDoc)
       try {
-        fetch('/api/customers', {
+        await fetch('/api/customers', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(custDoc)
-        }).catch(() => {})
+        })
       } catch (e) {}
     }
   }
@@ -3382,7 +3410,29 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
         const sItem = r.serials[i]
         const machineCode = (sItem?.machineCode || '').trim()
         const serialCode = (sItem?.serialCode || '').trim()
+        const origSerialCode = (sItem?.origSerialCode || '').trim()
+        const origId = sItem?._id || undefined
         if (!serialCode) continue
+
+        // Match existing serial strictly by _id or origSerialCode first (in-place edit — NEVER duplicate!)
+        let existingSerialIdx = -1
+        if (origId) {
+          existingSerialIdx = (dataStore.serials || []).findIndex(s => s._id && String(s._id) === String(origId))
+        }
+        if (existingSerialIdx === -1 && origSerialCode) {
+          const origLower = origSerialCode.toLowerCase()
+          existingSerialIdx = (dataStore.serials || []).findIndex(s => String(s.serialCode || '').trim().toLowerCase() === origLower)
+        }
+        if (existingSerialIdx === -1) {
+          const snLower = serialCode.toLowerCase()
+          existingSerialIdx = (dataStore.serials || []).findIndex(s =>
+            String(s.serialCode || '').trim().toLowerCase() === snLower ||
+            (s.containerNo === blNo && s.supplierName === partyName && machineCode && s.machineCode === machineCode)
+          )
+        }
+
+        const existingObj = existingSerialIdx !== -1 ? dataStore.serials[existingSerialIdx] : null
+        const isAlreadySold = existingObj && String(existingObj.status || '').toLowerCase() === 'sold'
 
         const serialDoc = {
           serialCode,
@@ -3390,12 +3440,12 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
           productId: targetProduct.id,
           sku: targetProduct.sku,
           productName: targetProduct.name,
-          status: 'Available',
+          status: isAlreadySold ? existingObj.status : 'Available',
           allocationCity: branchName,
           binLocation: targetProduct.storageBin || 'HQ-PEW-01',
           registeredDate: blDate,
           purchaseInvoiceNo: form.value.invoiceNumber.trim() || `INV-${blNo}`,
-          invoiceNo: form.value.invoiceNumber.trim() || `INV-${blNo}`,
+          invoiceNo: isAlreadySold ? existingObj.invoiceNo : (form.value.invoiceNumber.trim() || `INV-${blNo}`),
           purchaseDate: blDate,
           blNumber: blNo,
           containerNo: blNo,
@@ -3403,24 +3453,29 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
           principal: (form.value.principal || '').trim(),
           assignedCustomer: rowCustomer || '',
           costPrice: Number(r.unitPrice),
-          paymentStatus: form.value.paidAmount >= computedGrandTotal.value ? 'Paid' : 'Pending',
+          paymentStatus: isAlreadySold ? existingObj.paymentStatus : (form.value.paidAmount >= computedGrandTotal.value ? 'Paid' : 'Pending'),
           hsnCode: targetProduct.hsnCode || '',
           taxRatio: r.taxRate !== undefined && r.taxRate !== null && r.taxRate !== '' ? Number(r.taxRate) : 0,
-          salePrice: targetProduct.sellingPrice || 0
+          salePrice: isAlreadySold ? existingObj.salePrice : (targetProduct.sellingPrice || 0)
         }
 
-        const existingSerialIdx = (dataStore.serials || []).findIndex(s => 
-          s.serialCode === serialCode || (s.containerNo === blNo && s.supplierName === partyName && machineCode && s.machineCode === machineCode)
-        )
         if (existingSerialIdx !== -1) {
+          const prevCode = existingObj.serialCode
           dataStore.serials[existingSerialIdx] = {
-            ...dataStore.serials[existingSerialIdx],
+            ...existingObj,
             ...serialDoc
           }
-          generatedSerialsList.push(dataStore.serials[existingSerialIdx])
+          generatedSerialsList.push({
+            ...dataStore.serials[existingSerialIdx],
+            _id: existingObj._id || origId,
+            origSerialCode: origSerialCode || prevCode
+          })
         } else {
           dataStore.serials.unshift(serialDoc)
-          generatedSerialsList.push(serialDoc)
+          generatedSerialsList.push({
+            ...serialDoc,
+            origSerialCode: origSerialCode || undefined
+          })
         }
       }
 
@@ -3478,6 +3533,11 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
 
       // 2. Prune Available serials that were removed when decreasing quantity during edit (never touch Sold serials)
       const keptSerialCodes = new Set(generatedSerialsList.map(s => String(s.serialCode || '').trim().toLowerCase()).filter(Boolean))
+      const renamedFromCodes = new Set(
+        generatedSerialsList
+          .filter(s => s.origSerialCode && String(s.origSerialCode).trim().toLowerCase() !== String(s.serialCode || '').trim().toLowerCase())
+          .map(s => String(s.origSerialCode).trim().toLowerCase())
+      )
       const removedSerialCodes = []
       dataStore.serials = (dataStore.serials || []).filter(s => {
         const sBl = String(s.blNumber || s.containerNo || '').trim().toLowerCase()
@@ -3485,10 +3545,34 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
         const belongsToThisBL = (sBl === origBlLower || sBl === blNo.toLowerCase()) && (!origSuppLower || !sSupp || sSupp === origSuppLower)
         if (!belongsToThisBL) return true
         if (String(s.status || '').toLowerCase() === 'sold') return true
-        const keep = keptSerialCodes.has(String(s.serialCode || '').trim().toLowerCase())
-        if (!keep && s.serialCode) removedSerialCodes.push(s.serialCode)
+        const codeLower = String(s.serialCode || '').trim().toLowerCase()
+        const keep = keptSerialCodes.has(codeLower)
+        if (!keep && s.serialCode && !renamedFromCodes.has(codeLower)) removedSerialCodes.push(s.serialCode)
         return keep
       })
+
+      // Also check original items on editingPurchaseData in case any removed serial didn't match blNumber/supplierName
+      const origItemSerials = []
+      ;(uiStore.editingPurchaseData.items || []).forEach(it => {
+        ;(it.serials || []).forEach(s => {
+          const c = typeof s === 'string' ? s : (s?.serialCode || '')
+          if (c && c.trim()) origItemSerials.push(c.trim())
+        })
+      })
+      ;(uiStore.editingPurchaseData.serialNumbers || []).forEach(s => {
+        const c = typeof s === 'string' ? s : (s?.serialCode || '')
+        if (c && c.trim()) origItemSerials.push(c.trim())
+      })
+      for (const origCode of origItemSerials) {
+        const oLower = origCode.toLowerCase()
+        if (!keptSerialCodes.has(oLower) && !renamedFromCodes.has(oLower)) {
+          const stillSold = (dataStore.serials || []).some(s => String(s.serialCode || '').trim().toLowerCase() === oLower && String(s.status || '').toLowerCase() === 'sold')
+          if (!stillSold && !removedSerialCodes.some(c => c.toLowerCase() === oLower)) {
+            removedSerialCodes.push(origCode)
+            dataStore.serials = (dataStore.serials || []).filter(s => String(s.serialCode || '').trim().toLowerCase() !== oLower)
+          }
+        }
+      }
 
       // Persist pruned and updated serials + product stockQty to MongoDB
       if (removedSerialCodes.length > 0) {

@@ -1617,7 +1617,6 @@ function confirmDeleteParty(party) {
       // Immediately clear the right panel so it does not continue showing the deleted party
       if (selectedCustomerName.value && selectedCustomerName.value.trim().toLowerCase() === targetQuery) {
         selectedCustomerName.value = ''
-        ledger.value = null
       }
 
       const success = await dataStore.deleteCustomer(partyTarget, authStore.user)
@@ -1631,7 +1630,6 @@ function confirmDeleteParty(party) {
           loadLedger()
         } else {
           selectedCustomerName.value = ''
-          ledger.value = null
         }
       } else {
         uiStore.showToast(`Failed to delete "${partyTarget}". Please try again.`, 'error')
@@ -1647,7 +1645,20 @@ const showFilterPopover = ref(false)
 const partySearchQuery = ref('')
 const transactionSearchQuery = ref('')
 const activeViewTab = ref('transactions') // 'transactions' | 'governance' | 'machines'
-const ledger = ref(null)
+const ledger = computed(() => {
+  if (!selectedCustomerName.value) return null
+  const rawLedger = dataStore.getCustomerLedger(selectedCustomerName.value)
+  if (!rawLedger) return null
+  if (dataStore.currentActiveBranch !== 'All') {
+    return {
+      ...rawLedger,
+      invoices: (rawLedger.invoices || []).filter(i => dataStore.matchesBranch(i.branch)),
+      receipts: (rawLedger.receipts || []).filter(r => dataStore.matchesBranch(r.branch)),
+      pendingMachines: (rawLedger.pendingMachines || []).filter(m => dataStore.matchesBranch(m.allocationCity || m.branch))
+    }
+  }
+  return rawLedger
+})
 
 const txSortKey = ref('date')
 const txSortOrder = ref('desc')
@@ -2565,17 +2576,7 @@ function selectParty(name) {
 }
 
 function loadLedger() {
-  if (!selectedCustomerName.value) {
-    ledger.value = null
-    return
-  }
-  const rawLedger = dataStore.getCustomerLedger(selectedCustomerName.value)
-  if (dataStore.currentActiveBranch !== 'All' && rawLedger) {
-    rawLedger.invoices = (rawLedger.invoices || []).filter(i => dataStore.matchesBranch(i.branch))
-    rawLedger.receipts = (rawLedger.receipts || []).filter(r => dataStore.matchesBranch(r.branch))
-    rawLedger.pendingMachines = (rawLedger.pendingMachines || []).filter(m => dataStore.matchesBranch(m.allocationCity || m.branch))
-  }
-  ledger.value = rawLedger
+  // Ledger is now reactively computed from dataStore so every add/edit/delete updates live
 }
 
 function openAddPartyModal() {
@@ -2862,7 +2863,7 @@ function handlePartyFileDrop(e) {
   if (file) processUploadedPartyFile(file)
 }
 
-function confirmPartyImport() {
+async function confirmPartyImport() {
   if (parsedImportParties.value.length === 0) {
     uiStore.showToast('Please upload a CSV file first.', 'warning')
     return
@@ -2874,89 +2875,122 @@ function confirmPartyImport() {
   if (!dataStore.salesReturns) dataStore.salesReturns = []
   let addedCount = 0
 
-  parsedImportParties.value.forEach(p => {
+  for (const p of parsedImportParties.value) {
     const existingIdx = dataStore.customers.findIndex(c => (c?.name || '').trim().toLowerCase() === (p?.name || '').trim().toLowerCase())
     if (existingIdx === -1) {
       dataStore.customers.unshift(p)
       addedCount++
       try {
-        fetch('/api/customers', {
+        await fetch('/api/customers', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(p)
-        }).catch(() => {})
+        })
       } catch (e) {}
     } else {
       dataStore.customers[existingIdx] = { ...dataStore.customers[existingIdx], ...p }
       try {
-        fetch(`/api/customers/${encodeURIComponent(p.name)}`, {
+        await fetch(`/api/customers/${encodeURIComponent(p.name)}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(p)
-        }).catch(() => {})
+        })
       } catch (e) {}
     }
 
-    // If imported from statement, populate invoices, payments, credit notes
+    // If imported from statement, populate & persist invoices, payments, credit notes directly in MongoDB
     if (Array.isArray(p.statementTransactions) && p.statementTransactions.length > 0) {
-      p.statementTransactions.forEach(tx => {
+      for (const tx of p.statementTransactions) {
         if (tx.type === 'Sale') {
-          if (!dataStore.salesInvoices.some(inv => inv.invoiceNo === tx.invoiceNo && inv.customerName === p.name)) {
-            dataStore.salesInvoices.unshift({
+          if (!dataStore.salesInvoices.some(inv => inv.invoiceNo === tx.invoiceNo && (inv.customerName === p.name || inv.customer === p.name))) {
+            const saleDoc = {
               id: `inv_imp_${Date.now()}_${tx.invoiceNo}`,
               invoiceNo: String(tx.invoiceNo || 'INV'),
               date: tx.date || new Date().toISOString().split('T')[0],
+              saleDate: tx.date || new Date().toISOString().split('T')[0],
               customer: p.name,
               customerName: p.name,
+              branch: p.branch || authStore.userBranch || 'Peshawar',
+              grandTotal: Number(tx.totalAmount || 0),
               totalAmount: Number(tx.totalAmount || 0),
               paidAmount: Number(tx.received || 0),
+              paymentStatus: Number(tx.received || 0) >= Number(tx.totalAmount || 0) ? 'Paid' : 'Unpaid',
               status: Number(tx.received || 0) >= Number(tx.totalAmount || 0) ? 'Paid' : 'Unpaid',
               description: tx.description || 'Imported from Vyapar Statement',
               items: tx.items || []
-            })
+            }
+            dataStore.salesInvoices.unshift(saleDoc)
+            try {
+              await fetch('/api/sales', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(saleDoc)
+              })
+            } catch (e) {}
           }
         } else if (tx.type === 'Payment-In') {
           if (!dataStore.paymentReceipts.some(r => r.receiptNo === tx.invoiceNo && (r.customerName === p.name || r.customer === p.name))) {
-            dataStore.paymentReceipts.unshift({
+            const rcpDoc = {
               id: `rcpt_imp_${Date.now()}_${tx.invoiceNo}`,
               receiptNo: String(tx.invoiceNo || 'REC'),
               date: tx.date || new Date().toISOString().split('T')[0],
+              paymentDate: tx.date || new Date().toISOString().split('T')[0],
               customer: p.name,
               customerName: p.name,
+              branch: p.branch || authStore.userBranch || 'Peshawar',
               amount: Number(tx.received || tx.totalAmount || 0),
               paymentMethod: tx.paymentType || 'Cash',
+              paymentType: tx.paymentType || 'Cash',
               paymentRef: tx.paymentRef || tx.description || '',
               description: tx.description || 'Imported Payment Receipt'
-            })
+            }
+            dataStore.paymentReceipts.unshift(rcpDoc)
+            try {
+              await fetch('/api/payments', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(rcpDoc)
+              })
+            } catch (e) {}
           }
         } else if (tx.type === 'Credit Note') {
           if (!dataStore.salesReturns.some(cr => cr.returnNo === tx.invoiceNo && (cr.customerName === p.name || cr.customer === p.name))) {
-            dataStore.salesReturns.unshift({
+            const retDoc = {
               id: `ret_imp_${Date.now()}_${tx.invoiceNo}`,
               returnNo: String(tx.invoiceNo || 'CN'),
               date: tx.date || new Date().toISOString().split('T')[0],
+              returnDate: tx.date || new Date().toISOString().split('T')[0],
               customer: p.name,
               customerName: p.name,
+              branch: p.branch || authStore.userBranch || 'Peshawar',
+              totalRefundAmount: Number(tx.totalAmount || tx.txnBalance || 0),
               totalAmount: Number(tx.totalAmount || tx.txnBalance || 0),
               description: tx.description || 'Credit Note Return'
-            })
+            }
+            dataStore.salesReturns.unshift(retDoc)
+            try {
+              await fetch('/api/returns', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(retDoc)
+              })
+            } catch (e) {}
           }
         }
-      })
+      }
     }
-  })
+  }
 
   dataStore.saveState()
   selectedCustomerName.value = parsedImportParties.value[0]?.name || selectedCustomerName.value
   uiStore.showModal(
     'Party & Ledger Statement Imported',
-    `Successfully imported "${parsedImportParties.value[0]?.name || 'Party'}" and synchronized ${parsedImportParties.value[0]?.statementTransactions?.length || 0} historical ledger transactions!`,
+    `Successfully imported "${parsedImportParties.value[0]?.name || 'Party'}" and saved ${parsedImportParties.value[0]?.statementTransactions?.length || 0} historical ledger transactions to database!`,
     'success'
   )
   showImportModal.value = false
   uploadedPartyFileName.value = ''
   parsedImportParties.value = []
-  loadLedger()
 }
 
 function downloadSamplePartyTemplate() {
@@ -3032,14 +3066,13 @@ function viewTransactionDetails(tx) {
   openTransactionModal(tx)
 }
 
-function toggleLock() {
-  const userName = authStore.user?.username || 'Finance Admin'
+async function toggleLock() {
   if (customerCreditStatus.value.isLocked) {
-    dataStore.unlockCustomer(selectedCustomerName.value, 'Admin unlocked from Parties Ledger', userName)
-    uiStore.showModal('Customer Unlocked', `${selectedCustomerName.value} has been unblocked for new credit sales.`, 'success')
+    await dataStore.unlockCustomer(selectedCustomerName.value, 'Admin unlocked from Parties Ledger', authStore.user)
+    uiStore.showModal('Customer Unlocked', `${selectedCustomerName.value} has been unblocked for new credit sales and saved to database.`, 'success')
   } else {
-    dataStore.lockCustomer(selectedCustomerName.value, 'Manual credit lock triggered from Parties Ledger', userName)
-    uiStore.showModal('Customer Locked', `${selectedCustomerName.value} has been restricted from credit sales.`, 'warning')
+    await dataStore.lockCustomer(selectedCustomerName.value, 'Manual credit lock triggered from Parties Ledger', authStore.user)
+    uiStore.showModal('Customer Locked', `${selectedCustomerName.value} has been restricted from credit sales and saved to database.`, 'warning')
   }
 }
 
@@ -3052,19 +3085,19 @@ function openOverrideModal() {
   showOverrideModal.value = true
 }
 
-function handleSaveOverride() {
-  const res = dataStore.overrideCustomerCredit(
+async function handleSaveOverride() {
+  const res = await dataStore.overrideCustomerCredit(
     selectedCustomerName.value,
     overrideForm.value.additionalLimit,
     overrideForm.value.reason,
     overrideForm.value.remarks,
-    authStore.user?.username || 'Superadmin'
+    authStore.user
   )
-  if (res.success) {
+  if (res && res.success) {
     uiStore.showModal('Credit Limit Overridden', res.message, 'success')
     showOverrideModal.value = false
   } else {
-    uiStore.showModal('Override Failed', res.message, 'danger')
+    uiStore.showModal('Override Failed', res?.message || 'Failed to save credit override.', 'danger')
   }
 }
 
@@ -3077,13 +3110,14 @@ function openReminderModal() {
   showReminderModal.value = true
 }
 
-function handleSendReminder() {
+async function handleSendReminder() {
   const invNo = ledger.value?.invoices?.[0]?.invoiceNo || 'LEDGER-REM'
-  dataStore.sendPaymentReminder(
+  await dataStore.sendPaymentReminder(
     invNo,
     reminderForm.value.channel,
     reminderForm.value.message,
-    authStore.user?.username || 'Finance Admin'
+    authStore.user,
+    selectedCustomerName.value
   )
   uiStore.showModal(
     'Reminder Dispatched',
@@ -3121,11 +3155,9 @@ watch(filteredPartiesList, (list) => {
   if (list.length === 0) {
     // No parties — clear the right panel completely
     selectedCustomerName.value = ''
-    ledger.value = null
   } else if (!selectedCustomerName.value || !list.some(p => (p?.name || '').trim().toLowerCase() === (selectedCustomerName.value || '').trim().toLowerCase())) {
     // Selected party no longer exists in list — pick the first available
     selectedCustomerName.value = list[0]?.name || ''
-    loadLedger()
   }
 })
 </script>

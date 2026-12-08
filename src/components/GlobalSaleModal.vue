@@ -2291,10 +2291,12 @@ watch(() => uiStore.showGlobalSaleModal, (isOpen) => {
             if (typeof s === 'string') {
               const mCode = (it.machineCodes && it.machineCodes[sIdx]) || ''
               const sDoc = (dataStore.serials || []).find(d => d.serialCode === s)
-              return { serialCode: s, machineCode: mCode || sDoc?.machineCode || '' }
+              return { origSerialCode: s, serialCode: s, machineCode: mCode || sDoc?.machineCode || '' }
             }
+            const sCode = s.serialCode || s.code || ''
             return {
-              serialCode: s.serialCode || s.code || '',
+              origSerialCode: sCode,
+              serialCode: sCode,
               machineCode: s.machineCode || ''
             }
           })
@@ -3682,6 +3684,7 @@ async function handleProcessSale(openWhatsAppAfterSave = false) {
     const items = saleRows.value.map(r => {
       const prod = (dataStore.products || []).find(p => p.id === r.productId) || r.productObj
       const serialCodes = (r.serials || []).map(s => typeof s === 'string' ? s : s.serialCode)
+      const origSerialCodes = (r.serials || []).map(s => typeof s === 'object' ? (s.origSerialCode || '') : '')
       const machineCodes = (r.serials || []).map((s, idx) => {
         if (typeof s === 'object' && s.machineCode) return s.machineCode
         const sStr = typeof s === 'string' ? s : s.serialCode
@@ -3697,6 +3700,7 @@ async function handleProcessSale(openWhatsAppAfterSave = false) {
         supplierName: resolvedSuppName,
         qty: Number(r.qty),
         serials: serialCodes,
+        origSerials: origSerialCodes,
         machineCodes: machineCodes,
         unitPrice: Number(r.unitPrice),
         taxRatio: r.taxRate !== undefined && r.taxRate !== null && r.taxRate !== '' ? Number(r.taxRate) : 0,
@@ -3965,11 +3969,11 @@ async function handleProcessSale(openWhatsAppAfterSave = false) {
     }
     dataStore.paymentReceipts.unshift(newReceipt)
     try {
-      fetch('/api/payments', {
+      await fetch('/api/payments', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newReceipt)
-      }).catch(() => {})
+      })
     } catch (e) {}
   }
 
@@ -4014,11 +4018,11 @@ async function handleProcessSale(openWhatsAppAfterSave = false) {
   if (cust) {
     cust.balance = updatedLedgerBal
     try {
-      fetch(`/api/customers/${encodeURIComponent(cust.id || cust._id || cust.name)}`, {
+      await fetch(`/api/customers/${encodeURIComponent(cust._id || cust.id || cust.name)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ balance: updatedLedgerBal })
-      }).catch(() => {})
+      })
     } catch (e) {}
   }
 

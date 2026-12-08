@@ -1158,7 +1158,8 @@ app.delete('/api/containers/:id', async (req, res) => {
     }
     if (!(await ensureDB())) return res.json({ message: 'Container deleted' })
     const rawId = decodeURIComponent(req.params.id).trim()
-    const regex = new RegExp(`^${rawId}$`, 'i')
+    const escaped = rawId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const regex = new RegExp(`^${escaped}$`, 'i')
     const deleted = await Container.findOneAndDelete({
       $or: [
         { _id: mongoose.isValidObjectId(rawId) ? rawId : null },
@@ -1167,6 +1168,54 @@ app.delete('/api/containers/:id', async (req, res) => {
         { blNumber: regex }
       ]
     })
+    if (deleted) {
+      await autoMoveToRecycleBin(
+        'BillOfLading',
+        deleted.blNumber || deleted.containerNo || deleted.id,
+        `BL Consignment #${deleted.blNumber || deleted.containerNo || deleted.id}`,
+        deleted,
+        callerRole || 'SuperAdmin',
+        `Supplier: ${deleted.supplierName || deleted.companyName || 'N/A'}`
+      )
+      const blRef = deleted.blNumber || deleted.containerNo
+      if (blRef) {
+        const blEsc = String(blRef).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        const blRegex = new RegExp(`^${blEsc}$`, 'i')
+        const matchingSerials = await Serial.find({
+          $or: [{ blNumber: blRegex }, { containerNo: blRegex }],
+          status: { $ne: 'Sold' }
+        })
+        const affectedProdIds = new Set(matchingSerials.map(s => s.productId).filter(Boolean))
+        const affectedSkus = new Set(matchingSerials.map(s => s.sku).filter(Boolean))
+        await Serial.deleteMany({
+          $or: [{ blNumber: blRegex }, { containerNo: blRegex }],
+          status: { $ne: 'Sold' }
+        })
+        // Recalculate stockQty for affected products
+        for (const pId of affectedProdIds) {
+          const prod = await Product.findOne({ $or: [{ _id: mongoose.isValidObjectId(pId) ? pId : null }, { id: pId }] })
+          if (prod) {
+            const availCount = await Serial.countDocuments({
+              $or: [{ productId: prod._id.toString() }, { sku: prod.sku }],
+              status: 'Available'
+            })
+            prod.stockQty = availCount
+            await prod.save()
+          }
+        }
+        for (const sku of affectedSkus) {
+          const prod = await Product.findOne({ sku })
+          if (prod && !affectedProdIds.has(prod._id.toString()) && !affectedProdIds.has(prod.id)) {
+            const availCount = await Serial.countDocuments({
+              $or: [{ productId: prod._id.toString() }, { sku: prod.sku }],
+              status: 'Available'
+            })
+            prod.stockQty = availCount
+            await prod.save()
+          }
+        }
+      }
+    }
     res.json({ message: 'Container deleted successfully', deleted })
   } catch (err) {
     res.status(400).json({ error: err.message })
@@ -1202,12 +1251,27 @@ app.post('/api/serials/bulk', async (req, res) => {
   try {
     if (!(await ensureDB())) return res.status(201).json({ count: (req.body || []).length })
     const serialList = Array.isArray(req.body) ? req.body : (req.body.serials || [])
-    for (const s of serialList) {
-      await Serial.findOneAndUpdate(
-        { serialCode: s.serialCode },
-        s,
-        { upsert: true, new: true }
-      )
+    for (const rawS of serialList) {
+      if (!rawS || !rawS.serialCode) continue
+      const { _id, origSerialCode, ...sData } = rawS
+      const filterOr = []
+      if (_id && mongoose.isValidObjectId(_id)) filterOr.push({ _id })
+      if (origSerialCode && String(origSerialCode).trim()) {
+        const escOrig = String(origSerialCode).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        filterOr.push({ serialCode: new RegExp(`^${escOrig}$`, 'i') })
+      }
+      filterOr.push({ serialCode: sData.serialCode })
+
+      const existing = await Serial.findOne({ $or: filterOr })
+      if (existing) {
+        await Serial.findByIdAndUpdate(existing._id, { $set: sData }, { new: true })
+      } else {
+        await Serial.findOneAndUpdate(
+          { serialCode: sData.serialCode },
+          { $set: sData },
+          { upsert: true, new: true }
+        )
+      }
     }
     res.status(201).json({ message: `Upserted ${serialList.length} serials` })
   } catch (err) {
@@ -1220,15 +1284,17 @@ app.patch('/api/serials/:code', async (req, res) => {
     if (!(await ensureDB())) return res.json({ serialCode: req.params.code })
     const rawCode = decodeURIComponent(req.params.code).trim()
     const escaped = rawCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const { upsertIfMissing, ...updateBody } = req.body || {}
+    const { upsertIfMissing, _id, origSerialCode, ...updateBody } = req.body || {}
+    const filterOr = [
+      { serialCode: rawCode },
+      { serialCode: new RegExp(`^${escaped}$`, 'i') },
+      { machineCode: new RegExp(`^${escaped}$`, 'i') }
+    ]
+    if (mongoose.isValidObjectId(rawCode)) {
+      filterOr.unshift({ _id: rawCode })
+    }
     const serial = await Serial.findOneAndUpdate(
-      {
-        $or: [
-          { serialCode: rawCode },
-          { serialCode: new RegExp(`^${escaped}$`, 'i') },
-          { machineCode: new RegExp(`^${escaped}$`, 'i') }
-        ]
-      },
+      { $or: filterOr },
       { $set: updateBody },
       { new: true, upsert: Boolean(upsertIfMissing) }
     )
@@ -1613,40 +1679,160 @@ app.put('/api/sales/:id', async (req, res) => {
   try {
     if (!(await ensureDB())) return res.json(req.body)
     const rawId = decodeURIComponent(req.params.id).trim()
-    const regex = new RegExp(`^${rawId}$`, 'i')
+    const escaped = rawId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const regex = new RegExp(`^${escaped}$`, 'i')
+
+    const existingSale = await SaleInvoice.findOne({
+      $or: [{ _id: mongoose.isValidObjectId(rawId) ? rawId : null }, { id: rawId }, { invoiceNo: regex }]
+    })
+
+    const updatePayload = { ...req.body }
+    delete updatePayload._id
     const updated = await SaleInvoice.findOneAndUpdate(
       { $or: [{ _id: mongoose.isValidObjectId(rawId) ? rawId : null }, { id: rawId }, { invoiceNo: regex }] },
-      { $set: req.body },
+      { $set: updatePayload },
       { new: true, upsert: false }
     )
-    if (req.body.items && Array.isArray(req.body.items)) {
-      for (const it of req.body.items) {
-        if (it.serials && Array.isArray(it.serials)) {
-          for (const sCode of it.serials) {
-            const cleanCode = sCode.replace(/^SN-/i, '')
-            await Serial.findOneAndUpdate(
-              {
-                $or: [
-                  { serialCode: cleanCode },
-                  { serialCode: sCode },
-                  { serialCode: `SN-${cleanCode}` }
-                ]
-              },
-              {
-                $set: {
-                  status: 'Sold',
-                  soldDate: req.body.saleDate,
-                  customer: req.body.customer,
-                  invoiceNo: req.body.invoiceNo || rawId,
-                  salePrice: it.unitPrice
-                }
-              },
-              { new: true }
-            )
-          }
+
+    const invNo = updatePayload.invoiceNo || existingSale?.invoiceNo || rawId
+    const affectedProdIds = new Set()
+    const affectedSkus = new Set()
+
+    // Collect old serials from existingSale
+    const oldSerialSet = new Set()
+    if (existingSale && Array.isArray(existingSale.items)) {
+      for (const oldIt of existingSale.items) {
+        if (oldIt.productId) affectedProdIds.add(String(oldIt.productId))
+        if (oldIt.sku || oldIt.productCode) affectedSkus.add(String(oldIt.sku || oldIt.productCode).trim().toUpperCase())
+        for (const s of (oldIt.serials || [])) {
+          const code = String(typeof s === 'object' ? (s?.serialCode || '') : (s || '')).trim().replace(/^SN-/i, '')
+          if (code) oldSerialSet.add(code.toLowerCase())
         }
       }
     }
+
+    // Collect new serials and handle in-place edits vs assignments (NEVER duplicate)
+    const newSerialSet = new Set()
+    const renamedFromSet = new Set()
+    if (Array.isArray(req.body.items)) {
+      for (const it of req.body.items) {
+        if (it.productId) affectedProdIds.add(String(it.productId))
+        if (it.sku || it.productCode) affectedSkus.add(String(it.sku || it.productCode).trim().toUpperCase())
+        const serialsArr = Array.isArray(it.serials) ? it.serials : []
+        const origSerialsArr = Array.isArray(it.origSerials) ? it.origSerials : []
+        const machineCodesArr = Array.isArray(it.machineCodes) ? it.machineCodes : []
+
+        for (let sIdx = 0; sIdx < serialsArr.length; sIdx++) {
+          const rawS = serialsArr[sIdx]
+          const sCode = String(typeof rawS === 'object' ? (rawS?.serialCode || rawS?.code || '') : (rawS || '')).trim()
+          if (!sCode) continue
+          const cleanCode = sCode.replace(/^SN-/i, '')
+          newSerialSet.add(cleanCode.toLowerCase())
+
+          const origCode = String(origSerialsArr[sIdx] || '').trim().replace(/^SN-/i, '')
+          const mCode = (machineCodesArr[sIdx] ? String(machineCodesArr[sIdx]).trim() : '') || (typeof rawS === 'object' ? String(rawS?.machineCode || '').trim() : '')
+
+          const setFields = {
+            serialCode: cleanCode,
+            status: 'Sold',
+            soldDate: req.body.saleDate || req.body.deliveryDate || existingSale?.saleDate,
+            deliveryDate: req.body.deliveryDate || req.body.saleDate || existingSale?.deliveryDate,
+            customer: req.body.customer || existingSale?.customer,
+            invoiceNo: invNo,
+            salePrice: Number(it.unitPrice || 0)
+          }
+          if (mCode) setFields.machineCode = mCode
+          if (req.body.paymentStatus === 'Paid') setFields.paymentStatus = 'Paid'
+
+          // If this slot was edited in-place (origCode -> cleanCode), update the existing Serial document in-place
+          if (origCode && origCode.toLowerCase() !== cleanCode.toLowerCase()) {
+            const escNew = cleanCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+            const alreadyOther = await Serial.findOne({ serialCode: new RegExp(`^${escNew}$`, 'i') })
+            if (!alreadyOther) {
+              const escOrig = origCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+              const renamed = await Serial.findOneAndUpdate(
+                { $or: [{ serialCode: origCode }, { serialCode: new RegExp(`^${escOrig}$`, 'i') }] },
+                { $set: setFields },
+                { new: true }
+              )
+              if (renamed) {
+                renamedFromSet.add(origCode.toLowerCase())
+                continue
+              }
+            }
+          }
+
+          const escClean = cleanCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+          await Serial.findOneAndUpdate(
+            {
+              $or: [
+                { serialCode: cleanCode },
+                { serialCode: sCode },
+                { serialCode: `SN-${cleanCode}` },
+                { serialCode: new RegExp(`^${escClean}$`, 'i') }
+              ]
+            },
+            { $set: setFields },
+            { new: true }
+          )
+        }
+      }
+    }
+
+    // Release any old serials that were removed from this invoice (and not renamed in place) back to Available
+    for (const oldLower of oldSerialSet) {
+      if (!newSerialSet.has(oldLower) && !renamedFromSet.has(oldLower)) {
+        const escOld = oldLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        await Serial.findOneAndUpdate(
+          { serialCode: new RegExp(`^${escOld}$`, 'i'), invoiceNo: new RegExp(`^${String(invNo).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
+          {
+            $set: {
+              status: 'Available',
+              customer: null,
+              invoiceNo: null,
+              soldDate: null,
+              paymentStatus: 'Pending',
+              paymentReceiptNo: null
+            }
+          }
+        )
+      }
+    }
+
+    // Recalculate stockQty for affected products
+    for (const pId of affectedProdIds) {
+      const prod = await Product.findOne({ $or: [{ _id: mongoose.isValidObjectId(pId) ? pId : null }, { id: pId }] })
+      if (prod) {
+        const availCount = await Serial.countDocuments({
+          $or: [{ productId: prod._id.toString() }, { sku: prod.sku }],
+          status: 'Available'
+        })
+        const totalSerials = await Serial.countDocuments({
+          $or: [{ productId: prod._id.toString() }, { sku: prod.sku }]
+        })
+        if (totalSerials > 0) {
+          prod.stockQty = availCount
+          await prod.save()
+        }
+      }
+    }
+    for (const sku of affectedSkus) {
+      const prod = await Product.findOne({ sku })
+      if (prod && !affectedProdIds.has(prod._id.toString()) && !affectedProdIds.has(prod.id)) {
+        const availCount = await Serial.countDocuments({
+          $or: [{ productId: prod._id.toString() }, { sku: prod.sku }],
+          status: 'Available'
+        })
+        const totalSerials = await Serial.countDocuments({
+          $or: [{ productId: prod._id.toString() }, { sku: prod.sku }]
+        })
+        if (totalSerials > 0) {
+          prod.stockQty = availCount
+          await prod.save()
+        }
+      }
+    }
+
     res.json(updated || req.body)
   } catch (err) {
     res.status(400).json({ error: err.message })
@@ -1696,10 +1882,15 @@ app.delete('/api/sales/:id', async (req, res) => {
       )
     }
     if (deleted && deleted.items) {
+      const affectedProdIds = new Set()
+      const affectedSkus = new Set()
       for (const it of deleted.items) {
+        if (it.productId) affectedProdIds.add(String(it.productId))
+        if (it.sku || it.productCode) affectedSkus.add(String(it.sku || it.productCode).trim().toUpperCase())
         if (it.serials && Array.isArray(it.serials)) {
           for (const sCode of it.serials) {
-            const cleanCode = sCode.replace(/^SN-/i, '')
+            const cleanCode = String(typeof sCode === 'object' ? (sCode?.serialCode || '') : (sCode || '')).replace(/^SN-/i, '')
+            if (!cleanCode) continue
             await Serial.findOneAndUpdate(
               {
                 $or: [
@@ -1712,10 +1903,34 @@ app.delete('/api/sales/:id', async (req, res) => {
                 status: 'Available',
                 soldDate: null,
                 customer: null,
-                invoiceNo: null
+                invoiceNo: null,
+                paymentStatus: 'Pending',
+                paymentReceiptNo: null
               }
             )
           }
+        }
+      }
+      for (const pId of affectedProdIds) {
+        const prod = await Product.findOne({ $or: [{ _id: mongoose.isValidObjectId(pId) ? pId : null }, { id: pId }] })
+        if (prod) {
+          const availCount = await Serial.countDocuments({
+            $or: [{ productId: prod._id.toString() }, { sku: prod.sku }],
+            status: 'Available'
+          })
+          prod.stockQty = availCount
+          await prod.save()
+        }
+      }
+      for (const sku of affectedSkus) {
+        const prod = await Product.findOne({ sku })
+        if (prod && !affectedProdIds.has(prod._id.toString()) && !affectedProdIds.has(prod.id)) {
+          const availCount = await Serial.countDocuments({
+            $or: [{ productId: prod._id.toString() }, { sku: prod.sku }],
+            status: 'Available'
+          })
+          prod.stockQty = availCount
+          await prod.save()
         }
       }
     }
@@ -2324,11 +2539,13 @@ app.put('/api/customers/:id', async (req, res) => {
   try {
     if (!(await ensureDB())) return res.json(req.body)
     const rawId = decodeURIComponent(req.params.id || '').trim()
-    const regex = new RegExp(`^${rawId}$`, 'i')
+    const escaped = rawId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const regex = new RegExp(`^${escaped}$`, 'i')
+    const { _id, ...updateBody } = req.body || {}
     const updated = await Customer.findOneAndUpdate(
       { $or: [{ _id: mongoose.isValidObjectId(rawId) ? rawId : null }, { id: rawId }, { name: regex }] },
-      { $set: req.body },
-      { new: true, upsert: false }
+      { $set: updateBody },
+      { new: true, upsert: true, setDefaultsOnInsert: true }
     )
     res.json(updated || req.body)
   } catch (err) {
@@ -2340,11 +2557,13 @@ app.patch('/api/customers/:id', async (req, res) => {
   try {
     if (!(await ensureDB())) return res.json(req.body)
     const rawId = decodeURIComponent(req.params.id || '').trim()
-    const regex = new RegExp(`^${rawId}$`, 'i')
+    const escaped = rawId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const regex = new RegExp(`^${escaped}$`, 'i')
+    const { _id, ...updateBody } = req.body || {}
     const updated = await Customer.findOneAndUpdate(
       { $or: [{ _id: mongoose.isValidObjectId(rawId) ? rawId : null }, { id: rawId }, { name: regex }] },
-      { $set: req.body },
-      { new: true, upsert: false }
+      { $set: updateBody },
+      { new: true, upsert: true, setDefaultsOnInsert: true }
     )
     res.json(updated || req.body)
   } catch (err) {
@@ -2403,14 +2622,17 @@ app.delete('/api/customers/:id', async (req, res) => {
 
     await Customer.deleteMany({ $or: conditions })
 
-    // Also cascade delete associated sales invoices, payments, purchase orders, and returns so party never resurrects on refresh!
+    // Also cascade delete associated sales invoices, payments, purchase orders, containers, payments-out, and returns so party never resurrects on refresh!
     await SaleInvoice.deleteMany({ $or: [{ customer: nameRegex }, { customerName: nameRegex }] })
     await PaymentReceipt.deleteMany({ $or: [{ customer: nameRegex }, { customerName: nameRegex }] })
-    await PurchaseOrder.deleteMany({ $or: [{ supplier: nameRegex }, { supplierName: nameRegex }] })
+    await PurchaseOrder.deleteMany({ $or: [{ supplier: nameRegex }, { supplierName: nameRegex }, { companyName: nameRegex }] })
+    await Container.deleteMany({ $or: [{ supplier: nameRegex }, { supplierName: nameRegex }, { companyName: nameRegex }] })
+    await PaymentOut.deleteMany({ $or: [{ payee: nameRegex }, { supplier: nameRegex }, { customer: nameRegex }] })
     await SaleReturn.deleteMany({ $or: [{ customer: nameRegex }, { customerName: nameRegex }] })
+    await PurchaseReturn.deleteMany({ $or: [{ supplier: nameRegex }, { supplierName: nameRegex }] })
     await Serial.updateMany(
       { $or: [{ customer: nameRegex }] },
-      { $set: { customer: null, status: 'In Stock', invoiceNo: null, paymentStatus: 'Pending' } }
+      { $set: { customer: null, status: 'Available', invoiceNo: null, soldDate: null, paymentStatus: 'Pending', paymentReceiptNo: null } }
     )
 
     res.json({ message: 'Customer and related records deleted successfully' })

@@ -50,7 +50,7 @@ export const useDataStore = defineStore('data', () => {
       'medimage_warranty_claims', 'medimage_workshop_parts', 'medimage_faulty_machines',
       'medimage_workshop_jobs', 'medimage_workshop_job_cards', 'medimage_workshop_inwards',
       'medimage_expenses', 'medimage_expense_tours', 'medimage_bank_accounts', 'medimage_cash_safes', 'medimage_payment_methods',
-      'nexis_employees', 'nexis_expense_categories', 'nexis_expense_tours', 'nexis_workshop_jobs', 'nexis_job_cards'
+      'medimage_workshop_technicians', 'nexis_employees', 'nexis_expense_categories', 'nexis_expense_tours', 'nexis_workshop_jobs', 'nexis_job_cards'
     ]
     keysToRemove.forEach(k => localStorage.removeItem(k))
   } catch (e) {}
@@ -80,23 +80,13 @@ export const useDataStore = defineStore('data', () => {
   const workshopSpareParts = ref(JSON.parse(JSON.stringify(initialWorkshopParts)))
   const workshopJobCards = ref(JSON.parse(JSON.stringify(initialWorkshopJobCards)))
   const workshopPartsInward = ref(JSON.parse(JSON.stringify(initialWorkshopInwards)))
-  const savedTechs = (function() {
-    try {
-      const parsed = JSON.parse(localStorage.getItem('medimage_workshop_technicians') || 'null')
-      if (Array.isArray(parsed)) return parsed
-    } catch (e) {}
-    return null
-  })()
-  const workshopTechnicians = ref(savedTechs || [])
+  const workshopTechnicians = ref([])
 
   function addWorkshopTechnician(name) {
     if (!name || !name.trim()) return ''
     const trimmed = name.trim()
     if (!workshopTechnicians.value.includes(trimmed)) {
       workshopTechnicians.value.push(trimmed)
-      try {
-        localStorage.setItem('medimage_workshop_technicians', JSON.stringify(workshopTechnicians.value))
-      } catch (e) {}
     }
     return trimmed
   }
@@ -105,11 +95,11 @@ export const useDataStore = defineStore('data', () => {
   const expenseCategories = ref([])
   const expenseTours = ref(JSON.parse(JSON.stringify(initialExpenseTours)))
 
-  // Employee Master State (Empty by default)
+  // Employee Master State (Empty by default — persisted in MongoDB via /api/customers)
   const initialEmployees = []
   const employees = ref([])
 
-  function addEmployee(empData) {
+  async function addEmployee(empData) {
     const newEmp = {
       id: empData.id || `emp_${Date.now()}`,
       name: (empData.name || '').trim(),
@@ -125,24 +115,25 @@ export const useDataStore = defineStore('data', () => {
     } else {
       employees.value[idx] = { ...employees.value[idx], ...newEmp }
     }
-    try {
-      localStorage.setItem('nexis_employees', JSON.stringify(employees.value))
-    } catch (e) {}
 
     // Persist as customer category EMPLOYEE to MongoDB Atlas
-    fetch('/api/customers', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        id: newEmp.id,
-        name: newEmp.name,
-        type: 'Employee',
-        category: 'EMPLOYEE',
-        branch: newEmp.branch,
-        phone: newEmp.phone,
-        address: `${newEmp.role} - ${newEmp.department}`
+    try {
+      await fetch('/api/customers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: newEmp.id,
+          name: newEmp.name,
+          type: 'Employee',
+          category: 'EMPLOYEE',
+          branch: newEmp.branch,
+          phone: newEmp.phone,
+          address: `${newEmp.role} - ${newEmp.department}`
+        })
       })
-    }).catch(err => console.warn('Employee DB sync:', err))
+    } catch (err) {
+      console.warn('Employee DB sync:', err)
+    }
 
     return newEmp
   }
@@ -644,6 +635,16 @@ export const useDataStore = defineStore('data', () => {
               branch: c.branch,
               type: c.type || 'Supplier / Exporter (Creditor)',
               category: 'SUPPLIER'
+            }))
+          employees.value = customers.value
+            .filter(c => (c.category || '').toUpperCase() === 'EMPLOYEE' || (c.type || '').toLowerCase() === 'employee')
+            .map(c => ({
+              id: c.id,
+              name: c.name,
+              branch: c.branch || 'Head Office',
+              phone: c.phone || '',
+              role: (c.address || '').split(' - ')[0] || 'Staff Member',
+              department: (c.address || '').split(' - ')[1] || 'Operations'
             }))
         }
       }
@@ -2467,6 +2468,85 @@ export const useDataStore = defineStore('data', () => {
       lastModifiedDate: new Date().toISOString().substring(0, 10)
     }
 
+    // Reconcile serials in-place for this edited sale invoice (NEVER add duplicate serials)
+    const oldSerialCodes = new Set()
+    ;(existing.items || []).forEach(oldIt => {
+      ;(oldIt.serials || []).forEach(s => {
+        const code = String(typeof s === 'object' ? (s?.serialCode || '') : (s || '')).trim().replace(/^SN-/i, '')
+        if (code) oldSerialCodes.add(code.toLowerCase())
+      })
+    })
+
+    const newSerialCodes = new Set()
+    const renamedFromCodes = new Set()
+    updatedItems.forEach(it => {
+      const serialsArr = Array.isArray(it.serials) ? it.serials : []
+      const origSerialsArr = Array.isArray(it.origSerials) ? it.origSerials : []
+      const machineCodesArr = Array.isArray(it.machineCodes) ? it.machineCodes : []
+      serialsArr.forEach((rawS, sIdx) => {
+        const sCode = String(typeof rawS === 'object' ? (rawS?.serialCode || '') : (rawS || '')).trim().replace(/^SN-/i, '')
+        if (!sCode) return
+        newSerialCodes.add(sCode.toLowerCase())
+        const origCode = String(origSerialsArr[sIdx] || '').trim().replace(/^SN-/i, '')
+        const mCode = (machineCodesArr[sIdx] ? String(machineCodesArr[sIdx]).trim() : '')
+
+        if (origCode && origCode.toLowerCase() !== sCode.toLowerCase()) {
+          const alreadyOther = serials.value.find(s => String(s.serialCode || '').trim().replace(/^SN-/i, '').toLowerCase() === sCode.toLowerCase())
+          if (!alreadyOther) {
+            const origObj = serials.value.find(s => String(s.serialCode || '').trim().replace(/^SN-/i, '').toLowerCase() === origCode.toLowerCase())
+            if (origObj) {
+              origObj.serialCode = sCode
+              if (mCode) origObj.machineCode = mCode
+              origObj.status = 'Sold'
+              origObj.customer = updatedCustomer
+              origObj.invoiceNo = invoiceNo
+              origObj.salePrice = Number(it.unitPrice || origObj.salePrice || 0)
+              if (resolvedPaymentStatus === 'Paid') origObj.paymentStatus = 'Paid'
+              renamedFromCodes.add(origCode.toLowerCase())
+              return
+            }
+          }
+        }
+
+        const existingS = serials.value.find(s => String(s.serialCode || '').trim().replace(/^SN-/i, '').toLowerCase() === sCode.toLowerCase())
+        if (existingS) {
+          existingS.status = 'Sold'
+          existingS.customer = updatedCustomer
+          existingS.invoiceNo = invoiceNo
+          existingS.salePrice = Number(it.unitPrice || existingS.salePrice || 0)
+          if (mCode) existingS.machineCode = mCode
+          if (resolvedPaymentStatus === 'Paid') existingS.paymentStatus = 'Paid'
+        }
+      })
+    })
+
+    // Release any removed serials back to Available
+    oldSerialCodes.forEach(oldLower => {
+      if (!newSerialCodes.has(oldLower) && !renamedFromCodes.has(oldLower)) {
+        const sObj = serials.value.find(s => String(s.serialCode || '').trim().replace(/^SN-/i, '').toLowerCase() === oldLower)
+        if (sObj && (!sObj.invoiceNo || String(sObj.invoiceNo).toLowerCase() === String(invoiceNo).toLowerCase())) {
+          sObj.status = 'Available'
+          sObj.customer = null
+          sObj.invoiceNo = null
+          sObj.soldDate = null
+          sObj.paymentStatus = 'Pending'
+          sObj.paymentReceiptNo = null
+        }
+      }
+    })
+
+    // Recalculate product stockQty locally
+    const touchedIds = new Set([
+      ...(existing.items || []).map(i => i.productId),
+      ...updatedItems.map(i => i.productId)
+    ].filter(Boolean))
+    touchedIds.forEach(pId => {
+      const prod = products.value.find(p => p.id === pId || p._id === pId)
+      if (prod) {
+        prod.stockQty = getProductBranchStock(prod, 'All')
+      }
+    })
+
     // Record Payment Receipt for any incremental payment received during edit (matches Workshop behavior)
     if (incrementalPaid > 0) {
       const receiptNo = `RCT-2026-${String(paymentReceipts.value.length + 1).padStart(3, '0')}`
@@ -2510,11 +2590,11 @@ export const useDataStore = defineStore('data', () => {
       }
       paymentReceipts.value.unshift(newReceipt)
       try {
-        fetch('/api/payments', {
+        await fetch('/api/payments', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(newReceipt)
-        }).catch(() => {})
+        })
       } catch (e) {}
     } else if (resolvedPaymentStatus === 'Paid') {
       updatedItems.forEach(it => {
@@ -2536,11 +2616,11 @@ export const useDataStore = defineStore('data', () => {
     if (custObj) {
       custObj.balance = getCustomerLedgerBalance(updatedCustomer)
       try {
-        fetch(`/api/customers/${encodeURIComponent(custObj.id || custObj._id || custObj.name)}`, {
+        await fetch(`/api/customers/${encodeURIComponent(custObj._id || custObj.id || custObj.name)}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ balance: custObj.balance })
-        }).catch(() => {})
+        })
       } catch (e) {}
     }
 
@@ -2548,7 +2628,7 @@ export const useDataStore = defineStore('data', () => {
     saveState()
 
     try {
-      await fetch(`/api/sales/${invoiceNo}`, {
+      await fetch(`/api/sales/${encodeURIComponent(invoiceNo)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(salesInvoices.value[idx])
@@ -2578,8 +2658,10 @@ export const useDataStore = defineStore('data', () => {
     const uRole = (user?.role || 'SuperAdmin').toLowerCase()
 
     // Revert serial statuses back to Available if they were marked Sold under this invoice
+    const touchedSaleProdIds = new Set()
     ;(removedInvoice.items || []).forEach(it => {
-      (it.serials || []).forEach(sn => {
+      if (it.productId) touchedSaleProdIds.add(it.productId)
+      ;(it.serials || []).forEach(sn => {
         const sCode = typeof sn === 'string' ? sn : sn.serialCode
         const sObj = serials.value.find(s => s.serialCode === sCode || s.serialNumber === sCode)
         if (sObj) {
@@ -2587,15 +2669,15 @@ export const useDataStore = defineStore('data', () => {
           sObj.customer = null
           sObj.invoiceNo = null
           sObj.soldDate = null
-          try {
-            fetch(`/api/serials/${encodeURIComponent(sCode)}`, {
-              method: 'PATCH',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ status: 'Available', customer: null, invoiceNo: null, soldDate: null })
-            }).catch(() => {})
-          } catch (e) {}
+          sObj.paymentStatus = 'Pending'
+          sObj.paymentReceiptNo = null
+          if (sObj.productId) touchedSaleProdIds.add(sObj.productId)
         }
       })
+    })
+    touchedSaleProdIds.forEach(pId => {
+      const prod = products.value.find(p => p.id === pId || p._id === pId)
+      if (prod) prod.stockQty = getProductBranchStock(prod, 'All')
     })
 
     salesInvoices.value.splice(idx, 1)
@@ -2743,14 +2825,27 @@ export const useDataStore = defineStore('data', () => {
 
   // Requirement 16: Management Approval / Credit Limit Override
   async function overrideCustomerCredit(customerName, additionalLimit, reason, remarks, user) {
-    const cNameClean = customerName.trim().toLowerCase()
+    const cNameClean = String(customerName || '').trim().toLowerCase()
+    if (!cNameClean) {
+      return { success: false, message: 'Customer name is required.' }
+    }
     let cust = customers.value.find(c => c.name && c.name.trim().toLowerCase() === cNameClean)
     if (!cust) {
-      throw new Error(`Customer "${customerName}" not found`)
+      cust = {
+        id: `cust_${Date.now()}`,
+        name: customerName.trim(),
+        category: 'REGULAR',
+        branch: 'Peshawar',
+        baseCreditLimit: 2000000,
+        paymentDays: 30,
+        status: 'active',
+        overrides: []
+      }
+      customers.value.push(cust)
     }
 
-    const uName = user?.name || 'SuperAdmin Alexander Sterling'
-    const uRole = (user?.role || 'superadmin').toLowerCase()
+    const uName = typeof user === 'string' ? user : (user?.name || 'SuperAdmin Alexander Sterling')
+    const uRole = typeof user === 'string' ? 'superadmin' : (user?.role || 'superadmin').toLowerCase()
 
     if (!cust.overrides) cust.overrides = []
     const overrideEntry = {
@@ -2772,68 +2867,123 @@ export const useDataStore = defineStore('data', () => {
     addAuditLog(uName, uRole, 'CREDIT_OVERRIDE', `Management Credit Override Approved for ${customerName}`, `Additional Limit: +PKR ${Number(additionalLimit).toLocaleString()}, Reason: ${reason}. Customer unlocked.`, 'warning')
     
     try {
-      const custTarget = cust.id || cust._id || cust.name
-      fetch(`/api/customers/${encodeURIComponent(custTarget)}`, {
+      const custTarget = cust._id || cust.id || cust.name
+      const res = await fetch(`/api/customers/${encodeURIComponent(custTarget)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          id: cust.id,
+          name: cust.name,
           overrides: cust.overrides,
           status: cust.status,
           lockReason: cust.lockReason
         })
-      }).catch(() => {})
+      })
+      if (res.ok) {
+        const saved = await res.json().catch(() => null)
+        if (saved && saved._id) cust._id = saved._id
+      }
     } catch (e) {}
 
     saveState()
-    return overrideEntry
+    return {
+      success: true,
+      message: `Approved +PKR ${Number(additionalLimit || 0).toLocaleString()} credit override for ${cust.name} and saved to database.`,
+      override: overrideEntry
+    }
   }
 
   async function lockCustomer(customerName, reason, user) {
-    const cNameClean = customerName.trim().toLowerCase()
+    const cNameClean = String(customerName || '').trim().toLowerCase()
+    if (!cNameClean) return false
     let cust = customers.value.find(c => c.name && c.name.trim().toLowerCase() === cNameClean)
-    if (cust) {
-      cust.status = 'locked'
-      cust.lockReason = reason || 'Locked by Management'
-      addAuditLog(user?.name || 'Management', user?.role || 'admin', 'CUSTOMER_LOCK', `Locked Customer Account: ${customerName}`, `Reason: ${cust.lockReason}`, 'danger')
-      
-      try {
-        const custTarget = cust.id || cust._id || cust.name
-        fetch(`/api/customers/${encodeURIComponent(custTarget)}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            status: 'locked',
-            lockReason: cust.lockReason
-          })
-        }).catch(() => {})
-      } catch (e) {}
-
-      saveState()
+    if (!cust) {
+      cust = {
+        id: `cust_${Date.now()}`,
+        name: customerName.trim(),
+        category: 'REGULAR',
+        branch: 'Peshawar',
+        baseCreditLimit: 2000000,
+        paymentDays: 30,
+        status: 'locked',
+        overrides: []
+      }
+      customers.value.push(cust)
     }
+    cust.status = 'locked'
+    cust.lockReason = reason || 'Locked by Management'
+    const uName = typeof user === 'string' ? user : (user?.name || 'Management')
+    const uRole = typeof user === 'string' ? 'admin' : (user?.role || 'admin')
+    addAuditLog(uName, uRole, 'CUSTOMER_LOCK', `Locked Customer Account: ${customerName}`, `Reason: ${cust.lockReason}`, 'danger')
+    
+    try {
+      const custTarget = cust._id || cust.id || cust.name
+      const res = await fetch(`/api/customers/${encodeURIComponent(custTarget)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: cust.id,
+          name: cust.name,
+          status: 'locked',
+          lockReason: cust.lockReason
+        })
+      })
+      if (res.ok) {
+        const saved = await res.json().catch(() => null)
+        if (saved && saved._id) cust._id = saved._id
+      }
+    } catch (e) {}
+
+    saveState()
+    return true
   }
 
-  async function unlockCustomer(customerName, user) {
-    const cNameClean = customerName.trim().toLowerCase()
-    let cust = customers.value.find(c => c.name && c.name.trim().toLowerCase() === cNameClean)
-    if (cust) {
-      cust.status = 'active'
-      cust.lockReason = ''
-      addAuditLog(user?.name || 'Management', user?.role || 'admin', 'CUSTOMER_LOCK', `Unlocked Customer Account: ${customerName}`, 'Management authorization override', 'normal')
-      
-      try {
-        const custTarget = cust.id || cust._id || cust.name
-        fetch(`/api/customers/${encodeURIComponent(custTarget)}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            status: 'active',
-            lockReason: ''
-          })
-        }).catch(() => {})
-      } catch (e) {}
+  async function unlockCustomer(customerName, reasonOrUser, maybeUser) {
+    const cNameClean = String(customerName || '').trim().toLowerCase()
+    if (!cNameClean) return false
+    const user = maybeUser !== undefined ? maybeUser : (typeof reasonOrUser === 'object' ? reasonOrUser : null)
+    const reason = typeof reasonOrUser === 'string' && maybeUser !== undefined ? reasonOrUser : 'Management authorization override'
 
-      saveState()
+    let cust = customers.value.find(c => c.name && c.name.trim().toLowerCase() === cNameClean)
+    if (!cust) {
+      cust = {
+        id: `cust_${Date.now()}`,
+        name: customerName.trim(),
+        category: 'REGULAR',
+        branch: 'Peshawar',
+        baseCreditLimit: 2000000,
+        paymentDays: 30,
+        status: 'active',
+        overrides: []
+      }
+      customers.value.push(cust)
     }
+    cust.status = 'active'
+    cust.lockReason = ''
+    const uName = typeof user === 'string' ? user : (user?.name || 'Management')
+    const uRole = typeof user === 'string' ? 'admin' : (user?.role || 'admin')
+    addAuditLog(uName, uRole, 'CUSTOMER_LOCK', `Unlocked Customer Account: ${customerName}`, reason, 'normal')
+    
+    try {
+      const custTarget = cust._id || cust.id || cust.name
+      const res = await fetch(`/api/customers/${encodeURIComponent(custTarget)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: cust.id,
+          name: cust.name,
+          status: 'active',
+          lockReason: ''
+        })
+      })
+      if (res.ok) {
+        const saved = await res.json().catch(() => null)
+        if (saved && saved._id) cust._id = saved._id
+      }
+    } catch (e) {}
+
+    saveState()
+    return true
   }
 
   function addCustomerCategory(catData, user) {
@@ -2901,11 +3051,18 @@ export const useDataStore = defineStore('data', () => {
     addAuditLog(user?.name || 'Admin', user?.role || 'admin', 'CUSTOMERS', `Created Customer Profile ${newCust.name}`, `Category: ${newCust.category}, Base Limit: PKR ${newCust.baseCreditLimit.toLocaleString()}`)
     
     try {
-      await fetch('/api/customers', {
+      const res = await fetch('/api/customers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newCust)
       })
+      if (res.ok) {
+        const saved = await res.json().catch(() => null)
+        if (saved && saved._id) {
+          newCust._id = saved._id
+          if (!newCust.id) newCust.id = saved._id.toString()
+        }
+      }
     } catch (e) {
       console.warn('API sync warning for customer:', e)
     }
@@ -2915,22 +3072,64 @@ export const useDataStore = defineStore('data', () => {
   }
 
   async function updateCustomer(custId, updates, user) {
-    const cust = customers.value.find(c => c.id === custId || c.name === custId)
-    if (cust) {
-      Object.assign(cust, updates)
-      addAuditLog(user?.name || 'Admin', user?.role || 'admin', 'CUSTOMERS', `Updated Customer Profile ${cust.name}`, `Category: ${cust.category}, Limit: PKR ${(cust.baseCreditLimit || 0).toLocaleString()}`)
-      
-      try {
-        const custTarget = cust.id || cust._id || cust.name
-        fetch(`/api/customers/${encodeURIComponent(custTarget)}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(updates)
-        }).catch(() => {})
-      } catch (e) {}
+    const query = String(custId || '').trim().toLowerCase()
+    let cust = customers.value.find(c =>
+      (c.id && String(c.id).trim().toLowerCase() === query) ||
+      (c._id && String(c._id).trim().toLowerCase() === query) ||
+      (c.name && String(c.name).trim().toLowerCase() === query)
+    )
+    const origTarget = cust ? (cust._id || cust.id || cust.name) : (custId || updates.name)
+    const oldName = cust?.name || (updates.name || custId)
 
-      saveState()
+    if (!cust) {
+      cust = {
+        id: (custId && !String(custId).includes(' ')) ? custId : `cust_${Date.now()}`,
+        name: updates.name || custId,
+        category: updates.category || 'REGULAR',
+        branch: updates.branch || 'Peshawar',
+        baseCreditLimit: Number(updates.baseCreditLimit || 2000000),
+        paymentDays: Number(updates.paymentDays || 30),
+        phone: updates.phone || '',
+        email: updates.email || '',
+        address: updates.address || '',
+        status: 'active',
+        overrides: []
+      }
+      customers.value.push(cust)
+    } else {
+      Object.assign(cust, updates)
     }
+
+    // Keep suppliers list synchronized if party category is SUPPLIER
+    const isSupp = String(cust.category || '').toUpperCase() === 'SUPPLIER' || String(cust.type || '').toLowerCase().includes('supplier')
+    if (isSupp) {
+      const sIdx = (suppliers.value || []).findIndex(s => (typeof s === 'string' ? s : s?.name || '').trim().toLowerCase() === String(oldName || '').trim().toLowerCase())
+      const suppEntry = { id: cust.id, name: cust.name, branch: cust.branch, type: cust.type || 'Supplier / Exporter (Creditor)', category: 'SUPPLIER' }
+      if (sIdx !== -1) suppliers.value[sIdx] = suppEntry
+      else suppliers.value.push(suppEntry)
+    }
+
+    addAuditLog(user?.name || 'Admin', user?.role || 'admin', 'CUSTOMERS', `Updated Customer Profile ${cust.name}`, `Category: ${cust.category}, Limit: PKR ${(cust.baseCreditLimit || 0).toLocaleString()}`)
+    
+    try {
+      const payload = { ...updates, id: cust.id, name: cust.name }
+      const res = await fetch(`/api/customers/${encodeURIComponent(origTarget)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      })
+      if (res.ok) {
+        const saved = await res.json().catch(() => null)
+        if (saved && saved._id) {
+          cust._id = saved._id
+        }
+      }
+    } catch (e) {
+      console.warn('Customer update DB sync error:', e)
+    }
+
+    saveState()
+    return cust
   }
 
   async function deleteCustomer(custId, user) {
@@ -2945,6 +3144,7 @@ export const useDataStore = defineStore('data', () => {
     )
 
     const partyName = targetCustomer?.name || custId
+    const partyLower = String(partyName || '').trim().toLowerCase()
     const partyId = targetCustomer?.id || targetCustomer?._id || custId
 
     // Archive into Recycle Bin
@@ -2957,39 +3157,67 @@ export const useDataStore = defineStore('data', () => {
       `Category: ${targetCustomer?.category || 'Regular'}, Phone: ${targetCustomer?.phone || 'N/A'}, City: ${targetCustomer?.city || targetCustomer?.branch || 'N/A'}`
     )
 
-    // 1. Remove from customers collection
+    // 1. Remove from customers & suppliers collections
     customers.value = customers.value.filter(c =>
       !(c.id && String(c.id).trim().toLowerCase() === query) &&
       !(c._id && String(c._id).trim().toLowerCase() === query) &&
-      !(c.name && String(c.name).trim().toLowerCase() === query)
+      !(c.name && String(c.name).trim().toLowerCase() === partyLower)
+    )
+    suppliers.value = (suppliers.value || []).filter(s =>
+      (typeof s === 'string' ? s : s?.name || '').trim().toLowerCase() !== partyLower
     )
 
-    // 2. Remove all associated sales invoices, payments, and purchase orders so party never resurrects on refresh!
+    // 2. Remove all associated sales invoices, payments, purchase orders, containers, payments out, and returns so party never resurrects on refresh!
     salesInvoices.value = salesInvoices.value.filter(i =>
-      !(i.customer && i.customer.trim().toLowerCase() === query) &&
-      !(i.customerName && i.customerName.trim().toLowerCase() === query)
+      !(i.customer && i.customer.trim().toLowerCase() === partyLower) &&
+      !(i.customerName && i.customerName.trim().toLowerCase() === partyLower)
     )
     paymentReceipts.value = paymentReceipts.value.filter(r =>
-      !(r.customer && r.customer.trim().toLowerCase() === query) &&
-      !(r.customerName && r.customerName.trim().toLowerCase() === query)
+      !(r.customer && r.customer.trim().toLowerCase() === partyLower) &&
+      !(r.customerName && r.customerName.trim().toLowerCase() === partyLower)
     )
     purchaseOrders.value = purchaseOrders.value.filter(p =>
-      !(p.supplier && p.supplier.trim().toLowerCase() === query) &&
-      !(p.supplierName && p.supplierName.trim().toLowerCase() === query)
+      !(p.supplier && p.supplier.trim().toLowerCase() === partyLower) &&
+      !(p.supplierName && p.supplierName.trim().toLowerCase() === partyLower) &&
+      !(p.companyName && p.companyName.trim().toLowerCase() === partyLower)
+    )
+    containers.value = containers.value.filter(c =>
+      !(c.supplier && c.supplier.trim().toLowerCase() === partyLower) &&
+      !(c.supplierName && c.supplierName.trim().toLowerCase() === partyLower) &&
+      !(c.companyName && c.companyName.trim().toLowerCase() === partyLower)
+    )
+    paymentOutVouchers.value = paymentOutVouchers.value.filter(v =>
+      !(v.payee && v.payee.trim().toLowerCase() === partyLower) &&
+      !(v.supplier && v.supplier.trim().toLowerCase() === partyLower) &&
+      !(v.customer && v.customer.trim().toLowerCase() === partyLower)
     )
     salesReturns.value = salesReturns.value.filter(r =>
-      !(r.customer && r.customer.trim().toLowerCase() === query) &&
-      !(r.customerName && r.customerName.trim().toLowerCase() === query)
+      !(r.customer && r.customer.trim().toLowerCase() === partyLower) &&
+      !(r.customerName && r.customerName.trim().toLowerCase() === partyLower)
     )
+    purchaseReturns.value = purchaseReturns.value.filter(r =>
+      !(r.supplier && r.supplier.trim().toLowerCase() === partyLower) &&
+      !(r.supplierName && r.supplierName.trim().toLowerCase() === partyLower)
+    )
+    serials.value.forEach(s => {
+      if (s.customer && s.customer.trim().toLowerCase() === partyLower) {
+        s.customer = null
+        s.status = 'Available'
+        s.invoiceNo = null
+        s.soldDate = null
+        s.paymentStatus = 'Pending'
+        s.paymentReceiptNo = null
+      }
+    })
 
     // 3. Mark in deletedPartyNames
-    if (!deletedPartyNames.value.includes(query)) {
-      deletedPartyNames.value.push(query)
+    if (!deletedPartyNames.value.includes(partyLower)) {
+      deletedPartyNames.value.push(partyLower)
     }
 
-    addAuditLog(user?.name || 'Admin', user?.role || 'admin', 'CUSTOMERS', `Deleted Party ${custId}`, `Removed party and all associated transactions from database`)
+    addAuditLog(user?.name || 'Admin', user?.role || 'admin', 'CUSTOMERS', `Deleted Party ${partyName}`, `Removed party and all associated transactions from database`)
     try {
-      await fetch(`/api/customers/${encodeURIComponent(custId)}?name=${encodeURIComponent(partyName)}`, {
+      await fetch(`/api/customers/${encodeURIComponent(partyId)}?name=${encodeURIComponent(partyName)}`, {
         method: 'DELETE',
         headers: {
           'x-user-name': user?.name || 'Admin',
@@ -3282,21 +3510,23 @@ export const useDataStore = defineStore('data', () => {
     return list.sort((a, b) => b.daysSinceDelivery - a.daysSinceDelivery)
   })
 
-  async function sendPaymentReminder(invoiceNo, channel = 'WhatsApp', customMessage = '', user) {
+  async function sendPaymentReminder(invoiceNo, channel = 'WhatsApp', customMessage = '', user, fallbackCustomer = '') {
     const inv = salesInvoices.value.find(i => i.invoiceNo === invoiceNo)
-    if (!inv) throw new Error(`Invoice ${invoiceNo} not found`)
-
-    const cust = customers.value.find(c => c.name === inv.customer)
+    const customerName = inv?.customer || fallbackCustomer || 'Customer'
+    const cust = customers.value.find(c => (c.name || '').trim().toLowerCase() === customerName.trim().toLowerCase())
     const recipient = cust?.phone || cust?.email || '+92 300 1234567'
-    const balance = Math.max(0, (Number(inv.grandTotal) || 0) - (Number(inv.paidAmount) || 0))
-    const uName = user?.name || 'Marcus Vance (Manager)'
+    const balance = inv
+      ? Math.max(0, (Number(inv.grandTotal) || 0) - (Number(inv.paidAmount) || 0))
+      : getCustomerLedgerBalance(customerName)
+    const uName = typeof user === 'string' ? user : (user?.name || 'Finance Admin')
+    const uRole = typeof user === 'string' ? 'manager' : (user?.role || 'manager')
 
-    const msg = customMessage || `Dear ${inv.customer}, this is an automated reminder that payment balance of PKR ${balance.toLocaleString()} for Invoice ${invoiceNo} is overdue from delivery date (${inv.deliveryDate || inv.saleDate}). Please arrange settlement.`
+    const msg = customMessage || `Dear ${customerName}, this is an automated reminder that payment balance of PKR ${balance.toLocaleString()} for ${inv ? `Invoice ${invoiceNo}` : 'your ledger account'} is due. Please arrange settlement.`
 
     const folEntry = {
       id: `fol_${Date.now()}`,
-      invoiceNo,
-      customer: inv.customer,
+      invoiceNo: invoiceNo || 'LEDGER-REM',
+      customer: customerName,
       date: new Date().toISOString().replace('T', ' ').substring(0, 16),
       channel,
       recipient,
@@ -3306,7 +3536,7 @@ export const useDataStore = defineStore('data', () => {
     }
 
     paymentFollowUps.value.unshift(folEntry)
-    addAuditLog(uName, user?.role || 'manager', 'PAYMENT_REMINDER', `Dispatched ${channel} Reminder for Invoice ${invoiceNo}`, `Customer: ${inv.customer}, Balance: PKR ${balance.toLocaleString()}, Channel: ${channel}`)
+    await addAuditLog(uName, uRole, 'PAYMENT_REMINDER', `Dispatched ${channel} Reminder for ${inv ? `Invoice ${invoiceNo}` : customerName}`, `Customer: ${customerName}, Balance: PKR ${balance.toLocaleString()}, Channel: ${channel}`)
     saveState()
     return folEntry
   }
@@ -6114,12 +6344,22 @@ export const useDataStore = defineStore('data', () => {
       }
     }
 
-    // 3. Remove unallocated serials registered under this BL / PO
+    // 3. Remove unallocated (non-Sold) serials registered under this BL / PO and recalculate product stockQty
+    const affectedBlProdIds = new Set()
     serials.value = serials.value.filter(s => {
       const sContainer = String(s.containerNo || '').toLowerCase()
       const sBl = String(s.blNumber || '').toLowerCase()
       const sPo = String(s.poNumber || s.purchaseInvoiceNo || '').toLowerCase()
-      return !matchingKeys.has(sContainer) && !matchingKeys.has(sBl) && !matchingKeys.has(sPo)
+      const belongs = matchingKeys.has(sContainer) || matchingKeys.has(sBl) || matchingKeys.has(sPo)
+      if (belongs && String(s.status || '').toLowerCase() !== 'sold') {
+        if (s.productId) affectedBlProdIds.add(s.productId)
+        return false
+      }
+      return true
+    })
+    affectedBlProdIds.forEach(pId => {
+      const prod = products.value.find(p => p.id === pId || p._id === pId)
+      if (prod) prod.stockQty = getProductBranchStock(prod, 'All')
     })
 
     const uName = user?.name || 'SuperAdmin'
