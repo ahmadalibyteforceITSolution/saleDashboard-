@@ -944,7 +944,7 @@
             <select v-model="newBLForm.productId" required class="form-select font-bold">
               <option value="" disabled>Choose Product SKU...</option>
               <option v-for="p in dataStore.products" :key="p.id" :value="p.id">
-                {{ p.name }} ({{ getItemDisplayCode(p) }})
+                {{ p.name }}<template v-if="getCustomItemCode(p)"> ({{ getCustomItemCode(p) }})</template>
               </option>
             </select>
           </div>
@@ -1479,7 +1479,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getItemDisplayCode, getItemCodeOrName } from '@/utils/itemDisplay'
+import { getItemDisplayCode, getItemCodeOrName, getCustomItemCode } from '@/utils/itemDisplay'
 import { useDataStore } from '@/stores/dataStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useUiStore } from '@/stores/uiStore'

@@ -249,7 +249,7 @@
             class="flex items-center justify-between p-2.5 rounded bg-slate-900 border border-amber-500/30 text-xs"
           >
             <div>
-              <div class="font-bold text-white">{{ p.name }} (<span class="font-mono text-purple-300">{{ getItemDisplayCode(p) }}</span>)</div>
+              <div class="font-bold text-white">{{ p.name }}<template v-if="getCustomItemCode(p)"> (<span class="font-mono text-purple-300">{{ getCustomItemCode(p) }}</span>)</template></div>
               <div class="text-[11px] text-amber-300 mt-0.5">
                 Reason: {{ p.errorReason }} (Reported by: {{ p.flaggedBy || 'Accountant' }})
               </div>
@@ -383,7 +383,7 @@
                   <img :src="product.image" alt="Thumbnail" class="product-table-thumb" />
                   <div>
                     <div class="font-bold text-main">{{ product.name }}</div>
-                    <div class="font-mono text-primary text-xs">{{ getItemDisplayCode(product) }}</div>
+                    <div v-if="getCustomItemCode(product)" class="font-mono text-primary text-xs">{{ getCustomItemCode(product) }}</div>
                   </div>
                 </div>
               </td>
@@ -724,7 +724,7 @@
                 <tr v-for="p in selectedCityModal.products" :key="p.id">
                   <td>
                     <div class="font-bold text-main">{{ p.name }}</div>
-                    <div class="font-mono text-primary text-xs">{{ getItemDisplayCode(p) }}</div>
+                    <div v-if="getCustomItemCode(p)" class="font-mono text-primary text-xs">{{ getCustomItemCode(p) }}</div>
                   </td>
                   <td>
                     <span class="badge badge-neutral">{{ p.category }}</span>
@@ -810,7 +810,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { useDataStore } from '@/stores/dataStore'
-import { getItemDisplayCode } from '@/utils/itemDisplay'
+import { getCustomItemCode } from '@/utils/itemDisplay'
 import { useAuthStore } from '@/stores/authStore'
 import { useUiStore } from '@/stores/uiStore'
 

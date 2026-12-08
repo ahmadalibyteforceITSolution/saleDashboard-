@@ -277,7 +277,7 @@
                                 <div class="min-w-0 flex-1">
                                   <div class="font-bold text-slate-900 dark:text-white text-xs truncate">{{ p.name }}</div>
                                   <div class="flex items-center gap-2 text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 flex-wrap">
-                                    <span v-if="getItemDisplayCode(p)" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">{{ getItemDisplayCode(p) }}</span>
+                                    <span v-if="getCustomItemCode(p)" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">{{ getCustomItemCode(p) }}</span>
                                     <span v-if="p.category" class="text-slate-400">{{ p.category }}</span>
                                     <span v-if="p.containerNo || p.blNumber" class="text-[9px] font-mono text-purple-600 dark:text-purple-400">BL: {{ p.containerNo || p.blNumber }}</span>
                                   </div>
@@ -295,8 +295,8 @@
 
                             <!-- Live SKU, Stock & Supplier chip under input if equipment matched -->
                             <div v-if="row.productObj || row.supplierName" class="flex items-center gap-1.5 flex-wrap text-[10px] mt-1 pt-0.5">
-                              <span v-if="row.productObj" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">
-                                {{ getItemDisplayCode(row.productObj) }}
+                              <span v-if="row.productObj && getCustomItemCode(row.productObj)" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">
+                                {{ getCustomItemCode(row.productObj) }}
                               </span>
                               <span v-if="row.productObj" class="badge badge-info text-[9px] font-mono py-0.2 px-1.5 font-bold">
                                 {{ row.productObj.stockQty !== undefined ? row.productObj.stockQty : 0 }} in Stock
@@ -960,14 +960,14 @@
                                 <div class="min-w-0 flex-1">
                                   <div class="font-bold text-slate-900 dark:text-white text-xs truncate">{{ p.name }}</div>
                                   <div class="flex items-center gap-2 text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 flex-wrap">
-                                    <span v-if="getItemDisplayCode(p)" class="font-mono font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-1 py-0.2 rounded border border-amber-200 dark:border-amber-800/40">{{ getItemDisplayCode(p) }}</span>
+                                    <span v-if="getCustomItemCode(p)" class="font-mono font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-1 py-0.2 rounded border border-amber-200 dark:border-amber-800/40">{{ getCustomItemCode(p) }}</span>
                                     <span class="badge badge-info text-[9px] font-mono py-0.2 px-1.5 font-bold">{{ dataStore.getProductBranchStock(p, saleReturnForm.branch) }} in Stock</span>
                                   </div>
                                 </div>
                               </div>
                             </div>
                           </div>
-                          <div v-if="row.sku" class="text-[10px] font-mono text-slate-400">{{ getItemCodeOrName(row.sku, row.productName || row.itemName) }}</div>
+                          <div v-if="getCustomCode(row.sku, row.itemDescription || row.productName || row.itemName)" class="text-[10px] font-mono text-slate-400">{{ getCustomCode(row.sku, row.itemDescription || row.productName || row.itemName) }}</div>
                         </div>
                       </td>
 
@@ -1500,7 +1500,7 @@
                                 <div class="min-w-0 flex-1">
                                   <div class="font-bold text-slate-900 dark:text-white text-xs truncate">{{ p.name }}</div>
                                   <div class="flex items-center gap-2 text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 flex-wrap">
-                                    <span v-if="getItemDisplayCode(p)" class="font-mono font-bold text-cyan-600 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-950/60 px-1 py-0.2 rounded border border-cyan-200 dark:border-cyan-800/40">{{ getItemDisplayCode(p) }}</span>
+                                    <span v-if="getCustomItemCode(p)" class="font-mono font-bold text-cyan-600 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-950/60 px-1 py-0.2 rounded border border-cyan-200 dark:border-cyan-800/40">{{ getCustomItemCode(p) }}</span>
                                     <span class="badge badge-info text-[9px] font-mono py-0.2 px-1.5 font-bold">{{ dataStore.getProductBranchStock(p, purchaseReturnForm.branch) }} in Stock</span>
                                     <span v-if="p.containerNo || p.blNumber" class="text-[9px] font-mono text-purple-600 dark:text-purple-400">BL: {{ p.containerNo || p.blNumber }}</span>
                                   </div>
@@ -1508,7 +1508,7 @@
                               </div>
                             </div>
                           </div>
-                          <div v-if="row.sku" class="text-[10px] font-mono text-slate-400">{{ getItemCodeOrName(row.sku, row.productName || row.itemName) }}</div>
+                          <div v-if="getCustomCode(row.sku, row.itemDescription || row.productName || row.itemName)" class="text-[10px] font-mono text-slate-400">{{ getCustomCode(row.sku, row.itemDescription || row.productName || row.itemName) }}</div>
                         </div>
                       </td>
 
@@ -2033,7 +2033,7 @@ import { ref, computed, watch } from 'vue'
 import { useUiStore } from '@/stores/uiStore'
 import { useDataStore } from '@/stores/dataStore'
 import { useAuthStore } from '@/stores/authStore'
-import { getItemDisplayCode, getItemCodeOrName } from '@/utils/itemDisplay'
+import { getCustomItemCode, getCustomCode } from '@/utils/itemDisplay'
 import AddEquipmentModal from '@/components/AddEquipmentModal.vue'
 import {
   Truck,

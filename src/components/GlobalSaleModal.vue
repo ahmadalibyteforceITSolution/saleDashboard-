@@ -517,8 +517,8 @@
                               <div class="min-w-0 flex-1">
                                 <div class="font-bold text-slate-900 dark:text-white text-xs truncate">{{ p.name }}</div>
                                 <div class="flex items-center gap-2 text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 flex-wrap">
-                                  <span v-if="getItemDisplayCode(p)" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">
-                                    {{ getItemDisplayCode(p) }}
+                                  <span v-if="getCustomItemCode(p)" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">
+                                    {{ getCustomItemCode(p) }}
                                   </span>
                                   <span v-if="p.category" class="text-slate-400">{{ p.category }}</span>
                                   <span v-if="p.containerNo || p.blNumber" class="text-[9px] font-mono text-purple-600 dark:text-purple-400">
@@ -550,8 +550,8 @@
 
                           <!-- Live Info Strip like Workshop Spare Parts -->
                           <div v-if="row.productObj || getRowProduct(row)" class="flex items-center gap-1.5 flex-wrap text-[10px] mt-1 pt-0.5">
-                            <span v-if="getItemDisplayCode(row.productObj || getRowProduct(row))" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">
-                              {{ getItemDisplayCode(row.productObj || getRowProduct(row)) }}
+                            <span v-if="getCustomItemCode(row.productObj || getRowProduct(row))" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">
+                              {{ getCustomItemCode(row.productObj || getRowProduct(row)) }}
                             </span>
                             <span class="badge badge-info text-[9px] font-mono py-0.2 px-1.5 font-bold">
                               {{ getSaleBranchStock(row.productObj || getRowProduct(row)) }} in Stock
@@ -1659,7 +1659,7 @@ import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useDataStore } from '@/stores/dataStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useUiStore } from '@/stores/uiStore'
-import { getItemDisplayCode } from '@/utils/itemDisplay'
+import { getCustomItemCode } from '@/utils/itemDisplay'
 import {
   ShoppingCart,
   Eye,

@@ -852,7 +852,7 @@
               </td>
               <td>
                 <div class="font-bold text-slate-200">{{ row.productName }}</div>
-                <div class="text-[10px] text-slate-400 font-mono">{{ getItemCodeOrName(row.productCode, row.productName) }}</div>
+                <div v-if="getCustomCode(row.productCode, row.productName)" class="text-[10px] text-slate-400 font-mono">{{ getCustomCode(row.productCode, row.productName) }}</div>
               </td>
               <td class="font-bold text-slate-300">{{ row.customer || row.customerName }}</td>
               <td class="font-mono text-blue-400 font-bold">{{ row.invoiceNo }}</td>
@@ -1003,7 +1003,7 @@
               </td>
               <td>
                 <div class="font-bold text-slate-200">{{ row.productName }}</div>
-                <div class="text-[10px] text-slate-400 font-mono">{{ getItemCodeOrName(row.productCode, row.productName) }}</div>
+                <div v-if="getCustomCode(row.productCode, row.productName)" class="text-[10px] text-slate-400 font-mono">{{ getCustomCode(row.productCode, row.productName) }}</div>
               </td>
               <td class="font-bold text-slate-300">{{ row.customer || row.customerName }}</td>
               <td class="font-mono text-blue-400 font-bold">{{ row.invoiceNo }}</td>
@@ -3494,7 +3494,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useDataStore } from '@/stores/dataStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useUiStore } from '@/stores/uiStore'
-import { getItemCodeOrName } from '@/utils/itemDisplay'
+import { getCustomCode } from '@/utils/itemDisplay'
 import { exportBLClosingExcel, printBLClosingReport, exportXLSX, exportPrint, exportInvoicePrint, exportSaleDeliveryChallanPrint, printPaymentReceipt, printPaymentOutVoucher } from '@/utils/reportExporter'
 
 // Reusable UI components
