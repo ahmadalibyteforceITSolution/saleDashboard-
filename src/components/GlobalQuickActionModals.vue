@@ -277,7 +277,7 @@
                                 <div class="min-w-0 flex-1">
                                   <div class="font-bold text-slate-900 dark:text-white text-xs truncate">{{ p.name }}</div>
                                   <div class="flex items-center gap-2 text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 flex-wrap">
-                                    <span v-if="p.sku" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">{{ p.sku }}</span>
+                                    <span v-if="getItemDisplayCode(p)" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">{{ getItemDisplayCode(p) }}</span>
                                     <span v-if="p.category" class="text-slate-400">{{ p.category }}</span>
                                     <span v-if="p.containerNo || p.blNumber" class="text-[9px] font-mono text-purple-600 dark:text-purple-400">BL: {{ p.containerNo || p.blNumber }}</span>
                                   </div>
@@ -295,8 +295,8 @@
 
                             <!-- Live SKU, Stock & Supplier chip under input if equipment matched -->
                             <div v-if="row.productObj || row.supplierName" class="flex items-center gap-1.5 flex-wrap text-[10px] mt-1 pt-0.5">
-                              <span v-if="row.productObj?.sku" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">
-                                {{ row.productObj.sku }}
+                              <span v-if="row.productObj" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">
+                                {{ getItemDisplayCode(row.productObj) }}
                               </span>
                               <span v-if="row.productObj" class="badge badge-info text-[9px] font-mono py-0.2 px-1.5 font-bold">
                                 {{ row.productObj.stockQty !== undefined ? row.productObj.stockQty : 0 }} in Stock
@@ -496,14 +496,27 @@
               </div>
             </div>
 
-            <div>
-              <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Payment Method</label>
-              <select v-model="paymentOutForm.paymentMethod" class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-bold text-xs focus:outline-none focus:border-rose-500 shadow-sm cursor-pointer">
-                <option value="Cash Payment">Cash Payment</option>
-                <option value="Bank Account">Bank Account (Meezan/HBL)</option>
-                <option value="Cheque / RTGS">Cheque / RTGS</option>
-                <option value="Online Transfer">Online Transfer</option>
-              </select>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Payment Method</label>
+                <select v-model="paymentOutForm.paymentMethod" class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-bold text-xs focus:outline-none focus:border-rose-500 shadow-sm cursor-pointer">
+                  <option value="Cash Payment">Cash Payment</option>
+                  <option value="Bank Account">Bank Account (Meezan/HBL)</option>
+                  <option value="Cheque / RTGS">Cheque / RTGS</option>
+                  <option value="Online Transfer">Online Transfer</option>
+                </select>
+              </div>
+              <div>
+                <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Disbursing Branch</label>
+                <select v-model="paymentOutForm.branch" :disabled="!authStore.isSuperAdmin" class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-bold text-xs focus:outline-none focus:border-rose-500 shadow-sm cursor-pointer disabled:opacity-75">
+                  <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase().includes('peshawar')" value="Peshawar">Peshawar HO</option>
+                  <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase().includes('peshawar')" value="Peshawar Workshop">Peshawar Workshop</option>
+                  <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'lahore'" value="Lahore">Lahore Branch</option>
+                  <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'multan'" value="Multan">Multan Branch</option>
+                  <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'islamabad'" value="Islamabad">Islamabad Branch</option>
+                  <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'karachi'" value="Karachi">Karachi Branch</option>
+                </select>
+              </div>
             </div>
 
             <div>
@@ -598,13 +611,13 @@
               </div>
               <div>
                 <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Depot Branch</label>
-                <select v-model="paymentInForm.branch" class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-bold text-xs focus:outline-none focus:border-emerald-500 shadow-sm cursor-pointer">
-                  <option value="Peshawar">Peshawar HO</option>
-                  <option value="Peshawar Workshop">Peshawar Workshop</option>
-                  <option value="Lahore">Lahore Branch</option>
-                  <option value="Multan">Multan Branch</option>
-                  <option value="Karachi">Karachi Branch</option>
-                  <option value="Islamabad">Islamabad Branch</option>
+                <select v-model="paymentInForm.branch" :disabled="!authStore.isSuperAdmin" class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-bold text-xs focus:outline-none focus:border-emerald-500 shadow-sm cursor-pointer disabled:opacity-75">
+                  <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase().includes('peshawar')" value="Peshawar">Peshawar HO</option>
+                  <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase().includes('peshawar')" value="Peshawar Workshop">Peshawar Workshop</option>
+                  <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'lahore'" value="Lahore">Lahore Branch</option>
+                  <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'multan'" value="Multan">Multan Branch</option>
+                  <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'islamabad'" value="Islamabad">Islamabad Branch</option>
+                  <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'karachi'" value="Karachi">Karachi Branch</option>
                 </select>
               </div>
             </div>
@@ -947,14 +960,14 @@
                                 <div class="min-w-0 flex-1">
                                   <div class="font-bold text-slate-900 dark:text-white text-xs truncate">{{ p.name }}</div>
                                   <div class="flex items-center gap-2 text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 flex-wrap">
-                                    <span v-if="p.sku" class="font-mono font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-1 py-0.2 rounded border border-amber-200 dark:border-amber-800/40">{{ p.sku }}</span>
+                                    <span v-if="getItemDisplayCode(p)" class="font-mono font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-1 py-0.2 rounded border border-amber-200 dark:border-amber-800/40">{{ getItemDisplayCode(p) }}</span>
                                     <span class="badge badge-info text-[9px] font-mono py-0.2 px-1.5 font-bold">{{ dataStore.getProductBranchStock(p, saleReturnForm.branch) }} in Stock</span>
                                   </div>
                                 </div>
                               </div>
                             </div>
                           </div>
-                          <div v-if="row.sku" class="text-[10px] font-mono text-slate-400">SKU: {{ row.sku }}</div>
+                          <div v-if="row.sku" class="text-[10px] font-mono text-slate-400">{{ getItemCodeOrName(row.sku, row.productName || row.itemName) }}</div>
                         </div>
                       </td>
 
@@ -1487,7 +1500,7 @@
                                 <div class="min-w-0 flex-1">
                                   <div class="font-bold text-slate-900 dark:text-white text-xs truncate">{{ p.name }}</div>
                                   <div class="flex items-center gap-2 text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 flex-wrap">
-                                    <span v-if="p.sku" class="font-mono font-bold text-cyan-600 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-950/60 px-1 py-0.2 rounded border border-cyan-200 dark:border-cyan-800/40">{{ p.sku }}</span>
+                                    <span v-if="getItemDisplayCode(p)" class="font-mono font-bold text-cyan-600 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-950/60 px-1 py-0.2 rounded border border-cyan-200 dark:border-cyan-800/40">{{ getItemDisplayCode(p) }}</span>
                                     <span class="badge badge-info text-[9px] font-mono py-0.2 px-1.5 font-bold">{{ dataStore.getProductBranchStock(p, purchaseReturnForm.branch) }} in Stock</span>
                                     <span v-if="p.containerNo || p.blNumber" class="text-[9px] font-mono text-purple-600 dark:text-purple-400">BL: {{ p.containerNo || p.blNumber }}</span>
                                   </div>
@@ -1495,7 +1508,7 @@
                               </div>
                             </div>
                           </div>
-                          <div v-if="row.sku" class="text-[10px] font-mono text-slate-400">SKU: {{ row.sku }}</div>
+                          <div v-if="row.sku" class="text-[10px] font-mono text-slate-400">{{ getItemCodeOrName(row.sku, row.productName || row.itemName) }}</div>
                         </div>
                       </td>
 
@@ -2020,6 +2033,7 @@ import { ref, computed, watch } from 'vue'
 import { useUiStore } from '@/stores/uiStore'
 import { useDataStore } from '@/stores/dataStore'
 import { useAuthStore } from '@/stores/authStore'
+import { getItemDisplayCode, getItemCodeOrName } from '@/utils/itemDisplay'
 import AddEquipmentModal from '@/components/AddEquipmentModal.vue'
 import {
   Truck,
@@ -2727,6 +2741,15 @@ function handlePrintDeliveryChallan() {
   setTimeout(() => printWindow.print(), 300)
 }
 
+function getQuickActionDefaultBranch() {
+  if (authStore.isSuperAdmin) {
+    return (dataStore.currentActiveBranch && dataStore.currentActiveBranch !== 'All')
+      ? dataStore.currentActiveBranch
+      : (authStore.userBranch || 'Peshawar')
+  }
+  return authStore.userBranch || 'Peshawar'
+}
+
 // 2. Payment Out Form
 const paymentOutForm = ref({
   payee: '',
@@ -2734,7 +2757,14 @@ const paymentOutForm = ref({
   paymentDate: new Date().toISOString().substring(0, 10),
   paymentMethod: 'Cash Payment',
   category: 'Vendor Payment',
+  branch: getQuickActionDefaultBranch(),
   description: ''
+})
+
+watch(() => uiStore.showPaymentOutModal, (isOpen) => {
+  if (isOpen) {
+    paymentOutForm.value.branch = getQuickActionDefaultBranch()
+  }
 })
 
 async function handleSavePaymentOut() {
@@ -2744,7 +2774,9 @@ async function handleSavePaymentOut() {
     amount: paymentOutForm.value.amount,
     paymentDate: paymentOutForm.value.paymentDate,
     paymentMethod: paymentOutForm.value.paymentMethod,
+    paymentType: paymentOutForm.value.paymentMethod,
     category: paymentOutForm.value.category,
+    branch: paymentOutForm.value.branch || getQuickActionDefaultBranch(),
     description: paymentOutForm.value.description
   }, authStore.user)
   uiStore.showToast(`Payment Out of PKR ${Number(paymentOutForm.value.amount).toLocaleString()} recorded!`, 'success')
@@ -2757,8 +2789,14 @@ const paymentInForm = ref({
   amount: null,
   paymentDate: new Date().toISOString().substring(0, 10),
   paymentMethod: 'Cash Payment',
-  branch: authStore.userBranch || 'Peshawar',
+  branch: getQuickActionDefaultBranch(),
   description: ''
+})
+
+watch(() => uiStore.showPaymentInModal, (isOpen) => {
+  if (isOpen) {
+    paymentInForm.value.branch = getQuickActionDefaultBranch()
+  }
 })
 
 async function handleSavePaymentIn() {

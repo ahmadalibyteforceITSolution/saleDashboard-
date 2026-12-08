@@ -909,7 +909,7 @@ export const useDataStore = defineStore('data', () => {
         const d = (r.paymentDate || '').substring(0, 10)
         if (sDate && d < sDate) return
         if (eDate && d > eDate) return
-        if (branch !== 'ALL' && r.branch !== branch) return
+        if (branch && String(branch).toLowerCase() !== 'all' && !matchesBranch(r.branch || 'Peshawar', branch)) return
         const pMethod = r.paymentType || r.paymentMethod || 'Cash Payment'
         if (method !== 'ALL' && !pMethod.toLowerCase().includes(method.toLowerCase())) return
 
@@ -942,7 +942,7 @@ export const useDataStore = defineStore('data', () => {
         const d = (v.paymentDate || '').substring(0, 10)
         if (sDate && d < sDate) return
         if (eDate && d > eDate) return
-        if (branch !== 'ALL' && v.branch !== branch) return
+        if (branch && String(branch).toLowerCase() !== 'all' && !matchesBranch(v.branch || 'Peshawar', branch)) return
         const pMethod = v.paymentType || v.paymentMethod || 'Cash Payment'
         if (method !== 'ALL' && !pMethod.toLowerCase().includes(method.toLowerCase())) return
 

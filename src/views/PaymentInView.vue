@@ -90,8 +90,8 @@
         <!-- Branch filter -->
         <select v-model="filterBranch" class="form-select filter-select font-bold" :disabled="!authStore.isSuperAdmin">
           <option v-if="authStore.isSuperAdmin" value="ALL">🏢 All Branches</option>
-          <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'peshawar'" value="Peshawar">🏢 Peshawar HO</option>
-          <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'peshawar'" value="Peshawar Workshop">Peshawar Workshop</option>
+          <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase().includes('peshawar')" value="Peshawar">🏢 Peshawar HO</option>
+          <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase().includes('peshawar')" value="Peshawar Workshop">Peshawar Workshop</option>
           <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'lahore'" value="Lahore">🏢 Lahore Office</option>
           <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'multan'" value="Multan">🏢 Multan Branch</option>
           <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'islamabad'" value="Islamabad">🏢 Islamabad Branch</option>
@@ -390,8 +390,8 @@
             <div class="form-group">
               <label class="form-label">Receiving Branch *</label>
               <select v-model="form.branch" :disabled="!authStore.isSuperAdmin" required class="form-select font-bold disabled:opacity-80">
-                <option v-if="authStore.isSuperAdmin" value="Peshawar">Peshawar HO</option>
-                <option v-if="authStore.isSuperAdmin" value="Peshawar Workshop">Peshawar Workshop</option>
+                <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase().includes('peshawar')" value="Peshawar">Peshawar HO</option>
+                <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase().includes('peshawar')" value="Peshawar Workshop">Peshawar Workshop</option>
                 <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'lahore'" value="Lahore">Lahore Office</option>
                 <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'multan'" value="Multan">Multan Branch</option>
                 <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'islamabad'" value="Islamabad">Islamabad Branch</option>
@@ -520,8 +520,8 @@
             <div class="form-group">
               <label class="form-label">Disbursing Branch *</label>
               <select v-model="outForm.branch" :disabled="!authStore.isSuperAdmin" required class="form-select font-bold disabled:opacity-80">
-                <option v-if="authStore.isSuperAdmin" value="Peshawar">Peshawar HO</option>
-                <option v-if="authStore.isSuperAdmin" value="Peshawar Workshop">Peshawar Workshop</option>
+                <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase().includes('peshawar')" value="Peshawar">Peshawar HO</option>
+                <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase().includes('peshawar')" value="Peshawar Workshop">Peshawar Workshop</option>
                 <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'lahore'" value="Lahore">Lahore Office</option>
                 <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'multan'" value="Multan">Multan Branch</option>
                 <option v-if="authStore.isSuperAdmin || (authStore.userBranch || '').toLowerCase() === 'islamabad'" value="Islamabad">Islamabad Branch</option>
@@ -668,6 +668,7 @@ import { useUiStore } from '@/stores/uiStore'
 import PaymentPreviewModal from '@/components/PaymentPreviewModal.vue'
 import PaymentEditModal from '@/components/PaymentEditModal.vue'
 import { printPaymentReceipt, printPaymentOutVoucher } from '@/utils/reportExporter'
+import { getItemCodeOrName } from '@/utils/itemDisplay'
 import {
   DollarSign,
   Plus,
@@ -741,7 +742,20 @@ watch(() => route.query.type, (t) => {
     activeView.value = 'all'
   }
 })
-const filterBranch = ref(authStore.isSuperAdmin ? 'ALL' : (authStore.userBranch || 'Lahore'))
+function getDefaultPaymentBranch() {
+  if (authStore.isSuperAdmin) {
+    return (dataStore.currentActiveBranch && dataStore.currentActiveBranch !== 'All')
+      ? dataStore.currentActiveBranch
+      : (authStore.userBranch || 'Peshawar')
+  }
+  return authStore.userBranch || 'Peshawar'
+}
+
+const filterBranch = ref(
+  authStore.isSuperAdmin
+    ? (dataStore.currentActiveBranch && dataStore.currentActiveBranch !== 'All' ? dataStore.currentActiveBranch : 'ALL')
+    : (authStore.userBranch || 'Peshawar')
+)
 const filterMethod = ref('ALL')
 const searchQuery = ref('')
 
@@ -750,7 +764,7 @@ const form = ref({
   customer: '',
   paymentType: 'Cash Payment',
   amount: 0,
-  branch: authStore.userBranch || 'Lahore',
+  branch: getDefaultPaymentBranch(),
   description: ''
 })
 
@@ -762,10 +776,21 @@ const outForm = ref({
   category: 'Customer Refund',
   paymentType: 'Cash Payment',
   amount: 0,
-  branch: authStore.userBranch || 'Lahore',
+  branch: getDefaultPaymentBranch(),
   refInvoiceNo: '',
   description: ''
 })
+
+watch(() => dataStore.currentActiveBranch, (newBranch) => {
+  if (!authStore.isSuperAdmin) return
+  if (newBranch && newBranch !== 'All') {
+    filterBranch.value = newBranch
+    form.value.branch = newBranch
+    outForm.value.branch = newBranch
+  } else {
+    filterBranch.value = 'ALL'
+  }
+}, { immediate: true })
 
 const customerList = computed(() => {
   const set = new Set()
@@ -1023,10 +1048,11 @@ async function submitPayment() {
 
   const allocatedSerials = selectedSerialCodes.value.map(code => {
     const s = dataStore.serials.find(x => x.serialCode === code)
+    const matchedProd = s ? (dataStore.products || []).find(p => (s.productId && (String(p.id) === String(s.productId) || String(p._id) === String(s.productId))) || (p.sku && s.sku && p.sku.toUpperCase() === s.sku.toUpperCase())) : null
     return {
       serialCode: code,
       machineCode: s ? s.machineCode : '',
-      productName: s ? s.sku : '',
+      productName: matchedProd?.name || (s ? (s.productName || getItemCodeOrName(s.sku, s.productName)) : ''),
       amountAllocated: s ? s.salePrice : 0
     }
   })
@@ -1043,7 +1069,7 @@ async function submitPayment() {
   )
 
   showCreateModal.value = false
-  form.value = { customer: '', paymentType: 'Cash Payment', amount: 0, branch: 'Peshawar', description: '' }
+  form.value = { customer: '', paymentType: 'Cash Payment', amount: 0, branch: getDefaultPaymentBranch(), description: '' }
   selectedSerialCodes.value = []
 
   // Auto-open preview for user convenience
@@ -1074,7 +1100,7 @@ async function submitPaymentOut() {
   )
 
   showPaymentOutModal.value = false
-  outForm.value = { payee: '', category: 'Customer Refund', paymentType: 'Cash Payment', amount: 0, branch: 'Peshawar', refInvoiceNo: '', description: '' }
+  outForm.value = { payee: '', category: 'Customer Refund', paymentType: 'Cash Payment', amount: 0, branch: getDefaultPaymentBranch(), refInvoiceNo: '', description: '' }
 
   // Auto-open preview for user convenience
   selectedPayment.value = {

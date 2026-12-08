@@ -257,6 +257,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useUiStore } from '@/stores/uiStore'
 import { PackagePlus, ImageIcon, Upload, Check } from 'lucide-vue-next'
 import { compressAndConvertToBase64 } from '@/utils/imageOptimizer'
+import { getItemDisplayCode } from '@/utils/itemDisplay'
 
 const props = defineProps({
   show: Boolean
@@ -413,7 +414,7 @@ async function handleCreateProduct() {
 
   uiStore.showModal(
     'Success ✅',
-    `Created "${savedProd?.name || newProd.name}" (${savedProd?.sku || newProd.sku})${qty > 0 ? ` with ${qty} unit(s)` : ''}.`,
+    `Created "${savedProd?.name || newProd.name}"${getItemDisplayCode(savedProd || newProd) !== (savedProd?.name || newProd.name) ? ` (${getItemDisplayCode(savedProd || newProd)})` : ''}${qty > 0 ? ` with ${qty} unit(s)` : ''}.`,
     'success'
   )
 

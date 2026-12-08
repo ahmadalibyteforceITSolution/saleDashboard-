@@ -722,7 +722,7 @@
                     <img :src="item.image || 'https://images.unsplash.com/photo-1516549655169-df83a0774514?auto=format&fit=crop&w=300&q=80'" class="thumb-mini rounded-md border border-slate-700 shrink-0" alt="Thumb" />
                     <div>
                       <div class="font-bold text-slate-900 dark:text-white">{{ item.name }}</div>
-                      <div class="font-mono text-[10px] text-cyan-400 font-bold">{{ item.sku }}</div>
+                      <div class="font-mono text-[10px] text-cyan-400 font-bold">{{ getItemDisplayCode(item) }}</div>
                     </div>
                   </div>
                 </td>
@@ -798,6 +798,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import { useDataStore } from '@/stores/dataStore'
 import { useUiStore } from '@/stores/uiStore'
+import { getItemDisplayCode } from '@/utils/itemDisplay'
 
 // Reusable UI components
 import PageHeader from '@/components/ui/PageHeader.vue'

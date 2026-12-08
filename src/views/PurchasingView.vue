@@ -193,7 +193,7 @@
                       {{ bl.items[0].name }}
                     </div>
                     <div class="flex items-center gap-1.5 text-[10px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">
-                      <span class="text-purple-600 dark:text-purple-400 font-semibold">{{ bl.items[0].sku || bl.items[0].productCode }}</span>
+                      <span class="text-purple-600 dark:text-purple-400 font-semibold">{{ getItemDisplayCode(bl.items[0]) }}</span>
                       <span>•</span>
                       <span>{{ bl.items[0].quantity || 1 }} qty</span>
                     </div>
@@ -214,7 +214,7 @@
                       {{ bl.productName || 'Equipment Consignment' }}
                     </div>
                     <div v-if="bl.productCode" class="text-[10px] font-mono text-purple-600 dark:text-purple-400">
-                      Code: {{ bl.productCode }}
+                      Code: {{ getItemCodeOrName(bl.productCode, bl.productName) }}
                     </div>
                   </div>
                 </td>
@@ -831,7 +831,7 @@
             </div>
             <div>
               <span class="text-slate-400 block">Product Code</span>
-              <strong class="font-mono text-purple-300">{{ selectedBL?.productCode }}</strong>
+              <strong class="font-mono text-purple-300">{{ getItemCodeOrName(selectedBL?.productCode, selectedBL?.productName) }}</strong>
             </div>
             <div>
               <span class="text-slate-400 block">Branch</span>
@@ -944,7 +944,7 @@
             <select v-model="newBLForm.productId" required class="form-select font-bold">
               <option value="" disabled>Choose Product SKU...</option>
               <option v-for="p in dataStore.products" :key="p.id" :value="p.id">
-                {{ p.name }} ({{ p.sku }})
+                {{ p.name }} ({{ getItemDisplayCode(p) }})
               </option>
             </select>
           </div>
@@ -1479,6 +1479,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { getItemDisplayCode, getItemCodeOrName } from '@/utils/itemDisplay'
 import { useDataStore } from '@/stores/dataStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useUiStore } from '@/stores/uiStore'

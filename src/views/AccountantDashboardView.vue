@@ -220,7 +220,7 @@
                   <div class="item-info-col">
                     <div class="font-bold text-white text-xs flex items-baseline gap-1.5 flex-wrap">
                       <span class="break-words">{{ item.name }}</span>
-                      <span class="font-mono text-purple-400 font-bold text-[11px] shrink-0">({{ item.sku }})</span>
+                      <span class="font-mono text-purple-400 font-bold text-[11px] shrink-0">({{ getItemDisplayCode(item) }})</span>
                     </div>
                     <div class="text-slate-400 text-[11px] mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span class="whitespace-nowrap">Qty: <strong class="text-emerald-400 font-mono font-bold">{{ item.quantity }} units</strong></span>
@@ -339,7 +339,7 @@
                     <img :src="prod.image" alt="Product" class="w-10 h-10 object-cover rounded-md border border-slate-700 flex-shrink-0" />
                     <div>
                       <div class="font-bold text-white text-xs">{{ prod.name }}</div>
-                      <div class="font-mono text-purple-400 text-[11px] font-semibold">{{ prod.sku }}</div>
+                      <div class="font-mono text-purple-400 text-[11px] font-semibold">{{ getItemDisplayCode(prod) }}</div>
                     </div>
                   </div>
                 </td>
@@ -365,7 +365,7 @@
                     <Barcode :size="12" />
                     {{ prod.barcode }}
                   </span>
-                  <span v-else class="text-slate-500 text-xs italic font-mono">{{ prod.sku }}</span>
+                  <span v-else class="text-slate-500 text-xs italic font-mono">{{ getItemDisplayCode(prod) }}</span>
                 </td>
                 <td class="text-xs font-semibold text-slate-300">
                   {{ prod.allocationCity || 'Peshawar' }}
@@ -1023,6 +1023,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useDataStore } from '@/stores/dataStore'
+import { getItemDisplayCode } from '@/utils/itemDisplay'
 import { useAuthStore } from '@/stores/authStore'
 import { useUiStore } from '@/stores/uiStore'
 import BarcodeScannerModal from '@/components/BarcodeScannerModal.vue'

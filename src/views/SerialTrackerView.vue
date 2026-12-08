@@ -141,7 +141,7 @@
             <tr v-for="ser in paginatedSerials" :key="ser.serialCode">
               <td class="font-mono font-bold text-primary text-base">{{ (ser.serialCode || '').replace(/^SN-/i, '') }}</td>
               <td class="font-mono font-bold text-purple-400">{{ ser.machineCode || 'N/A' }}</td>
-              <td class="font-mono text-main">{{ ser.sku }}</td>
+              <td class="font-mono text-main">{{ getItemCodeOrName(ser.sku, ser.productName) }}</td>
               <td>
                 <span :class="['badge', ser.status === 'Available' ? 'badge-success' : ser.status === 'Defective' ? 'badge-danger' : 'badge-neutral']">
                   {{ ser.status }}
@@ -204,7 +204,7 @@
               <span>{{ (selectedSerialDetail.serialCode || '').replace(/^SN-/i, '') }}</span>
               <span v-if="selectedSerialDetail.machineCode" class="text-xs bg-purple-950/60 text-purple-300 border border-purple-800/60 px-2 py-0.5 rounded font-mono">({{ selectedSerialDetail.machineCode }})</span>
             </h3>
-            <span class="text-xs text-subtle">SKU: {{ selectedSerialDetail.sku }} • Branch: {{ selectedSerialDetail.allocationCity || 'Peshawar' }}</span>
+            <span class="text-xs text-subtle">{{ getItemCodeOrName(selectedSerialDetail.sku, selectedSerialDetail.productName) }} • Branch: {{ selectedSerialDetail.allocationCity || 'Peshawar' }}</span>
           </div>
           <button class="btn-icon text-slate-400 hover:text-white" @click="selectedSerialDetail = null">✕</button>
         </div>
@@ -396,7 +396,7 @@
                 <td class="p-1.5 border-r border-slate-200 text-center font-mono text-slate-500">{{ idx + 1 }}</td>
                 <td class="p-1.5 border-r border-slate-200 font-mono font-bold text-slate-900">{{ (ser.serialCode || '').replace(/^SN-/i, '') }}</td>
                 <td class="p-1.5 border-r border-slate-200 font-mono font-bold text-purple-700">{{ ser.machineCode || '—' }}</td>
-                <td class="p-1.5 border-r border-slate-200 font-mono text-slate-700">{{ ser.sku }}</td>
+                <td class="p-1.5 border-r border-slate-200 font-mono text-slate-700">{{ getItemCodeOrName(ser.sku, ser.productName) }}</td>
                 <td class="p-1.5 border-r border-slate-200 text-center font-semibold">
                   {{ ser.status }}
                 </td>
@@ -435,6 +435,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { getItemCodeOrName } from '@/utils/itemDisplay'
 import { useAuthStore } from '@/stores/authStore'
 import { useDataStore } from '@/stores/dataStore'
 import PaginationBar from '@/components/ui/PaginationBar.vue'

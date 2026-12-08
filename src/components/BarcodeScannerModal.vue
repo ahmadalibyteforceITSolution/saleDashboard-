@@ -239,7 +239,7 @@
           <div class="flex-1 min-w-0">
             <div class="text-xs font-bold text-white truncate">{{ matchedProduct.name }}</div>
             <div class="flex items-center gap-2 mt-0.5 text-[11px] font-mono">
-              <span class="text-emerald-400 font-bold">SKU: {{ matchedProduct.sku }}</span>
+              <span class="text-emerald-400 font-bold">{{ getItemDisplayCode(matchedProduct) }}</span>
               <span v-if="matchedProduct.containerNo" class="text-amber-300">Box: {{ matchedProduct.containerNo }}</span>
             </div>
             <div class="text-[11px] text-slate-300">
@@ -294,6 +294,7 @@
 <script setup>
 import { ref, watch, computed, nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { useDataStore } from '@/stores/dataStore'
+import { getItemDisplayCode } from '@/utils/itemDisplay'
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode'
 import {
   ScanBarcode,

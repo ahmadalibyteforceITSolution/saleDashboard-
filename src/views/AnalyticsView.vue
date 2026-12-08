@@ -259,7 +259,7 @@
                   >
                     <div class="flex flex-col min-w-0 pr-2">
                       <div class="flex items-center gap-1.5">
-                        <span class="sku-badge">{{ p.sku }}</span>
+                        <span class="sku-badge">{{ getItemDisplayCode(p) }}</span>
                       </div>
                       <span class="text-[11px] text-slate-300 truncate mt-0.5" :title="p.name">
                         {{ p.name }}
@@ -336,7 +336,7 @@
               @click="reportProductFilter = p.sku"
               :class="['sku-pill', reportProductFilter === p.sku ? 'active' : '']"
             >
-              {{ p.sku }}
+              {{ getItemDisplayCode(p) }}
             </button>
             <span v-if="reportProductFilter !== 'ALL' && !isPopularSelected" class="sku-pill active custom-selected">
               <span>Selected: {{ reportProductFilter }}</span>
@@ -754,6 +754,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { getItemDisplayCode } from '@/utils/itemDisplay'
 import { useDataStore } from '@/stores/dataStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useUiStore } from '@/stores/uiStore'
