@@ -307,7 +307,7 @@
           </button>
 
           <button
-            @click="showAddProductModal = true"
+            @click="uiStore.openAddEquipmentModal()"
             class="btn btn-primary text-xs font-bold flex items-center justify-center gap-1.5 shadow-md flex-1 sm:flex-initial"
           >
             <Plus :size="16" />

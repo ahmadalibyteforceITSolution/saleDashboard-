@@ -218,7 +218,7 @@
                 </div>
                 <div class="text-[10px] text-slate-400 dark:text-slate-500 truncate mt-0.5">
                   <span v-if="item.machineCode" class="font-mono text-teal-600 dark:text-teal-400 font-bold mr-1">{{ item.machineCode }} •</span>
-                  <span>{{ item.sku }} • {{ item.category }}</span>
+                  <span>{{ getItemSubtitle(item) }}</span>
                 </div>
               </div>
             </div>
@@ -1832,27 +1832,59 @@ function formatNumber(num) {
   return Number(num || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
+function getItemSubtitle(item) {
+  if (!item) return ''
+  const cat = item.category || 'Equipment'
+  const sku = String(item.sku || '').trim()
+  const nameClean = String(item.name || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase()
+  const skuUpper = sku.toUpperCase()
+  const skuBase = skuUpper.replace(/-\d+$/, '').replace(/[^A-Za-z0-9]/g, '')
+  const isAutoDerivedFromName = Boolean(
+    !sku ||
+    skuUpper === String(item.machineCode || '').trim().toUpperCase() ||
+    skuBase === nameClean ||
+    (nameClean.length >= 3 && skuBase.length >= 3 && nameClean.startsWith(skuBase)) ||
+    /^(SKU|MED|EQP|ITEM)-\d+$/i.test(sku)
+  )
+  return isAutoDerivedFromName ? cat : `${sku} • ${cat}`
+}
+
 // ── Item Catalog List Computation ───────────────────────────
 const allItemsList = computed(() => {
   const map = new Map()
   const activeBranch = dataStore.currentActiveBranch || 'All'
 
-  // 1. Products from dataStore (Branch-scoped stock so branches do not see each other's stock)
+  // 1. Products from dataStore (Branch-scoped stock, deduplicated by normalized name)
   const rawProducts = dataStore.visibleProducts || dataStore.products || []
   const productSource = Array.isArray(rawProducts) ? rawProducts : []
   for (const p of productSource) {
     if (!p) continue
     const code = p.sku || p.id || `ITEM_${Math.random().toString(36).substring(2, 7)}`
+    const normName = String(p.name || code).trim().toLowerCase()
+    const key = normName || code.toLowerCase()
     const branchStock = dataStore.getProductBranchStock(p, activeBranch)
-    map.set(code, {
-      ...p,
-      sku: code,
-      name: p.name || code,
-      stockQty: branchStock,
-      costPrice: p.costPrice || 0,
-      sellingPrice: p.sellingPrice || p.salePrice || 0,
-      category: p.category || 'Equipment'
-    })
+
+    if (map.has(key)) {
+      const existing = map.get(key)
+      existing.stockQty = Number(existing.stockQty || 0) + Number(branchStock || 0)
+      if (p.id && !existing.matchedIds.includes(p.id)) existing.matchedIds.push(p.id)
+      if (p._id && !existing.matchedIds.includes(p._id)) existing.matchedIds.push(p._id)
+      if (p.sku && !existing.matchedSkus.includes(String(p.sku).toUpperCase())) existing.matchedSkus.push(String(p.sku).toUpperCase())
+      if (!existing.costPrice && p.costPrice) existing.costPrice = p.costPrice
+      if (!existing.sellingPrice && (p.sellingPrice || p.salePrice)) existing.sellingPrice = p.sellingPrice || p.salePrice
+    } else {
+      map.set(key, {
+        ...p,
+        sku: code,
+        name: p.name || code,
+        stockQty: branchStock,
+        costPrice: p.costPrice || 0,
+        sellingPrice: p.sellingPrice || p.salePrice || 0,
+        category: p.category || 'Equipment',
+        matchedIds: [p.id, p._id].filter(Boolean),
+        matchedSkus: p.sku ? [String(p.sku).toUpperCase()] : []
+      })
+    }
   }
 
   // 2. Workshop Spare Parts: branch-scoped when a branch is active
@@ -1989,9 +2021,20 @@ watch([itemStockFilter, searchQuery], () => {
 const itemTransactions = computed(() => {
   if (!selectedItem.value) return []
   const txList = []
-  const sku = String(selectedItem.value.sku || '')
-  const prodName = String(selectedItem.value.name || '')
+  const itemIds = new Set([...(selectedItem.value.matchedIds || []), selectedItem.value.id, selectedItem.value._id].filter(Boolean).map(String))
+  const itemSkus = new Set([...(selectedItem.value.matchedSkus || []), selectedItem.value.sku].filter(Boolean).map(s => String(s).trim().toUpperCase()))
+  const prodName = String(selectedItem.value.name || '').trim()
   const prodNameLower = prodName.toLowerCase()
+
+  const matchesSelected = (it) => {
+    const itId = it.productId ? String(it.productId) : ''
+    const itSku = String(it.sku || it.productCode || '').trim().toUpperCase()
+    const itName = String(it.productName || it.name || '').trim().toLowerCase()
+    if (itId && itemIds.has(itId)) return true
+    if (itSku && itemSkus.has(itSku)) return true
+    if (prodNameLower && itName && (itName === prodNameLower || itName.includes(prodNameLower))) return true
+    return false
+  }
 
   // 1. Sales invoices containing this product
   const rawSales = dataStore.salesInvoices || dataStore.visibleSalesInvoices
@@ -2002,8 +2045,7 @@ const itemTransactions = computed(() => {
     for (const it of items) {
       if (!it) continue
       const itSku = String(it.sku || it.productCode || '')
-      const itName = String(it.productName || it.name || '').toLowerCase()
-      if ((sku && itSku === sku) || (prodNameLower && itName.includes(prodNameLower))) {
+      if (matchesSelected(it)) {
         txList.push({
           id: `sale_${inv.invoiceNo || inv.id}_${itSku || 'it'}`,
           type: 'Sale',
@@ -2019,41 +2061,45 @@ const itemTransactions = computed(() => {
   }
 
   // 2. Container consignments / purchase bills
+  const seenPurchaseBlKeys = new Set()
   const rawContainers = dataStore.containers || dataStore.visibleContainers
   const containerList = Array.isArray(rawContainers) ? rawContainers : []
   for (const cnt of containerList) {
     if (!cnt) continue
+    const blKey = String(cnt.blNumber || cnt.containerNo || '').trim().toUpperCase()
     const items = Array.isArray(cnt.items) ? cnt.items : []
     for (const it of items) {
       if (!it) continue
       const itSku = String(it.sku || it.productCode || '')
-      const itName = String(it.name || it.productName || '').toLowerCase()
-      if ((sku && itSku === sku) || (prodNameLower && itName.includes(prodNameLower))) {
+      if (matchesSelected(it)) {
+        if (blKey) seenPurchaseBlKeys.add(`${blKey}::${String(cnt.supplierName || cnt.companyName || '').trim().toLowerCase()}`)
         txList.push({
           id: `pur_${cnt.containerNo || cnt.id}_${itSku || 'it'}`,
           type: 'Purchase',
           typeCategory: 'PURCHASE',
           partyName: cnt.supplierName || cnt.companyName || 'Supplier',
           date: cnt.arrivalDate || cnt.blDate || new Date().toISOString().substring(0, 10),
-          qty: it.quantity || 1,
-          unitPrice: it.costPrice || selectedItem.value.costPrice || 0,
+          qty: it.quantity || it.qty || 1,
+          unitPrice: it.costPrice || it.unitCost || selectedItem.value.costPrice || 0,
           status: 'Cleared'
         })
       }
     }
   }
 
-  // 3. Purchase Orders
+  // 3. Purchase Orders (skip duplicates already shown from matching Container BL)
   const rawPo = dataStore.purchaseOrders
   const poList = Array.isArray(rawPo) ? rawPo : []
   for (const po of poList) {
     if (!po) continue
+    const poBlKey = String(po.blNumber || '').trim().toUpperCase()
+    const poSuppKey = String(po.supplierName || po.supplier || '').trim().toLowerCase()
+    if (poBlKey && seenPurchaseBlKeys.has(`${poBlKey}::${poSuppKey}`)) continue
     const items = Array.isArray(po.items) ? po.items : []
     for (const it of items) {
       if (!it) continue
       const itSku = String(it.sku || it.productCode || '')
-      const itName = String(it.productName || it.name || '').toLowerCase()
-      if ((sku && itSku === sku) || (prodNameLower && itName.includes(prodNameLower))) {
+      if (matchesSelected(it)) {
         txList.push({
           id: `po_${po.poNumber || po.id}_${itSku || 'it'}`,
           type: 'Purchase Order',
@@ -2176,13 +2222,28 @@ watch([selectedItem, invTxTypeFilter, txSearchQuery, invTxSortKey, invTxSortOrde
 
 function getAvailableSerials(item) {
   if (!item) return []
-  const storeSerials = (dataStore.serials || []).filter(s => s.sku === item.sku && s.status === 'Available')
+  const activeBranch = dataStore.currentActiveBranch || 'All'
+  const itemIds = new Set([...(item.matchedIds || []), item.id, item._id].filter(Boolean).map(String))
+  const itemSkus = new Set([...(item.matchedSkus || []), item.sku].filter(Boolean).map(s => String(s).trim().toUpperCase()))
+
+  const storeSerials = (dataStore.serials || []).filter(s => {
+    if (String(s.status || '').toLowerCase() !== 'available') return false
+    const matchesProduct =
+      (s.productId && itemIds.has(String(s.productId))) ||
+      (s.sku && itemSkus.has(String(s.sku).trim().toUpperCase()))
+    if (!matchesProduct) return false
+    if (activeBranch && activeBranch !== 'All') {
+      return dataStore.matchesBranch(s.allocationCity || s.currentBranch || s.branch, activeBranch)
+    }
+    return true
+  })
   if (storeSerials.length > 0) return storeSerials
 
   if (item.serialNumbers && item.serialNumbers.length > 0) {
     return item.serialNumbers.map((sn, idx) => ({
       id: `sn_${item.sku}_${idx}`,
       serialNumber: sn,
+      serialCode: sn,
       sku: item.sku,
       machineCode: item.machineCode || item.sku,
       status: 'Available',

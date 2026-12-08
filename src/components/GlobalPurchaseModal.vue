@@ -1500,7 +1500,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, nextTick } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useAuthStore } from '../stores/authStore'
 import { useDataStore } from '../stores/dataStore'
 import { useUiStore } from '../stores/uiStore'
@@ -1591,12 +1591,34 @@ const newProductObj = ref({
   barcode: ''
 })
 
+const waitingForCreatedProduct = ref(false)
+
 function openAddProductModal(index = 0) {
   activeProductRowIndex.value = index
+  waitingForCreatedProduct.value = true
   uiStore.openAddEquipmentModal()
 }
 
-function handleSaveNewProduct() {
+function handleExternalProductCreated(e) {
+  if (!uiStore.showPurchaseModal || !waitingForCreatedProduct.value) return
+  waitingForCreatedProduct.value = false
+  const created = e?.detail
+  if (created && rows.value[activeProductRowIndex.value]) {
+    rows.value[activeProductRowIndex.value].productId = created.id || created._id
+    rows.value[activeProductRowIndex.value].isNewPart = false
+    onProductSelect(rows.value[activeProductRowIndex.value])
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('product-created', handleExternalProductCreated)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('product-created', handleExternalProductCreated)
+})
+
+async function handleSaveNewProduct() {
   if (!newProductObj.value.name.trim()) {
     uiStore.showModal('Validation Error', 'Equipment Product Name is required.', 'warning')
     return
@@ -1606,11 +1628,11 @@ function handleSaveNewProduct() {
     ? (form.value.branch || authStore.userBranch || 'Karachi')
     : (form.value.branch || 'Karachi')
 
-  const createdProd = {
+  const createdProd = await dataStore.addProduct({
     id: `prod_${Date.now()}`,
     name: name,
     category: newProductObj.value.category || 'General Equipment',
-    sku: newProductObj.value.sku || `SKU-${Date.now().toString().slice(-4)}`,
+    sku: newProductObj.value.sku || '',
     barcode: newProductObj.value.barcode || '',
     hsnCode: newProductObj.value.hsnCode || '',
     allocationCity: targetBranch,
@@ -1620,22 +1642,10 @@ function handleSaveNewProduct() {
     stockQty: Number(newProductObj.value.stockQty) || 0,
     minStock: Number(newProductObj.value.minStock) || 0,
     image: 'https://images.unsplash.com/photo-1516549655169-df83a0774514?auto=format&fit=crop&w=300&q=80'
-  }
-
-  dataStore.products.unshift(createdProd)
-  dataStore.saveState()
-
-  // API Call to save equipment in MongoDB Atlas
-  try {
-    fetch('/api/products', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(createdProd)
-    }).catch(() => {})
-  } catch (e) {}
+  }, authStore.user)
 
   if (rows.value[activeProductRowIndex.value]) {
-    rows.value[activeProductRowIndex.value].productId = createdProd.id
+    rows.value[activeProductRowIndex.value].productId = createdProd.id || createdProd._id
     rows.value[activeProductRowIndex.value].isNewPart = false
     onProductSelect(rows.value[activeProductRowIndex.value])
   }
@@ -3261,6 +3271,8 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
     const branchName = form.value.branch || 'Karachi'
     const blDate = form.value.blDate || new Date().toISOString().substring(0, 10)
 
+    const touchedProducts = new Set()
+
     for (const r of submissionRows) {
       let targetProduct = null
 
@@ -3272,10 +3284,9 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
         const rawName = r.newPartName.trim()
         const cleanSku = (r.newPartSku && r.newPartSku.trim()) 
           ? r.newPartSku.trim().toUpperCase() 
-          : (rawName.replace(/[^A-Za-z0-9]/g, '').substring(0, 8).toUpperCase() || 'EQP-MED')
+          : ''
         
-        targetProduct = {
-          id: `prd_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+        targetProduct = await dataStore.addProduct({
           sku: cleanSku,
           name: rawName,
           category: r.newPartCategory || 'Ultrasound Machines',
@@ -3284,14 +3295,14 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
           taxRatio: Number(r.taxRate ?? 0),
           allocationCity: branchName,
           allocationCities: [branchName],
-          storageBin: `BIN-${cleanSku.replace(/[^A-Z0-9]/gi, '')}-01`,
           costPrice: Number(r.unitPrice || 0),
           sellingPrice: Number(r.newPartSellingPrice || 0),
-          stockQty: Number(r.qty),
+          stockQty: 0,
           minStock: Number(r.newPartMinStock || 2),
           image: 'https://images.unsplash.com/photo-1516549655169-df83a0774514?auto=format&fit=crop&w=300&q=80'
-        }
-        dataStore.products.unshift(targetProduct)
+        }, authStore.user)
+        targetProduct.stockQty = Number(targetProduct.stockQty || 0) + Number(r.qty || 0)
+        touchedProducts.add(targetProduct)
       } else {
         if (!r.productId) {
           // Attempt to resolve product by productSearchText, productName or name
@@ -3309,26 +3320,21 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
               r.productId = matched.id
               r.productObj = matched
             } else {
-              // Auto-register as equipment product in catalog
-              const cleanSku = (query.replace(/[^A-Za-z0-9]/g, '').substring(0, 8).toUpperCase() || 'EQP-MED')
-              const autoProd = {
-                id: `prd_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
-                sku: cleanSku,
-                name: r.productSearchText || r.productName || 'Equipment Item',
+              // Auto-register as equipment product in catalog & MongoDB
+              const autoProd = await dataStore.addProduct({
+                name: (r.productSearchText || r.productName || 'Equipment Item').trim(),
                 category: 'Ultrasound Machines',
                 division: 'Medimage Services',
                 hsnCode: '',
                 taxRatio: Number(r.taxRate ?? 0),
                 allocationCity: branchName,
                 allocationCities: [branchName],
-                storageBin: `BIN-${cleanSku}-01`,
                 costPrice: Number(r.unitPrice || 0),
                 sellingPrice: Number(r.newPartSellingPrice || 0),
-                stockQty: Number(r.qty),
+                stockQty: 0,
                 minStock: 2,
                 image: 'https://images.unsplash.com/photo-1516549655169-df83a0774514?auto=format&fit=crop&w=300&q=80'
-              }
-              dataStore.products.unshift(autoProd)
+              }, authStore.user)
               r.productId = autoProd.id
               r.productObj = autoProd
             }
@@ -3339,7 +3345,7 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
           uiStore.showModal('Validation Error', 'Please select a valid Equipment Product SKU for all rows.', 'warning')
           return
         }
-        targetProduct = dataStore.products.find(p => p.id === r.productId)
+        targetProduct = dataStore.products.find(p => p.id === r.productId || p._id === r.productId)
         if (targetProduct) {
           if (uiStore.editingPurchaseData) {
             // Only adjust stock difference if editing
@@ -3353,9 +3359,14 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
           } else {
             targetProduct.stockQty = (targetProduct.stockQty || 0) + Number(r.qty)
           }
-          if (!targetProduct.allocationCities) targetProduct.allocationCities = [targetProduct.allocationCity || branchName]
+          if (!Array.isArray(targetProduct.allocationCities)) {
+            targetProduct.allocationCities = targetProduct.allocationCity
+              ? String(targetProduct.allocationCity).split(',').map(s => s.trim()).filter(Boolean)
+              : []
+          }
           if (!targetProduct.allocationCities.includes(branchName)) targetProduct.allocationCities.push(branchName)
           targetProduct.allocationCity = targetProduct.allocationCities.join(', ')
+          touchedProducts.add(targetProduct)
         }
       }
 
@@ -3466,14 +3477,49 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
 
       // 2. Prune Available serials that were removed when decreasing quantity during edit (never touch Sold serials)
       const keptSerialCodes = new Set(generatedSerialsList.map(s => String(s.serialCode || '').trim().toLowerCase()).filter(Boolean))
+      const removedSerialCodes = []
       dataStore.serials = (dataStore.serials || []).filter(s => {
         const sBl = String(s.blNumber || s.containerNo || '').trim().toLowerCase()
         const sSupp = String(s.supplierName || '').trim().toLowerCase()
         const belongsToThisBL = (sBl === origBlLower || sBl === blNo.toLowerCase()) && (!origSuppLower || !sSupp || sSupp === origSuppLower)
         if (!belongsToThisBL) return true
         if (String(s.status || '').toLowerCase() === 'sold') return true
-        return keptSerialCodes.has(String(s.serialCode || '').trim().toLowerCase())
+        const keep = keptSerialCodes.has(String(s.serialCode || '').trim().toLowerCase())
+        if (!keep && s.serialCode) removedSerialCodes.push(s.serialCode)
+        return keep
       })
+
+      // Persist pruned and updated serials + product stockQty to MongoDB
+      if (removedSerialCodes.length > 0) {
+        await Promise.allSettled(
+          removedSerialCodes.map(code => fetch(`/api/serials/${encodeURIComponent(code)}`, { method: 'DELETE' }).catch(() => {}))
+        )
+      }
+      if (generatedSerialsList.length > 0) {
+        try {
+          await fetch('/api/serials/bulk', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(generatedSerialsList)
+          })
+        } catch (e) {}
+      }
+      for (const prod of touchedProducts) {
+        const availCount = dataStore.getProductBranchStock(prod, 'All')
+        prod.stockQty = availCount > 0 ? availCount : Math.max(0, Number(prod.stockQty || 0))
+        const targetId = prod._id || prod.id || prod.sku
+        if (targetId) {
+          await fetch(`/api/products/${encodeURIComponent(targetId)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              stockQty: prod.stockQty,
+              allocationCity: prod.allocationCity,
+              allocationCities: prod.allocationCities
+            })
+          }).catch(() => {})
+        }
+      }
 
       // 3. Re-sync paymentOutVouchers for this BL in state AND MongoDB if paidAmount changed
       const paidVal = Number(form.value.paidAmount || 0)
@@ -3654,6 +3700,7 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
     } catch (e) {}
 
     // Register Purchase Order (which triggers POST /api/purchases)
+    // skipStockUpdate & skipSerialsBulkSave prevent double-counting since POST /api/containers + bulk serials handle it below
     await dataStore.createPurchaseOrder({
       poNumber: resolvedPoNumber,
       supplier: partyName,
@@ -3665,6 +3712,8 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
       items: poItems,
       generatedSerials: generatedSerialsList,
       alreadyUpdatedStock: true,
+      skipStockUpdate: true,
+      skipSerialsBulkSave: true,
       discount: Number(form.value.discount || 0),
       totalAmount: computedGrandTotal.value,
       paidAmount: Number(form.value.paidAmount) || 0,
@@ -3681,6 +3730,24 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
           body: JSON.stringify(generatedSerialsList)
         })
       } catch (e) {}
+    }
+
+    // Sync touched products' stockQty & allocationCities to MongoDB
+    for (const prod of touchedProducts) {
+      const availCount = dataStore.getProductBranchStock(prod, 'All')
+      if (availCount > 0) prod.stockQty = availCount
+      const targetId = prod._id || prod.id || prod.sku
+      if (targetId) {
+        await fetch(`/api/products/${encodeURIComponent(targetId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            stockQty: prod.stockQty,
+            allocationCity: prod.allocationCity,
+            allocationCities: prod.allocationCities
+          })
+        }).catch(() => {})
+      }
     }
 
     dataStore.saveState()

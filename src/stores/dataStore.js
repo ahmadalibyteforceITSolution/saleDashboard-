@@ -281,24 +281,31 @@ export const useDataStore = defineStore('data', () => {
     }
 
     const allProductSerials = (serials.value || []).filter(s =>
-      s.productId === product.id ||
-      (product._id && s.productId === product._id) ||
-      (product.sku && s.sku && String(s.sku).toUpperCase() === String(product.sku).toUpperCase())
+      (product.id && s.productId && String(s.productId) === String(product.id)) ||
+      (product._id && s.productId && String(s.productId) === String(product._id)) ||
+      (product.sku && s.sku && String(s.sku).trim().toUpperCase() === String(product.sku).trim().toUpperCase())
     )
 
+    const availableAcrossAllBranches = allProductSerials.filter(s => String(s.status || '').toLowerCase() === 'available')
+
     if (!branch || branch === 'All') {
-      if (allProductSerials.length > 0) {
-        return allProductSerials.filter(s => s.status === 'Available').length
+      if (availableAcrossAllBranches.length > 0) {
+        return availableAcrossAllBranches.length
       }
-      return Number(product.stockQty || 0)
+      // If product has serials and all are sold/disposed, respect stockQty (0 for fully serialized, >0 if unserialized stock remains)
+      return Math.max(0, Number(product.stockQty || 0))
     }
 
-    // If this product is serial-tracked, strictly count Available serials in the requested branch
-    if (allProductSerials.length > 0) {
-      return allProductSerials.filter(s =>
-        s.status === 'Available' &&
+    // If this product has Available serials anywhere, strictly count Available serials in the requested branch
+    if (availableAcrossAllBranches.length > 0) {
+      return availableAcrossAllBranches.filter(s =>
         matchesBranch(s.allocationCity || s.currentBranch || s.branch, branch)
       ).length
+    }
+
+    // If product had serials in this branch and all of them are Sold/Transferred with stockQty == 0
+    if (allProductSerials.length > 0 && Number(product.stockQty || 0) <= 0) {
+      return 0
     }
 
     // Non-serialized fallback: city breakdown dictionaries
@@ -312,7 +319,7 @@ export const useDataStore = defineStore('data', () => {
     }
 
     if (matchesBranch(product.allocationCity || product.branch || product.city, branch)) {
-      return Number(product.stockQty || 0)
+      return Math.max(0, Number(product.stockQty || 0))
     }
     return 0
   }
@@ -326,7 +333,11 @@ export const useDataStore = defineStore('data', () => {
       const bStock = getProductBranchStock(p, branch)
       if (bStock > 0) return true
       const hasAnyBranchSerial = (serials.value || []).some(s =>
-        (s.productId === p.id || (p.sku && s.sku === p.sku)) &&
+        (
+          (p.id && s.productId && String(s.productId) === String(p.id)) ||
+          (p._id && s.productId && String(s.productId) === String(p._id)) ||
+          (p.sku && s.sku && String(s.sku).trim().toUpperCase() === String(p.sku).trim().toUpperCase())
+        ) &&
         matchesBranch(s.allocationCity || s.currentBranch || s.branch, branch)
       )
       return hasAnyBranchSerial || matchesBranch(p.allocationCity || p.branch, branch)
@@ -1646,7 +1657,12 @@ export const useDataStore = defineStore('data', () => {
   }
 
   async function addProduct(productData, user) {
-    const citiesArr = productData.allocationCities && productData.allocationCities.length > 0 ? productData.allocationCities : [(productData.allocationCity || 'Peshawar')]
+    const defaultBranch = (currentActiveBranch.value && currentActiveBranch.value !== 'All')
+      ? currentActiveBranch.value
+      : (user?.branch || 'Peshawar')
+    const citiesArr = Array.isArray(productData.allocationCities) && productData.allocationCities.length > 0
+      ? productData.allocationCities.filter(Boolean)
+      : [(productData.allocationCity || defaultBranch)]
     const citiesStr = citiesArr.join(', ')
     const cityQuantitiesMap = productData.cityQuantities || {}
 
@@ -1659,37 +1675,74 @@ export const useDataStore = defineStore('data', () => {
       totalStockQty = Number(productData.stockQty || 0)
     }
 
-    const prodId = productData.id || `prd_${Date.now()}`
+    const cleanName = String(productData.name || 'Equipment').trim()
+    const cleanSku = (productData.sku && String(productData.sku).trim())
+      ? String(productData.sku).trim().toUpperCase()
+      : `${(cleanName.replace(/[^A-Za-z0-9]/g, '').substring(0, 6).toUpperCase() || 'EQP')}-${Date.now().toString().slice(-4)}`
+
     const uName = user?.name || 'Admin User'
     const uRole = (user?.role || 'admin').toLowerCase()
 
-    const newProduct = {
-      id: prodId,
-      sku: productData.sku.toUpperCase(),
-      name: productData.name,
-      category: productData.category || 'Medical Equipment',
-      division: productData.division || 'Medimage Services',
-      hsnCode: productData.hsnCode || '',
-      taxRatio: Number(productData.taxRatio ?? 0),
-      allocationCity: citiesStr,
-      allocationCities: citiesArr,
-      storageBin: productData.storageBin || 'HQ-PEW-01',
-      costPrice: Number(productData.costPrice || 0),
-      sellingPrice: Number(productData.sellingPrice || productData.salePrice || 0),
-      stockQty: totalStockQty,
-      minStock: Number(productData.minStock || 2),
-      containerNo: productData.containerNo || null,
-      companyName: productData.companyName || null,
-      containerPrefix: productData.containerPrefix || null,
-      barcode: productData.barcode || null,
-      addedBy: uName,
-      addedRole: uRole,
-      image: productData.image || 'https://images.unsplash.com/photo-1516549655169-df83a0774514?auto=format&fit=crop&w=300&q=80'
-    }
-    products.value.unshift(newProduct)
+    // Check if an item with the exact same name (case-insensitive) or SKU already exists to prevent duplicates
+    const existingProd = products.value.find(p =>
+      (p.sku && String(p.sku).trim().toUpperCase() === cleanSku) ||
+      (p.name && String(p.name).trim().toLowerCase() === cleanName.toLowerCase())
+    )
 
-    // Serial generation: always auto-generate serial codes; use manualMachineCodes if provided
+    let targetProduct = existingProd
+    if (existingProd) {
+      if (totalStockQty > 0) {
+        existingProd.stockQty = Number(existingProd.stockQty || 0) + totalStockQty
+      }
+      if (!Array.isArray(existingProd.allocationCities)) {
+        existingProd.allocationCities = existingProd.allocationCity
+          ? String(existingProd.allocationCity).split(',').map(s => s.trim()).filter(Boolean)
+          : []
+      }
+      citiesArr.forEach(c => {
+        if (c && !existingProd.allocationCities.includes(c)) existingProd.allocationCities.push(c)
+      })
+      existingProd.allocationCity = existingProd.allocationCities.join(', ')
+      if (productData.costPrice && !existingProd.costPrice) existingProd.costPrice = Number(productData.costPrice)
+      if ((productData.sellingPrice || productData.salePrice) && !existingProd.sellingPrice) {
+        existingProd.sellingPrice = Number(productData.sellingPrice || productData.salePrice)
+      }
+      if (productData.category && (!existingProd.category || existingProd.category === 'General Equipment' || existingProd.category === 'Medical Equipment')) {
+        existingProd.category = productData.category
+      }
+      if (productData.image && !existingProd.image) existingProd.image = productData.image
+    } else {
+      const prodId = productData.id || `prd_${Date.now()}`
+      targetProduct = {
+        id: prodId,
+        sku: cleanSku,
+        name: cleanName,
+        category: productData.category || 'Medical Equipment',
+        division: productData.division || 'Medimage Services',
+        hsnCode: productData.hsnCode || '',
+        taxRatio: Number(productData.taxRatio ?? 0),
+        allocationCity: citiesStr,
+        allocationCities: citiesArr,
+        storageBin: productData.storageBin || 'HQ-PEW-01',
+        costPrice: Number(productData.costPrice || 0),
+        sellingPrice: Number(productData.sellingPrice || productData.salePrice || 0),
+        stockQty: totalStockQty,
+        minStock: Number(productData.minStock || 2),
+        machineCode: productData.machineCode || '',
+        containerNo: productData.containerNo || null,
+        companyName: productData.companyName || null,
+        containerPrefix: productData.containerPrefix || null,
+        barcode: productData.barcode || null,
+        addedBy: uName,
+        addedRole: uRole,
+        image: productData.image || 'https://images.unsplash.com/photo-1516549655169-df83a0774514?auto=format&fit=crop&w=300&q=80'
+      }
+      products.value.unshift(targetProduct)
+    }
+
+    // Serial generation: support explicit serialNumbers OR manualMachineCodes OR auto-generated serial codes
     const manualMachineCodes = productData.manualMachineCodes || []
+    const manualSerialNumbers = Array.isArray(productData.serialNumbers) ? productData.serialNumbers.filter(Boolean) : []
     const generatedSerials = []
 
     let globalIndex = serials.value.length + 100
@@ -1699,70 +1752,97 @@ export const useDataStore = defineStore('data', () => {
         const cityQty = Number(cityQuantitiesMap[cityName] || 0)
         for (let i = 1; i <= cityQty; i++) {
           globalIndex++
-          let serialCode = `${newProduct.sku}-${String(globalIndex).padStart(4, '0')}`
+          let serialCode = manualSerialNumbers[unitIndex]
+            ? stripSn(manualSerialNumbers[unitIndex])
+            : `${targetProduct.sku}-${String(globalIndex).padStart(4, '0')}`
           while (checkDuplicateSerial(serialCode)) {
             globalIndex++
-            serialCode = `${newProduct.sku}-${String(globalIndex).padStart(4, '0')}`
+            serialCode = `${targetProduct.sku}-${String(globalIndex).padStart(4, '0')}`
           }
           const machineCode = manualMachineCodes[unitIndex] || `MC-${globalIndex}`
           unitIndex++
           const sObj = {
             serialCode, machineCode,
-            productId: newProduct.id, sku: newProduct.sku, status: 'Available',
-            allocationCity: cityName, binLocation: newProduct.storageBin,
+            productId: targetProduct.id, sku: targetProduct.sku, productName: targetProduct.name,
+            status: 'Available',
+            allocationCity: cityName, binLocation: targetProduct.storageBin || 'HQ-PEW-01',
             registeredDate: new Date().toISOString().substring(0, 10),
             soldDate: null, customer: null, invoiceNo: null,
-            paymentStatus: 'Pending', hsnCode: newProduct.hsnCode,
-            taxRatio: newProduct.taxRatio, salePrice: 0,
-            containerNo: newProduct.containerNo,
-            companyName: newProduct.companyName,
-            containerPrefix: newProduct.containerPrefix,
-            barcode: newProduct.barcode || serialCode
+            paymentStatus: 'Pending', hsnCode: targetProduct.hsnCode,
+            taxRatio: targetProduct.taxRatio, salePrice: 0,
+            containerNo: targetProduct.containerNo,
+            companyName: targetProduct.companyName,
+            containerPrefix: targetProduct.containerPrefix,
+            barcode: targetProduct.barcode || serialCode
           }
           serials.value.unshift(sObj)
           generatedSerials.push(sObj)
         }
       })
-    } else if (newProduct.stockQty > 0) {
-      for (let i = 1; i <= newProduct.stockQty; i++) {
+    } else if (totalStockQty > 0) {
+      for (let i = 1; i <= totalStockQty; i++) {
         globalIndex++
         const assignedCity = citiesArr[(i - 1) % citiesArr.length]
-        let serialCode = `${newProduct.sku}-${String(globalIndex).padStart(4, '0')}`
+        let serialCode = manualSerialNumbers[i - 1]
+          ? stripSn(manualSerialNumbers[i - 1])
+          : `${targetProduct.sku}-${String(globalIndex).padStart(4, '0')}`
         while (checkDuplicateSerial(serialCode)) {
           globalIndex++
-          serialCode = `${newProduct.sku}-${String(globalIndex).padStart(4, '0')}`
+          serialCode = `${targetProduct.sku}-${String(globalIndex).padStart(4, '0')}`
         }
         const machineCode = manualMachineCodes[i - 1] || `MC-${globalIndex}`
         const sObj = {
           serialCode, machineCode,
-          productId: newProduct.id, sku: newProduct.sku, status: 'Available',
-          allocationCity: assignedCity, binLocation: newProduct.storageBin,
+          productId: targetProduct.id, sku: targetProduct.sku, productName: targetProduct.name,
+          status: 'Available',
+          allocationCity: assignedCity, binLocation: targetProduct.storageBin || 'HQ-PEW-01',
           registeredDate: new Date().toISOString().substring(0, 10),
           soldDate: null, customer: null, invoiceNo: null,
-          paymentStatus: 'Pending', hsnCode: newProduct.hsnCode,
-          taxRatio: newProduct.taxRatio, salePrice: 0,
-          containerNo: newProduct.containerNo,
-          companyName: newProduct.companyName,
-          containerPrefix: newProduct.containerPrefix,
-          barcode: newProduct.barcode || serialCode
+          paymentStatus: 'Pending', hsnCode: targetProduct.hsnCode,
+          taxRatio: targetProduct.taxRatio, salePrice: 0,
+          containerNo: targetProduct.containerNo,
+          companyName: targetProduct.companyName,
+          containerPrefix: targetProduct.containerPrefix,
+          barcode: targetProduct.barcode || serialCode
         }
         serials.value.unshift(sObj)
         generatedSerials.push(sObj)
       }
     }
 
-    addAuditLog(uName, uRole, 'INVENTORY', `Added Equipment ${newProduct.name}`, `SKU: ${newProduct.sku}, HSN: ${newProduct.hsnCode}, Tax: ${newProduct.taxRatio}%, Container: ${newProduct.containerNo || 'N/A'}`)
+    addAuditLog(uName, uRole, 'INVENTORY', `Added Equipment ${targetProduct.name}`, `SKU: ${targetProduct.sku}, HSN: ${targetProduct.hsnCode}, Tax: ${targetProduct.taxRatio}%, Container: ${targetProduct.containerNo || 'N/A'}`)
     saveState()
 
     try {
-      await fetch('/api/products', {
+      const payload = existingProd
+        ? { ...targetProduct, stockQty: totalStockQty, allocationCities: citiesArr, allocationCity: citiesStr, serials: generatedSerials }
+        : { ...targetProduct, serials: generatedSerials }
+      const res = await fetch('/api/products', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...newProduct, serials: generatedSerials })
+        body: JSON.stringify(payload)
       })
+      if (res.ok) {
+        const saved = await res.json()
+        if (saved && saved._id) {
+          const savedId = saved._id.toString()
+          targetProduct._id = savedId
+          targetProduct.id = savedId
+          if (saved.sku) targetProduct.sku = saved.sku
+          generatedSerials.forEach(s => {
+            s.productId = savedId
+            if (saved.sku) s.sku = saved.sku
+          })
+          saveState()
+        }
+      }
     } catch (e) {}
 
-    return newProduct
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('product-created', { detail: targetProduct }))
+    }
+
+    return targetProduct
   }
 
   async function updateProduct(productId, updatedFields, user) {
@@ -1829,36 +1909,49 @@ export const useDataStore = defineStore('data', () => {
     const poNumber = poData.poNumber || `PO-2026-${Math.floor(100 + Math.random() * 900)}`
     let totalAmount = 0
 
+    const addedSerialsForApi = []
     // If generatedSerials were provided and not already in serials registry
     if (poData.generatedSerials && Array.isArray(poData.generatedSerials)) {
       poData.generatedSerials.forEach(s => {
-        if (!checkDuplicateSerial(s.serialCode)) {
-          serials.value.unshift({
-            ...s,
-            purchaseInvoiceNo: poNumber,
-            purchaseDate: poData.orderDate || new Date().toISOString().substring(0, 10),
-            paymentStatus: s.paymentStatus || 'Pending'
-          })
+        const enriched = {
+          ...s,
+          purchaseInvoiceNo: s.purchaseInvoiceNo || poNumber,
+          purchaseDate: s.purchaseDate || poData.orderDate || new Date().toISOString().substring(0, 10),
+          paymentStatus: s.paymentStatus || 'Pending'
         }
+        if (!checkDuplicateSerial(s.serialCode)) {
+          serials.value.unshift(enriched)
+        }
+        addedSerialsForApi.push(enriched)
       })
     }
 
+    const updatedProductsForApi = []
     const items = (poData.items || []).map(item => {
       const lineCost = (Number(item.qty) || 0) * (Number(item.unitCost) || 0)
       totalAmount += lineCost
 
-      const product = products.value.find(p => p.id === item.productId || p._id === item.productId || p.sku === item.sku)
+      const product = products.value.find(p =>
+        (item.productId && (p.id === item.productId || p._id === item.productId)) ||
+        (item.sku && p.sku && String(p.sku).toUpperCase() === String(item.sku).toUpperCase()) ||
+        (item.productName && p.name && String(p.name).trim().toLowerCase() === String(item.productName).trim().toLowerCase())
+      )
       const targetCities = Array.isArray(item.allocationCities) && item.allocationCities.length > 0 
         ? item.allocationCities 
         : [(item.allocationCity || poData.allocationCity || poData.branch || 'Peshawar')]
+      const itemSerialsForPayload = []
       
       if (product) {
         if (!poData.alreadyUpdatedStock && !poData.alreadyIncrementedStock) {
-          product.stockQty += Number(item.qty)
+          product.stockQty = Number(product.stockQty || 0) + Number(item.qty || 0)
         }
         targetCities.forEach(c => {
-          if (!product.allocationCities) product.allocationCities = [product.allocationCity]
-          if (!product.allocationCities.includes(c)) product.allocationCities.push(c)
+          if (!Array.isArray(product.allocationCities)) {
+            product.allocationCities = product.allocationCity
+              ? String(product.allocationCity).split(',').map(s => s.trim()).filter(Boolean)
+              : []
+          }
+          if (c && !product.allocationCities.includes(c)) product.allocationCities.push(c)
         })
         product.allocationCity = product.allocationCities.join(', ')
 
@@ -1874,36 +1967,55 @@ export const useDataStore = defineStore('data', () => {
               ? item.machineCodeList[i - 1].trim()
               : `MC-${startMachineCodeNum + i - 1}`
 
-            if (!checkDuplicateSerial(serialCode)) {
-              serials.value.unshift({
-                serialCode,
-                machineCode,
-                productId: product.id || product._id,
-                sku: product.sku,
-                status: 'Available',
-                allocationCity: assignedCity,
-                binLocation: product.storageBin || 'HQ-PEW-01',
-                registeredDate: poData.orderDate || new Date().toISOString().substring(0, 10),
-                purchaseInvoiceNo: poNumber,
-                purchaseDate: poData.orderDate || new Date().toISOString().substring(0, 10),
-                soldDate: null,
-                customer: item.customer || null,
-                invoiceNo: null,
-                paymentStatus: 'Pending',
-                hsnCode: item.hsnCode || product.hsnCode || '',
-                taxRatio: Number(item.taxRatio ?? product.taxRatio ?? 0),
-                salePrice: 0
-              })
+            const sDoc = {
+              serialCode,
+              machineCode,
+              productId: product.id || product._id,
+              sku: product.sku,
+              productName: product.name,
+              status: 'Available',
+              allocationCity: assignedCity,
+              binLocation: product.storageBin || 'HQ-PEW-01',
+              registeredDate: poData.orderDate || new Date().toISOString().substring(0, 10),
+              purchaseInvoiceNo: poNumber,
+              purchaseDate: poData.orderDate || new Date().toISOString().substring(0, 10),
+              blNumber: poData.blNumber || poNumber,
+              soldDate: null,
+              customer: item.customer || null,
+              invoiceNo: null,
+              paymentStatus: 'Pending',
+              hsnCode: item.hsnCode || product.hsnCode || '',
+              taxRatio: Number(item.taxRatio ?? product.taxRatio ?? 0),
+              salePrice: 0
             }
+            if (!checkDuplicateSerial(serialCode)) {
+              serials.value.unshift(sDoc)
+              addedSerialsForApi.push(sDoc)
+            }
+            itemSerialsForPayload.push({ serialCode, machineCode })
           }
+        } else if (Array.isArray(poData.generatedSerials) && poData.generatedSerials.length > 0) {
+          poData.generatedSerials
+            .filter(s => s.productId === product.id || s.productId === product._id || (s.sku && product.sku && s.sku.toUpperCase() === product.sku.toUpperCase()))
+            .forEach(s => itemSerialsForPayload.push({ serialCode: s.serialCode, machineCode: s.machineCode }))
         }
+
+        // Sync product.stockQty with actual Available serials if serial-tracked
+        const availCount = getProductBranchStock(product, 'All')
+        if (availCount > 0) {
+          product.stockQty = availCount
+        }
+        updatedProductsForApi.push(product)
       }
       return {
-        productId: item.productId,
+        productId: item.productId || (product ? (product.id || product._id) : ''),
         productName: item.productName || (product ? product.name : ''),
+        sku: item.sku || (product ? product.sku : ''),
         qty: Number(item.qty),
+        quantity: Number(item.qty),
         unitCost: Number(item.unitCost),
         totalCost: lineCost,
+        serials: itemSerialsForPayload,
         hsnCode: item.hsnCode || (product ? (product.hsnCode || '') : ''),
         taxRatio: Number(item.taxRatio ?? (product ? (product.taxRatio ?? 0) : 0)),
         allocationCity: targetCities.join(', ')
@@ -1927,7 +2039,8 @@ export const useDataStore = defineStore('data', () => {
       paidAmount: Number(poData.paidAmount) || 0,
       paymentType: poData.paymentType || 'Cash',
       description: poData.description || '',
-      createdBy: uName
+      createdBy: uName,
+      skipStockUpdate: Boolean(poData.skipStockUpdate)
     }
 
     purchaseOrders.value.unshift(newPO)
@@ -1940,6 +2053,26 @@ export const useDataStore = defineStore('data', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newPO)
       })
+      if (!poData.skipSerialsBulkSave && addedSerialsForApi.length > 0) {
+        await fetch('/api/serials/bulk', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(addedSerialsForApi)
+        })
+      }
+      for (const prod of updatedProductsForApi) {
+        const targetId = prod._id || prod.id || prod.sku
+        if (!targetId) continue
+        await fetch(`/api/products/${encodeURIComponent(targetId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            stockQty: prod.stockQty,
+            allocationCity: prod.allocationCity,
+            allocationCities: prod.allocationCities
+          })
+        }).catch(() => {})
+      }
     } catch (e) {}
 
     return newPO
@@ -2016,8 +2149,14 @@ export const useDataStore = defineStore('data', () => {
       const itemBlNumber = item.blNumber || product?.containerNo || invoiceBlNumber
 
       if (serialsList.length > 0) {
-        serialsList.forEach(sCode => {
-          const serialObj = serials.value.find(s => s.serialCode === sCode)
+        serialsList.forEach(rawS => {
+          const sCode = String(typeof rawS === 'object' ? (rawS?.serialCode || '') : (rawS || '')).trim()
+          if (!sCode) return
+          const cleanCode = stripSn(sCode)
+          const serialObj = serials.value.find(s =>
+            (s.serialCode && (s.serialCode.toLowerCase() === sCode.toLowerCase() || stripSn(s.serialCode).toLowerCase() === cleanCode.toLowerCase())) ||
+            (s.machineCode && s.machineCode.toLowerCase() === sCode.toLowerCase())
+          )
           if (serialObj) {
             serialObj.status = 'Sold'
             serialObj.soldDate = new Date().toISOString().substring(0, 10)
@@ -2026,20 +2165,24 @@ export const useDataStore = defineStore('data', () => {
             serialObj.invoiceNo = invoiceNo
             serialObj.salePrice = unitPrice
             serialObj.blNumber = itemBlNumber
-            const mCode = serialObj.machineCode || `MC-${sCode}`
+            if (product) {
+              if (!serialObj.productId) serialObj.productId = product.id || product._id
+              if (!serialObj.sku) serialObj.sku = product.sku
+            }
+            const mCode = serialObj.machineCode || `MC-${cleanCode}`
             assignedMachineCodes.push(mCode)
 
             // Requirement 28: Automatic Warranty Generation
-            const existingWarranty = warranties.value.find(w => w.serialCode === sCode)
+            const existingWarranty = warranties.value.find(w => w.serialCode === serialObj.serialCode)
             if (!existingWarranty) {
               const expDate = new Date(invoiceDeliveryDate)
               expDate.setFullYear(expDate.getFullYear() + 1)
               warranties.value.unshift({
                 id: `war_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
-                serialCode: sCode,
+                serialCode: serialObj.serialCode,
                 machineCode: mCode,
                 productName: item.productName || (product ? product.name : ''),
-                productCode: product?.sku || item.productCode || sCode,
+                productCode: product?.sku || item.productCode || serialObj.serialCode,
                 customer: saleData.customer,
                 saleDate: new Date().toISOString().substring(0, 10),
                 deliveryDate: invoiceDeliveryDate,
@@ -2051,9 +2194,32 @@ export const useDataStore = defineStore('data', () => {
               })
             }
           } else {
-            assignedMachineCodes.push(`MC-${sCode}`)
+            const mCode = `MC-${cleanCode}`
+            serials.value.unshift({
+              serialCode: cleanCode,
+              machineCode: mCode,
+              productId: product ? (product.id || product._id) : (item.productId || ''),
+              sku: product ? product.sku : (item.sku || item.productCode || ''),
+              productName: product ? product.name : (item.productName || ''),
+              status: 'Sold',
+              allocationCity: saleData.branch || 'Peshawar',
+              registeredDate: new Date().toISOString().substring(0, 10),
+              soldDate: new Date().toISOString().substring(0, 10),
+              deliveryDate: invoiceDeliveryDate,
+              customer: saleData.customer,
+              invoiceNo: invoiceNo,
+              salePrice: unitPrice,
+              blNumber: itemBlNumber,
+              paymentStatus: saleData.paymentMethod === 'Cash Payment' ? 'Paid' : 'Pending'
+            })
+            assignedMachineCodes.push(mCode)
           }
         })
+      }
+
+      if (product) {
+        const remainingAvail = getProductBranchStock(product, 'All')
+        product.stockQty = remainingAvail > 0 ? remainingAvail : Math.max(0, Number(product.stockQty || 0))
       }
 
       const isCash = saleData.paymentMethod === 'Cash Payment'
@@ -5467,6 +5633,14 @@ export const useDataStore = defineStore('data', () => {
         }).catch(() => {})
       } else {
         prod.stockQty = (prod.stockQty || 0) + stockQty
+        const targetId = prod._id || prod.id || prod.sku
+        if (targetId) {
+          fetch(`/api/products/${encodeURIComponent(targetId)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ stockQty: prod.stockQty })
+          }).catch(() => {})
+        }
       }
 
       // Automatically register serial & machine units

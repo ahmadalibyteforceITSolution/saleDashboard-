@@ -781,8 +781,11 @@ app.post('/api/products', async (req, res) => {
     if (!(await ensureDB())) return res.status(201).json(req.body)
     
     const prodData = { ...req.body }
+    delete prodData.serials
+    const cleanName = (prodData.name || 'Equipment').trim()
+    prodData.name = cleanName
+
     if (!prodData.sku || !String(prodData.sku).trim()) {
-      const cleanName = (prodData.name || 'Equipment').trim()
       const initials = cleanName
         .split(/\s+/)
         .map(w => w[0])
@@ -795,18 +798,49 @@ app.post('/api/products', async (req, res) => {
       prodData.sku = String(prodData.sku).trim().toUpperCase()
     }
 
-    // Prevent duplicate key collision if another product has the same SKU
-    const existingWithSku = await Product.findOne({ sku: prodData.sku })
-    if (existingWithSku && existingWithSku._id.toString() !== prodData._id?.toString()) {
-      prodData.sku = `${prodData.sku}-${Math.floor(100 + Math.random() * 900)}`
-    }
+    // Check if a product with the exact same name (case-insensitive) or SKU already exists
+    const escapedName = cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    let product = await Product.findOne({
+      $or: [
+        { sku: prodData.sku },
+        { name: new RegExp(`^${escapedName}$`, 'i') }
+      ]
+    })
 
-    const product = new Product(prodData)
-    await product.save()
+    if (product) {
+      // Merge into existing product instead of creating a duplicate item
+      const addQty = Number(prodData.stockQty || 0)
+      if (addQty > 0) {
+        product.stockQty = Number(product.stockQty || 0) + addQty
+      }
+      const incomingCities = Array.isArray(prodData.allocationCities) && prodData.allocationCities.length > 0
+        ? prodData.allocationCities
+        : (prodData.allocationCity ? String(prodData.allocationCity).split(',').map(c => c.trim()).filter(Boolean) : [])
+      const existingCities = Array.isArray(product.allocationCities) && product.allocationCities.length > 0
+        ? [...product.allocationCities]
+        : (product.allocationCity ? String(product.allocationCity).split(',').map(c => c.trim()).filter(Boolean) : [])
+      for (const c of incomingCities) {
+        if (c && !existingCities.includes(c)) existingCities.push(c)
+      }
+      if (existingCities.length > 0) {
+        product.allocationCities = existingCities
+        product.allocationCity = existingCities.join(', ')
+      }
+      if (prodData.costPrice && !product.costPrice) product.costPrice = Number(prodData.costPrice)
+      if (prodData.sellingPrice && !product.sellingPrice) product.sellingPrice = Number(prodData.sellingPrice)
+      if (prodData.category && (!product.category || product.category === 'Medical Equipment' || product.category === 'General Equipment')) {
+        product.category = prodData.category
+      }
+      await product.save()
+    } else {
+      product = new Product(prodData)
+      await product.save()
+    }
 
     if (req.body.serials && Array.isArray(req.body.serials) && req.body.serials.length > 0) {
       for (const s of req.body.serials) {
         const sCode = typeof s === 'string' ? s : s.serialCode
+        if (!sCode) continue
         const sObj = typeof s === 'string' ? { serialCode: s, status: 'Available' } : s
         await Serial.findOneAndUpdate(
           { serialCode: sCode },
@@ -814,10 +848,19 @@ app.post('/api/products', async (req, res) => {
             ...sObj,
             productId: product._id.toString(),
             sku: product.sku,
-            allocationCity: product.allocationCity || 'Karachi'
+            allocationCity: sObj.allocationCity || (Array.isArray(product.allocationCities) ? product.allocationCities[0] : product.allocationCity) || 'Peshawar'
           },
           { upsert: true, new: true }
         )
+      }
+      // Keep product.stockQty synchronized with actual Available serials
+      const availCount = await Serial.countDocuments({
+        $or: [{ productId: product._id.toString() }, { sku: product.sku }],
+        status: 'Available'
+      })
+      if (availCount > 0 && product.stockQty < availCount) {
+        product.stockQty = availCount
+        await product.save()
       }
     }
 
@@ -963,19 +1006,30 @@ app.post('/api/containers', async (req, res) => {
 
     // If items are inside the container, register products & serials safely
     if (sanitizedItems.length > 0) {
-      for (const item of sanitizedItems) {
+      for (let idx = 0; idx < sanitizedItems.length; idx++) {
+        const item = sanitizedItems[idx]
+        const rawItem = rawItems[idx] || item
         try {
-          let existingProd = await Product.findOne({ sku: item.sku })
+          const itemQty = Number(item.quantity ?? item.qty ?? 1)
+          const cleanItemName = String(item.name || item.productName || 'Equipment Item').trim()
+          const escapedName = cleanItemName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+          const findOr = []
+          if (item.productId && mongoose.isValidObjectId(item.productId)) findOr.push({ _id: item.productId })
+          if (item.productId) findOr.push({ id: item.productId })
+          if (item.sku) findOr.push({ sku: String(item.sku).trim().toUpperCase() })
+          if (cleanItemName) findOr.push({ name: new RegExp(`^${escapedName}$`, 'i') })
+
+          let existingProd = findOr.length > 0 ? await Product.findOne({ $or: findOr }) : null
           if (!existingProd) {
             existingProd = await Product.findOneAndUpdate(
-              { sku: item.sku },
+              { sku: String(item.sku).trim().toUpperCase() },
               {
-                sku: item.sku,
-                name: item.name,
+                sku: String(item.sku).trim().toUpperCase(),
+                name: cleanItemName,
                 category: item.category || 'Medical Equipment',
                 costPrice: Number(item.costPrice) || 0,
                 sellingPrice: Number(item.sellingPrice) || 0,
-                stockQty: Number(item.quantity) || 1,
+                stockQty: itemQty,
                 allocationCity: containerDoc.destinationCity,
                 allocationCities: [containerDoc.destinationCity],
                 storageBin: `BIN-${(codePrefix || 'CN').replace(/[^A-Z0-9]/gi, '')}-01`,
@@ -989,19 +1043,30 @@ app.post('/api/containers', async (req, res) => {
               { upsert: true, new: true }
             )
           } else {
-            existingProd.stockQty = (existingProd.stockQty || 0) + (Number(item.quantity) || 1)
+            if (!req.body.skipStockUpdate) {
+              existingProd.stockQty = Number(existingProd.stockQty || 0) + itemQty
+            }
+            const existingCities = Array.isArray(existingProd.allocationCities) && existingProd.allocationCities.length > 0
+              ? [...existingProd.allocationCities]
+              : (existingProd.allocationCity ? String(existingProd.allocationCity).split(',').map(c => c.trim()).filter(Boolean) : [])
+            if (containerDoc.destinationCity && !existingCities.includes(containerDoc.destinationCity)) {
+              existingCities.push(containerDoc.destinationCity)
+              existingProd.allocationCities = existingCities
+              existingProd.allocationCity = existingCities.join(', ')
+            }
             existingProd.containerNo = containerDoc.containerNo
             existingProd.companyName = containerDoc.companyName
             existingProd.containerPrefix = codePrefix
             await existingProd.save()
           }
 
-          // Generate serials with container company prefix
-          if (Array.isArray(item.serials) && item.serials.length > 0) {
-            for (const sCode of item.serials) {
-              const serialStr = typeof sCode === 'object' && sCode ? (sCode.serialCode || sCode.code || '') : String(sCode || '')
+          // Save serials preserving machineCode from rawItem.serials
+          const rawItemSerials = Array.isArray(rawItem.serials) ? rawItem.serials : (Array.isArray(item.serials) ? item.serials : [])
+          if (rawItemSerials.length > 0) {
+            for (const sEntry of rawItemSerials) {
+              const serialStr = typeof sEntry === 'object' && sEntry ? String(sEntry.serialCode || sEntry.code || '').trim() : String(sEntry || '').trim()
               if (!serialStr) continue
-              const machineCodeStr = (typeof sCode === 'object' && sCode?.machineCode) ? sCode.machineCode : `MC-${serialStr}`
+              const machineCodeStr = (typeof sEntry === 'object' && sEntry?.machineCode) ? String(sEntry.machineCode).trim() : `MC-${serialStr}`
               await Serial.findOneAndUpdate(
                 { serialCode: serialStr },
                 {
@@ -1009,12 +1074,15 @@ app.post('/api/containers', async (req, res) => {
                   machineCode: machineCodeStr,
                   productId: existingProd ? (existingProd._id ? existingProd._id.toString() : existingProd.id) : null,
                   sku: existingProd ? existingProd.sku : item.sku,
+                  productName: existingProd ? existingProd.name : cleanItemName,
                   status: 'Available',
                   allocationCity: containerDoc.destinationCity,
                   binLocation: existingProd?.storageBin || `BIN-${(codePrefix || 'CN').replace(/[^A-Z0-9]/gi, '')}-01`,
                   registeredDate: arrivalDate,
                   containerNo: containerDoc.containerNo,
+                  blNumber: containerDoc.blNumber || containerDoc.containerNo,
                   companyName: containerDoc.companyName,
+                  supplierName: containerDoc.supplierName || containerDoc.companyName,
                   containerPrefix: codePrefix,
                   barcode: item.barcode || serialStr,
                   hsnCode: existingProd?.hsnCode || '9018.9000',
@@ -1023,6 +1091,16 @@ app.post('/api/containers', async (req, res) => {
                 },
                 { upsert: true, new: true }
               )
+            }
+            if (existingProd) {
+              const availCount = await Serial.countDocuments({
+                $or: [{ productId: existingProd._id.toString() }, { sku: existingProd.sku }],
+                status: 'Available'
+              })
+              if (availCount > 0) {
+                existingProd.stockQty = availCount
+                await existingProd.save()
+              }
             }
           }
         } catch (itemErr) {
@@ -1141,10 +1219,18 @@ app.patch('/api/serials/:code', async (req, res) => {
   try {
     if (!(await ensureDB())) return res.json({ serialCode: req.params.code })
     const rawCode = decodeURIComponent(req.params.code).trim()
+    const escaped = rawCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const { upsertIfMissing, ...updateBody } = req.body || {}
     const serial = await Serial.findOneAndUpdate(
-      { $or: [{ serialCode: rawCode }, { serialCode: new RegExp(`^${rawCode}$`, 'i') }] },
-      req.body,
-      { new: true }
+      {
+        $or: [
+          { serialCode: rawCode },
+          { serialCode: new RegExp(`^${escaped}$`, 'i') },
+          { machineCode: new RegExp(`^${escaped}$`, 'i') }
+        ]
+      },
+      { $set: updateBody },
+      { new: true, upsert: Boolean(upsertIfMissing) }
     )
     res.json(serial)
   } catch (err) {
@@ -1221,55 +1307,87 @@ app.post('/api/purchases', async (req, res) => {
     // Register product items and serials if present in the PO payload
     if (req.body.items && Array.isArray(req.body.items)) {
       for (const item of req.body.items) {
-        if (item.sku) {
-          let existingProd = await Product.findOne({ sku: item.sku })
-          if (!existingProd) {
-            existingProd = await Product.findOneAndUpdate(
-              { sku: item.sku },
+        const itemQty = Number(item.qty ?? item.quantity ?? 1)
+        const itemSku = item.sku ? String(item.sku).trim().toUpperCase() : ''
+        const itemName = String(item.name || item.productName || '').trim()
+        const escapedItemName = itemName ? itemName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : ''
+
+        const findOr = []
+        if (item.productId && mongoose.isValidObjectId(item.productId)) findOr.push({ _id: item.productId })
+        if (item.productId) findOr.push({ id: item.productId })
+        if (itemSku) findOr.push({ sku: itemSku })
+        if (escapedItemName) findOr.push({ name: new RegExp(`^${escapedItemName}$`, 'i') })
+
+        let existingProd = findOr.length > 0 ? await Product.findOne({ $or: findOr }) : null
+        if (!existingProd && (itemSku || itemName)) {
+          const fallbackSku = itemSku || `${itemName.replace(/[^A-Za-z0-9]/g, '').substring(0, 6).toUpperCase() || 'EQP'}-${Date.now().toString().slice(-4)}`
+          existingProd = await Product.findOneAndUpdate(
+            { sku: fallbackSku },
+            {
+              sku: fallbackSku,
+              name: itemName || fallbackSku,
+              category: item.category || 'Medical Equipment',
+              costPrice: Number(item.costPrice ?? item.unitCost ?? item.unitPrice ?? 0),
+              sellingPrice: Number(item.sellingPrice || (item.unitPrice ? item.unitPrice * 1.3 : 0)),
+              stockQty: itemQty,
+              allocationCity: poDoc.destinationCity,
+              allocationCities: [poDoc.destinationCity],
+              storageBin: `BIN-${(poDoc.codePrefix || 'PO').replace(/[^A-Z0-9]/gi, '')}-01`,
+              containerNo: poDoc.poNumber,
+              companyName: poDoc.supplierName,
+              addedBy: poDoc.createdBy
+            },
+            { upsert: true, new: true }
+          )
+        } else if (existingProd) {
+          if (!req.body.skipStockUpdate) {
+            existingProd.stockQty = Number(existingProd.stockQty || 0) + itemQty
+          }
+          const existingCities = Array.isArray(existingProd.allocationCities) && existingProd.allocationCities.length > 0
+            ? [...existingProd.allocationCities]
+            : (existingProd.allocationCity ? String(existingProd.allocationCity).split(',').map(c => c.trim()).filter(Boolean) : [])
+          if (poDoc.destinationCity && !existingCities.includes(poDoc.destinationCity)) {
+            existingCities.push(poDoc.destinationCity)
+            existingProd.allocationCities = existingCities
+            existingProd.allocationCity = existingCities.join(', ')
+          }
+          await existingProd.save()
+        }
+
+        const itemSerials = Array.isArray(item.serials) ? item.serials : (Array.isArray(item.serialList) ? item.serialList : [])
+        if (existingProd && itemSerials.length > 0) {
+          for (const sItem of itemSerials) {
+            const actualSerial = typeof sItem === 'object' ? (sItem.serialCode || sItem.serial || sItem.code || '') : String(sItem || '').trim()
+            const actualMachine = typeof sItem === 'object' && sItem.machineCode ? sItem.machineCode : `MC-${actualSerial}`
+            if (!actualSerial) continue
+            await Serial.findOneAndUpdate(
+              { serialCode: actualSerial },
               {
-                sku: item.sku,
-                name: item.name || item.productName || 'Equipment',
-                category: item.category || 'Medical Equipment',
-                costPrice: item.costPrice || item.unitPrice || 0,
-                sellingPrice: item.sellingPrice || (item.unitPrice ? item.unitPrice * 1.3 : 0),
-                stockQty: item.quantity || 1,
+                serialCode: actualSerial,
+                machineCode: actualMachine,
+                productId: existingProd._id ? existingProd._id.toString() : existingProd.id,
+                sku: existingProd.sku,
+                productName: existingProd.name,
+                status: 'Available',
                 allocationCity: poDoc.destinationCity,
-                allocationCities: [poDoc.destinationCity],
-                storageBin: `BIN-${(poDoc.codePrefix || 'PO').replace(/[^A-Z0-9]/gi, '')}-01`,
-                containerNo: poDoc.poNumber,
+                binLocation: existingProd.storageBin,
+                registeredDate: orderDate,
+                purchaseInvoiceNo: poDoc.poNumber,
+                purchaseDate: orderDate,
+                blNumber: poDoc.blNumber || poDoc.poNumber,
                 companyName: poDoc.supplierName,
-                addedBy: poDoc.createdBy
+                supplierName: poDoc.supplierName
               },
               { upsert: true, new: true }
             )
-          } else {
-            existingProd.stockQty += (item.quantity || 1)
-            await existingProd.save()
           }
-
-          if (item.serials && Array.isArray(item.serials)) {
-            for (const sItem of item.serials) {
-              const actualSerial = typeof sItem === 'object' ? (sItem.serialCode || sItem.serial || sItem.code || '') : String(sItem || '').trim()
-              const actualMachine = typeof sItem === 'object' && sItem.machineCode ? sItem.machineCode : `MC-${actualSerial}`
-              if (!actualSerial) continue
-              await Serial.findOneAndUpdate(
-                { serialCode: actualSerial },
-                {
-                  serialCode: actualSerial,
-                  machineCode: actualMachine,
-                  productId: existingProd._id ? existingProd._id.toString() : existingProd.id,
-                  sku: existingProd.sku,
-                  status: 'Available',
-                  allocationCity: poDoc.destinationCity,
-                  binLocation: existingProd.storageBin,
-                  registeredDate: orderDate,
-                  purchaseInvoiceNo: poDoc.poNumber,
-                  purchaseDate: orderDate,
-                  companyName: poDoc.supplierName
-                },
-                { upsert: true, new: true }
-              )
-            }
+          const availCount = await Serial.countDocuments({
+            $or: [{ productId: existingProd._id.toString() }, { sku: existingProd.sku }],
+            status: 'Available'
+          })
+          if (availCount > 0) {
+            existingProd.stockQty = availCount
+            await existingProd.save()
           }
         }
       }
@@ -1392,27 +1510,95 @@ app.post('/api/sales', async (req, res) => {
 
     if (req.body.items && Array.isArray(req.body.items)) {
       for (const it of req.body.items) {
+        const itSku = String(it.sku || it.productCode || '').trim().toUpperCase()
+        const itName = String(it.productName || it.name || '').trim()
+        const findOr = []
+        if (it.productId && mongoose.isValidObjectId(it.productId)) findOr.push({ _id: it.productId })
+        if (it.productId) findOr.push({ id: it.productId })
+        if (itSku) findOr.push({ sku: itSku })
+        if (itName) {
+          const escName = itName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+          findOr.push({ name: new RegExp(`^${escName}$`, 'i') })
+        }
+        const prod = findOr.length > 0 ? await Product.findOne({ $or: findOr }) : null
+
         if (it.serials && Array.isArray(it.serials)) {
-          for (const sCode of it.serials) {
+          for (let sIdx = 0; sIdx < it.serials.length; sIdx++) {
+            const rawS = it.serials[sIdx]
+            const sCode = String(typeof rawS === 'object' ? (rawS?.serialCode || rawS?.code || '') : (rawS || '')).trim()
+            if (!sCode) continue
             const cleanCode = sCode.replace(/^SN-/i, '')
-            await Serial.findOneAndUpdate(
-              {
-                $or: [
-                  { serialCode: cleanCode },
-                  { serialCode: sCode },
-                  { serialCode: `SN-${cleanCode}` }
-                ]
-              },
-              {
-                status: 'Sold',
-                soldDate: saleDate,
-                customer: invoiceDoc.customer,
-                invoiceNo: invoiceDoc.invoiceNo,
-                salePrice: it.unitPrice
-              },
-              { new: true }
-            )
+            const escRaw = sCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+            const escClean = cleanCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+            const mCode = (Array.isArray(it.machineCodes) && it.machineCodes[sIdx]) ? String(it.machineCodes[sIdx]).trim() : `MC-${cleanCode}`
+
+            const existingSerial = await Serial.findOne({
+              $or: [
+                { serialCode: cleanCode },
+                { serialCode: sCode },
+                { serialCode: `SN-${cleanCode}` },
+                { serialCode: new RegExp(`^${escRaw}$`, 'i') },
+                { serialCode: new RegExp(`^${escClean}$`, 'i') },
+                { machineCode: new RegExp(`^${escRaw}$`, 'i') }
+              ]
+            })
+
+            if (existingSerial) {
+              existingSerial.status = 'Sold'
+              existingSerial.soldDate = saleDate
+              existingSerial.deliveryDate = invoiceDoc.deliveryDate || saleDate
+              existingSerial.customer = invoiceDoc.customer
+              existingSerial.invoiceNo = invoiceDoc.invoiceNo
+              existingSerial.salePrice = Number(it.unitPrice || 0)
+              if (invoiceDoc.paymentStatus === 'Paid') existingSerial.paymentStatus = 'Paid'
+              if (prod) {
+                if (!existingSerial.productId) existingSerial.productId = prod._id.toString()
+                if (!existingSerial.sku) existingSerial.sku = prod.sku
+              }
+              await existingSerial.save()
+            } else {
+              // Upsert manually added serial from Sale so inventory & serial tracker stay in sync
+              await Serial.findOneAndUpdate(
+                { serialCode: cleanCode },
+                {
+                  serialCode: cleanCode,
+                  machineCode: mCode,
+                  productId: prod ? prod._id.toString() : (it.productId || ''),
+                  sku: prod ? prod.sku : itSku,
+                  productName: prod ? prod.name : itName,
+                  status: 'Sold',
+                  allocationCity: invoiceDoc.branch || 'Lahore',
+                  registeredDate: saleDate,
+                  soldDate: saleDate,
+                  deliveryDate: invoiceDoc.deliveryDate || saleDate,
+                  customer: invoiceDoc.customer,
+                  invoiceNo: invoiceDoc.invoiceNo,
+                  salePrice: Number(it.unitPrice || 0),
+                  paymentStatus: invoiceDoc.paymentStatus === 'Paid' ? 'Paid' : 'Pending'
+                },
+                { upsert: true, new: true }
+              )
+            }
           }
+        }
+
+        // Update product stockQty in MongoDB
+        if (prod && !req.body.skipStockUpdate) {
+          const availCount = await Serial.countDocuments({
+            $or: [{ productId: prod._id.toString() }, { sku: prod.sku }],
+            status: 'Available'
+          })
+          const totalSerials = await Serial.countDocuments({
+            $or: [{ productId: prod._id.toString() }, { sku: prod.sku }]
+          })
+          if (availCount > 0) {
+            prod.stockQty = availCount
+          } else if (totalSerials > 0 && Number(prod.stockQty || 0) <= Number(it.qty || 1)) {
+            prod.stockQty = 0
+          } else {
+            prod.stockQty = Math.max(0, Number(prod.stockQty || 0) - Number(it.qty || 1))
+          }
+          await prod.save()
         }
       }
     }

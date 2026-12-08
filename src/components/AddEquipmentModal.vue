@@ -251,7 +251,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useDataStore } from '@/stores/dataStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useUiStore } from '@/stores/uiStore'
@@ -282,6 +282,14 @@ const newProductForm = ref({
   description: '',
   image: ''
 })
+
+watch(() => props.show, (isOpen) => {
+  if (isOpen && !newProductForm.value.allocationCity) {
+    newProductForm.value.allocationCity = authStore.isSuperAdmin
+      ? (dataStore.currentActiveBranch && dataStore.currentActiveBranch !== 'All' ? dataStore.currentActiveBranch : 'Peshawar')
+      : (authStore.userBranch || 'Peshawar')
+  }
+}, { immediate: true })
 
 function promptAddEquipmentCategory() {
   uiStore.showPrompt({
@@ -380,7 +388,8 @@ async function handleCreateProduct() {
     return
   }
 
-  const targetBranch = newProductForm.value.allocationCity || authStore.userBranch || 'Peshawar'
+  const targetBranch = newProductForm.value.allocationCity
+    || (dataStore.currentActiveBranch && dataStore.currentActiveBranch !== 'All' ? dataStore.currentActiveBranch : (authStore.userBranch || 'Peshawar'))
   const newProd = {
     id: `prd_${Date.now()}`,
     name: cleanName,
@@ -400,11 +409,11 @@ async function handleCreateProduct() {
     manualMachineCodes: qty > 0 && newMachineList.value.length === qty ? [...newMachineList.value] : []
   }
 
-  await dataStore.addProduct(newProd, authStore.user)
+  const savedProd = await dataStore.addProduct(newProd, authStore.user)
 
   uiStore.showModal(
     'Success ✅',
-    `Created "${newProd.name}" (${newProd.sku})${qty > 0 ? ` with ${qty} unit(s)` : ''}.`,
+    `Created "${savedProd?.name || newProd.name}" (${savedProd?.sku || newProd.sku})${qty > 0 ? ` with ${qty} unit(s)` : ''}.`,
     'success'
   )
 
@@ -417,7 +426,7 @@ async function handleCreateProduct() {
   newMachineList.value = []
   newMachineInput.value = ''
   
-  emit('success')
+  emit('success', savedProd || newProd)
   closeModal()
 }
 </script>

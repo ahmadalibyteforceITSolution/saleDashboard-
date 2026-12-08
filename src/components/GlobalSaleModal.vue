@@ -1655,7 +1655,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, nextTick } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useDataStore } from '@/stores/dataStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useUiStore } from '@/stores/uiStore'
@@ -1836,28 +1836,44 @@ function openAddPartyModal() {
   showAddPartyModal.value = true
 }
 
+const waitingForCreatedProduct = ref(false)
+
 function openAddProductModal(rowIndex = 0) {
   activeProductRowIndex.value = rowIndex
+  waitingForCreatedProduct.value = true
   uiStore.openAddEquipmentModal()
 }
 
-function handleSaveNewProduct() {
+function handleExternalProductCreated(e) {
+  if (!uiStore.showSaleModal || !waitingForCreatedProduct.value) return
+  waitingForCreatedProduct.value = false
+  const created = e?.detail
+  if (created && saleRows.value[activeProductRowIndex.value]) {
+    saleRows.value[activeProductRowIndex.value].productId = created.id || created._id
+    onSaleProductSelect(saleRows.value[activeProductRowIndex.value])
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('product-created', handleExternalProductCreated)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('product-created', handleExternalProductCreated)
+})
+
+async function handleSaveNewProduct() {
   if (!newProductObj.value.name.trim()) {
     uiStore.showModal('Validation Error', 'Equipment Product Name is required.', 'warning')
     return
   }
   const name = newProductObj.value.name.trim()
-  const cleanSku = (newProductObj.value.sku && newProductObj.value.sku.trim())
-    ? newProductObj.value.sku.trim().toUpperCase()
-    : `SKU-${Date.now().toString().slice(-4)}`
-
   const targetBranch = !authStore.isSuperAdmin
     ? (posForm.value.branch || authStore.userBranch || 'Lahore')
     : (newProductObj.value.branch || posForm.value.branch || 'Peshawar')
 
-  const createdProd = {
-    id: `prd_${Date.now()}`,
-    sku: cleanSku,
+  const createdProd = await dataStore.addProduct({
+    sku: newProductObj.value.sku || '',
     name: name,
     category: newProductObj.value.category || 'General Equipment',
     division: 'Medimage Services',
@@ -1865,28 +1881,15 @@ function handleSaveNewProduct() {
     taxRatio: 0,
     allocationCity: targetBranch,
     allocationCities: [targetBranch],
-    storageBin: `BIN-${cleanSku}-01`,
     costPrice: Number(newProductObj.value.costPrice) || 0,
     sellingPrice: Number(newProductObj.value.sellingPrice) || 0,
     stockQty: Number(newProductObj.value.stockQty) || 0,
     minStock: Number(newProductObj.value.minStock) || 0,
     image: 'https://images.unsplash.com/photo-1516549655169-df83a0774514?auto=format&fit=crop&w=300&q=80'
-  }
-
-  dataStore.products.unshift(createdProd)
-  dataStore.saveState()
-
-  // API Call to save product in MongoDB
-  try {
-    fetch('/api/products', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(createdProd)
-    }).catch(() => {})
-  } catch (e) {}
+  }, authStore.user)
 
   if (saleRows.value[activeProductRowIndex.value]) {
-    saleRows.value[activeProductRowIndex.value].productId = createdProd.id
+    saleRows.value[activeProductRowIndex.value].productId = createdProd.id || createdProd._id
     onSaleProductSelect(saleRows.value[activeProductRowIndex.value])
   }
 
@@ -3746,25 +3749,36 @@ async function handleProcessSale(openWhatsAppAfterSave = false) {
     return
   }
 
-  const invoiceNo = (posForm.value.invoiceNo || '').trim() || `INV-2026-${Math.floor(1000 + Math.random() * 9000)}`
-  const allSerialsUsed = saleRows.value.flatMap(it => (it.serials || []).map(s => typeof s === 'string' ? s : s.serialCode))
-
-  // Mark serials as sold in dataStore
-  allSerialsUsed.forEach(sn => {
-    const sObj = (dataStore.serials || []).find(s => s.serialCode === sn || s.machineCode === sn)
-    if (sObj) {
-      sObj.status = 'Sold'
-      sObj.customer = posForm.value.customer
-      sObj.invoiceNo = invoiceNo
-      sObj.soldDate = posForm.value.deliveryDate
-      if (resolvedStatus === 'Paid') {
-        sObj.paymentStatus = 'Paid'
-        sObj.paymentDate = posForm.value.deliveryDate
+  // Resolve any free-typed product names in saleRows so productId & sku are always valid
+  for (const r of saleRows.value) {
+    if (!r.isSparePart && !r.productId && (r.productSearchText || '').trim()) {
+      const q = r.productSearchText.trim().toLowerCase()
+      let matched = (dataStore.products || []).find(p =>
+        (p.name && p.name.trim().toLowerCase() === q) ||
+        (p.sku && p.sku.trim().toLowerCase() === q)
+      )
+      if (!matched) {
+        matched = await dataStore.addProduct({
+          name: r.productSearchText.trim(),
+          category: 'General Equipment',
+          allocationCity: posForm.value.branch || authStore.userBranch || 'Lahore',
+          allocationCities: [posForm.value.branch || authStore.userBranch || 'Lahore'],
+          sellingPrice: Number(r.unitPrice || 0),
+          stockQty: 0
+        }, authStore.user)
+      }
+      if (matched) {
+        r.productId = matched.id || matched._id
+        r.productObj = matched
       }
     }
-  })
+  }
 
-  // Decrement stockQty on sold products & spare parts
+  const invoiceNo = (posForm.value.invoiceNo || '').trim() || `INV-2026-${Math.floor(1000 + Math.random() * 9000)}`
+  const serialsToPersist = []
+  const touchedSaleProducts = new Set()
+
+  // Mark serials as sold in dataStore (and create/upsert any manually typed serials!)
   saleRows.value.forEach(r => {
     if (r.isSparePart) {
       const sp = (dataStore.workshopSpareParts || []).find(p => ('part_' + (p.partCode || p.id || p.partName)) === r.productId)
@@ -3774,11 +3788,71 @@ async function handleProcessSale(openWhatsAppAfterSave = false) {
         sp.currentStock = nextStock
         sp.stockQty = nextStock
       }
-    } else {
-      const prod = (dataStore.products || []).find(p => p.id === r.productId)
-      if (prod) {
+      return
+    }
+
+    const prod = (dataStore.products || []).find(p => p.id === r.productId || p._id === r.productId) || r.productObj
+    ;(r.serials || []).forEach(sEntry => {
+      const rawSn = String(typeof sEntry === 'string' ? sEntry : (sEntry?.serialCode || '')).trim()
+      if (!rawSn) return
+      const cleanSn = rawSn.replace(/^SN-/i, '')
+      const mCode = (typeof sEntry === 'object' && sEntry?.machineCode) ? String(sEntry.machineCode).trim() : ''
+      const sObj = (dataStore.serials || []).find(s =>
+        (s.serialCode && (s.serialCode.toLowerCase() === rawSn.toLowerCase() || s.serialCode.replace(/^SN-/i, '').toLowerCase() === cleanSn.toLowerCase())) ||
+        (s.machineCode && s.machineCode.toLowerCase() === rawSn.toLowerCase())
+      )
+      if (sObj) {
+        sObj.status = 'Sold'
+        sObj.customer = posForm.value.customer
+        sObj.invoiceNo = invoiceNo
+        sObj.soldDate = posForm.value.deliveryDate
+        sObj.salePrice = Number(r.unitPrice || sObj.salePrice || 0)
+        if (prod) {
+          if (!sObj.productId) sObj.productId = prod.id || prod._id
+          if (!sObj.sku) sObj.sku = prod.sku
+        }
+        if (resolvedStatus === 'Paid') {
+          sObj.paymentStatus = 'Paid'
+          sObj.paymentDate = posForm.value.deliveryDate
+        }
+        serialsToPersist.push(sObj)
+      } else {
+        const newSoldSerial = {
+          serialCode: cleanSn,
+          machineCode: mCode || `MC-${cleanSn}`,
+          productId: prod ? (prod.id || prod._id) : (r.productId || ''),
+          sku: prod ? prod.sku : '',
+          productName: prod ? prod.name : (r.productName || r.productSearchText || ''),
+          status: 'Sold',
+          allocationCity: posForm.value.branch || authStore.userBranch || 'Lahore',
+          registeredDate: posForm.value.deliveryDate,
+          soldDate: posForm.value.deliveryDate,
+          deliveryDate: posForm.value.deliveryDate,
+          customer: posForm.value.customer,
+          invoiceNo: invoiceNo,
+          salePrice: Number(r.unitPrice || 0),
+          paymentStatus: resolvedStatus === 'Paid' ? 'Paid' : 'Pending'
+        }
+        dataStore.serials.unshift(newSoldSerial)
+        serialsToPersist.push(newSoldSerial)
+      }
+    })
+
+    if (prod) {
+      const remainingAvail = dataStore.getProductBranchStock(prod, 'All')
+      const hasAnySerials = (dataStore.serials || []).some(s =>
+        (prod.id && s.productId === prod.id) ||
+        (prod._id && s.productId === prod._id) ||
+        (prod.sku && s.sku && s.sku.toUpperCase() === prod.sku.toUpperCase())
+      )
+      if (remainingAvail > 0) {
+        prod.stockQty = remainingAvail
+      } else if (hasAnySerials && Number(prod.stockQty || 0) <= Number(r.qty || 0)) {
+        prod.stockQty = 0
+      } else {
         prod.stockQty = Math.max(0, Number(prod.stockQty || 0) - Number(r.qty || 0))
       }
+      touchedSaleProducts.add(prod)
     }
   })
 
@@ -3898,7 +3972,7 @@ async function handleProcessSale(openWhatsAppAfterSave = false) {
     } catch (e) {}
   }
 
-  // API Call: Save Sale Invoice in MongoDB Database
+  // API Call: Save Sale Invoice in MongoDB Database (also upserts serials & updates stockQty on server)
   try {
     await fetch('/api/sales', {
       method: 'POST',
@@ -3907,22 +3981,30 @@ async function handleProcessSale(openWhatsAppAfterSave = false) {
     })
   } catch (e) {}
 
-  // Update serial statuses via API
-  allSerialsUsed.forEach(sn => {
+  // Ensure all serials (including manually typed ones) and product stockQty are persisted BEFORE syncWithBackend
+  if (serialsToPersist.length > 0) {
     try {
-      fetch(`/api/serials/${encodeURIComponent(sn)}`, {
-        method: 'PATCH',
+      await fetch('/api/serials/bulk', {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          status: 'Sold',
-          customer: posForm.value.customer,
-          invoiceNo: invoiceNo,
-          soldDate: posForm.value.deliveryDate,
-          paymentStatus: resolvedStatus === 'Paid' ? 'Paid' : 'Pending'
-        })
-      }).catch(() => {})
+        body: JSON.stringify(serialsToPersist)
+      })
     } catch (e) {}
-  })
+  }
+
+  if (touchedSaleProducts.size > 0) {
+    await Promise.allSettled(
+      Array.from(touchedSaleProducts).map(prod => {
+        const targetId = prod._id || prod.id || prod.sku
+        if (!targetId) return Promise.resolve()
+        return fetch(`/api/products/${encodeURIComponent(targetId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ stockQty: prod.stockQty })
+        }).catch(() => {})
+      })
+    )
+  }
 
   // Update customer balance from ledger
   const targetCust = String(posForm.value.customer || '').trim().toLowerCase()
