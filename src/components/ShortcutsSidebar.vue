@@ -301,6 +301,8 @@ function resetSingleItem(id) {
 
 // Global Keydown Listener across the entire application
 function handleGlobalKeydown(e) {
+  if (!e || typeof e.key !== 'string') return
+
   // If user is currently modifying/recording a shortcut key
   if (shortcutStore.activeRecordingId) {
     // Ignore lone modifier keys
@@ -358,7 +360,7 @@ function handleGlobalKeydown(e) {
     const matchCtrl = Boolean(s.ctrl) === Boolean(e.ctrlKey)
     const matchShift = Boolean(s.shift) === Boolean(e.shiftKey)
     const matchAlt = Boolean(s.alt) === Boolean(e.altKey)
-    const matchKey = s.key.toLowerCase() === pressedKey
+    const matchKey = String(s.key || '').toLowerCase() === pressedKey
     return matchCtrl && matchShift && matchAlt && matchKey
   })
 
