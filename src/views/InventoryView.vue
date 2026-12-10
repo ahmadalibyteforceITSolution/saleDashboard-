@@ -2139,9 +2139,10 @@ const itemTransactions = computed(() => {
     const parts = Array.isArray(inw.parts) ? inw.parts : []
     for (const p of parts) {
       if (!p) continue
-      const pCode = String(p.partCode || '')
+      const pCode = String(p.partCode || '').trim()
+      const pCodeUpper = pCode.toUpperCase()
       const pName = String(p.partName || '').toLowerCase()
-      if ((sku && pCode === sku) || (prodNameLower && pName.includes(prodNameLower))) {
+      if ((pCodeUpper && itemSkus.has(pCodeUpper)) || (prodNameLower && pName.includes(prodNameLower))) {
         txList.push({
           id: `inw_${inw.inwardNo || inw.id}_${pCode || 'SP'}`,
           type: 'Purchase (Inward Shipment)',
@@ -2164,9 +2165,10 @@ const itemTransactions = computed(() => {
     const partsUsed = Array.isArray(job.partsUsed) ? job.partsUsed : []
     for (const p of partsUsed) {
       if (!p) continue
-      const pCode = String(p.partCode || '')
+      const pCode = String(p.partCode || '').trim()
+      const pCodeUpper = pCode.toUpperCase()
       const pName = String(p.partName || '').toLowerCase()
-      if ((sku && pCode === sku) || (prodNameLower && pName.includes(prodNameLower))) {
+      if ((pCodeUpper && itemSkus.has(pCodeUpper)) || (prodNameLower && pName.includes(prodNameLower))) {
         txList.push({
           id: `job_${job.jobCardNo || job.id}_${pCode || 'SP'}`,
           type: 'Workshop Sale / Machine Install',
