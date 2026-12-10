@@ -119,67 +119,6 @@
             </div>
           </div>
 
-          <!-- Machine Codes Entry -->
-          <div>
-            <div class="flex justify-between items-center mb-1">
-              <label class="font-bold text-slate-700 dark:text-slate-300 block text-xs">
-                Machine Codes
-                <span class="text-[11px] text-slate-400 font-normal">(optional — press Enter or comma to add each)</span>
-              </label>
-              <span
-                :class="[
-                  'text-[10px] font-mono font-bold px-2 py-0.5 rounded-full',
-                  newMachineList.length > 0 && newMachineList.length === newProductForm.stockQty
-                    ? 'bg-emerald-500/20 text-emerald-400'
-                    : newMachineList.length > (newProductForm.stockQty || 0)
-                    ? 'bg-red-500/20 text-red-400'
-                    : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                ]"
-              >
-                {{ newMachineList.length }} / {{ newProductForm.stockQty || 0 }}
-              </span>
-            </div>
-
-            <div
-              class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg p-2 min-h-[42px] flex flex-wrap gap-1.5 items-center cursor-text"
-              @click="focusMachineInput"
-            >
-              <span
-                v-for="(mc, idx) in newMachineList"
-                :key="idx"
-                class="bg-indigo-50 dark:bg-indigo-950/80 border border-indigo-200 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 font-mono text-[11px] font-bold px-2 py-0.5 rounded flex items-center gap-1 shadow-sm"
-              >
-                {{ mc }}
-                <button type="button" @click.stop="removeNewMachineCode(idx)" class="text-rose-500 hover:text-rose-700 font-bold text-xs" title="Remove">✕</button>
-              </span>
-              <input
-                ref="machineInputRef"
-                v-model="newMachineInput"
-                type="text"
-                placeholder="e.g. MC-312 then press Enter…"
-                class="bg-transparent border-0 outline-none text-slate-900 dark:text-white text-xs flex-1 min-w-[140px]"
-                @keydown="onNewMachineKeydown"
-                @blur="handleMachineInputBlur"
-              />
-            </div>
-
-            <p
-              v-if="newMachineList.length > 0 && newMachineList.length === newProductForm.stockQty"
-              class="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold mt-1"
-            >
-              ✅ {{ newMachineList.length }} machine code(s) matched to quantity — ready to save!
-            </p>
-            <p
-              v-else-if="newMachineList.length > (newProductForm.stockQty || 0)"
-              class="text-[11px] text-red-500 font-bold mt-1"
-            >
-              ⚠️ Too many machine codes ({{ newMachineList.length }}) — exceeds qty ({{ newProductForm.stockQty }})
-            </p>
-            <p v-else class="text-[10px] text-slate-400 mt-1">
-              If left empty, machine codes are auto-generated. If provided, count must match quantity.
-            </p>
-          </div>
-
           <div>
             <label class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Technical Notes & Specifications</label>
             <input
@@ -310,44 +249,7 @@ function promptAddEquipmentCategory() {
   })
 }
 
-const newMachineInput = ref('')
-const newMachineList = ref([])
-const machineInputRef = ref(null)
 const addFileInput = ref(null)
-
-function focusMachineInput() {
-  if (machineInputRef.value) {
-    machineInputRef.value.focus()
-  }
-}
-
-function addNewMachineCode() {
-  const val = newMachineInput.value.trim().toUpperCase()
-  if (!val) return
-  if (newMachineList.value.includes(val)) {
-    uiStore.showModal('Duplicate Code', `Machine code "${val}" has already been added.`, 'warning')
-    return
-  }
-  newMachineList.value.push(val)
-  newMachineInput.value = ''
-}
-
-function removeNewMachineCode(idx) {
-  newMachineList.value.splice(idx, 1)
-}
-
-function onNewMachineKeydown(e) {
-  if (e.key === 'Enter' || e.key === ',') {
-    e.preventDefault()
-    addNewMachineCode()
-  }
-}
-
-function handleMachineInputBlur() {
-  if (newMachineInput.value.trim()) {
-    addNewMachineCode()
-  }
-}
 
 async function handleImageUpload(event) {
   const file = event.target.files?.[0]
@@ -378,17 +280,6 @@ async function handleCreateProduct() {
 
   const qty = Number(newProductForm.value.stockQty) || 0
 
-  if (newMachineInput.value.trim()) addNewMachineCode()
-
-  if (qty > 0 && newMachineList.value.length > 0 && newMachineList.value.length !== qty) {
-    uiStore.showModal(
-      'Machine Code Mismatch ⚠️',
-      `You entered ${newMachineList.value.length} machine code(s) but the stock quantity is ${qty}.\n\nEither enter exactly ${qty} machine codes (one per unit), or leave the Machine Codes field completely empty.`,
-      'warning'
-    )
-    return
-  }
-
   const targetBranch = newProductForm.value.allocationCity
     || (dataStore.currentActiveBranch && dataStore.currentActiveBranch !== 'All' ? dataStore.currentActiveBranch : (authStore.userBranch || 'Peshawar'))
   const newProd = {
@@ -406,8 +297,7 @@ async function handleCreateProduct() {
     allocationCity: targetBranch,
     allocationCities: [targetBranch],
     description: newProductForm.value.description || '',
-    image: newProductForm.value.image || '',
-    manualMachineCodes: qty > 0 && newMachineList.value.length === qty ? [...newMachineList.value] : []
+    image: newProductForm.value.image || ''
   }
 
   const savedProd = await dataStore.addProduct(newProd, authStore.user)
@@ -424,8 +314,6 @@ async function handleCreateProduct() {
     minStock: '', stockQty: '', allocationCity: '',
     description: '', image: ''
   }
-  newMachineList.value = []
-  newMachineInput.value = ''
   
   emit('success', savedProd || newProd)
   closeModal()

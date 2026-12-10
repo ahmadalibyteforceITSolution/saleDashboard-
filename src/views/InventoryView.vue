@@ -2310,17 +2310,6 @@ function handleAdjustStock() {
 }
 
 async function handleCreateItem() {
-  syncSerialsFromInput()
-  
-  let serials = [...newItemForm.value.serialNumbers]
-  if (serials.length === 0 && newItemForm.value.machineCode) {
-    const qty = Math.max(1, parseInt(newItemForm.value.stockQty) || 1)
-    const year = new Date().getFullYear()
-    for (let i = 1; i <= qty; i++) {
-      serials.push(`${newItemForm.value.machineCode}-${year}-${String(i).padStart(3, '0')}`)
-    }
-  }
-
   const cleanName = (newItemForm.value.name || '').trim()
   const fallbackSku = (newItemForm.value.machineCode && newItemForm.value.machineCode.trim())
     || (cleanName ? cleanName.toUpperCase().replace(/[^A-Z0-9]/g, '-').slice(0, 15) : 'ITEM') + '-' + Date.now().toString().slice(-4)
@@ -2332,8 +2321,8 @@ async function handleCreateItem() {
     name: cleanName,
     sku: generatedSku,
     machineCode: newItemForm.value.machineCode ? newItemForm.value.machineCode.trim() : '',
-    serialNumbers: serials,
-    serialNumber: serials[0] || (newItemForm.value.machineCode ? `${newItemForm.value.machineCode}-001` : ''),
+    serialNumbers: [],
+    serialNumber: '',
     image: newItemForm.value.image || '',
     category: newItemForm.value.category || 'General Equipment',
     costPrice: Number(newItemForm.value.costPrice) || 0,

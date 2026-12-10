@@ -1741,83 +1741,14 @@ export const useDataStore = defineStore('data', () => {
       products.value.unshift(targetProduct)
     }
 
-    // Serial generation: support explicit serialNumbers OR manualMachineCodes OR auto-generated serial codes
-    const manualMachineCodes = productData.manualMachineCodes || []
-    const manualSerialNumbers = Array.isArray(productData.serialNumbers) ? productData.serialNumbers.filter(Boolean) : []
-    const generatedSerials = []
-
-    let globalIndex = serials.value.length + 100
-    if (Object.keys(cityQuantitiesMap).length > 0) {
-      let unitIndex = 0
-      citiesArr.forEach(cityName => {
-        const cityQty = Number(cityQuantitiesMap[cityName] || 0)
-        for (let i = 1; i <= cityQty; i++) {
-          globalIndex++
-          let serialCode = manualSerialNumbers[unitIndex]
-            ? stripSn(manualSerialNumbers[unitIndex])
-            : `${targetProduct.sku}-${String(globalIndex).padStart(4, '0')}`
-          while (checkDuplicateSerial(serialCode)) {
-            globalIndex++
-            serialCode = `${targetProduct.sku}-${String(globalIndex).padStart(4, '0')}`
-          }
-          const machineCode = manualMachineCodes[unitIndex] || `MC-${globalIndex}`
-          unitIndex++
-          const sObj = {
-            serialCode, machineCode,
-            productId: targetProduct.id, sku: targetProduct.sku, productName: targetProduct.name,
-            status: 'Available',
-            allocationCity: cityName, binLocation: targetProduct.storageBin || 'HQ-PEW-01',
-            registeredDate: new Date().toISOString().substring(0, 10),
-            soldDate: null, customer: null, invoiceNo: null,
-            paymentStatus: 'Pending', hsnCode: targetProduct.hsnCode,
-            taxRatio: targetProduct.taxRatio, salePrice: 0,
-            containerNo: targetProduct.containerNo,
-            companyName: targetProduct.companyName,
-            containerPrefix: targetProduct.containerPrefix,
-            barcode: targetProduct.barcode || serialCode
-          }
-          serials.value.unshift(sObj)
-          generatedSerials.push(sObj)
-        }
-      })
-    } else if (totalStockQty > 0) {
-      for (let i = 1; i <= totalStockQty; i++) {
-        globalIndex++
-        const assignedCity = citiesArr[(i - 1) % citiesArr.length]
-        let serialCode = manualSerialNumbers[i - 1]
-          ? stripSn(manualSerialNumbers[i - 1])
-          : `${targetProduct.sku}-${String(globalIndex).padStart(4, '0')}`
-        while (checkDuplicateSerial(serialCode)) {
-          globalIndex++
-          serialCode = `${targetProduct.sku}-${String(globalIndex).padStart(4, '0')}`
-        }
-        const machineCode = manualMachineCodes[i - 1] || `MC-${globalIndex}`
-        const sObj = {
-          serialCode, machineCode,
-          productId: targetProduct.id, sku: targetProduct.sku, productName: targetProduct.name,
-          status: 'Available',
-          allocationCity: assignedCity, binLocation: targetProduct.storageBin || 'HQ-PEW-01',
-          registeredDate: new Date().toISOString().substring(0, 10),
-          soldDate: null, customer: null, invoiceNo: null,
-          paymentStatus: 'Pending', hsnCode: targetProduct.hsnCode,
-          taxRatio: targetProduct.taxRatio, salePrice: 0,
-          containerNo: targetProduct.containerNo,
-          companyName: targetProduct.companyName,
-          containerPrefix: targetProduct.containerPrefix,
-          barcode: targetProduct.barcode || serialCode
-        }
-        serials.value.unshift(sObj)
-        generatedSerials.push(sObj)
-      }
-    }
-
+    // Serial numbers and machine codes are only added via Purchase or Sale (never auto-generated on item creation).
     addAuditLog(uName, uRole, 'INVENTORY', `Added Equipment ${targetProduct.name}`, `SKU: ${targetProduct.sku}, HSN: ${targetProduct.hsnCode}, Tax: ${targetProduct.taxRatio}%, Container: ${targetProduct.containerNo || 'N/A'}`)
     saveState()
 
     try {
       const payload = existingProd
-        ? { ...targetProduct, stockQty: totalStockQty, allocationCities: citiesArr, allocationCity: citiesStr, serials: generatedSerials }
-        : { ...targetProduct, serials: generatedSerials }
+        ? { ...targetProduct, stockQty: totalStockQty, allocationCities: citiesArr, allocationCity: citiesStr }
+        : { ...targetProduct }
       const res = await fetch('/api/products', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1830,10 +1761,6 @@ export const useDataStore = defineStore('data', () => {
           targetProduct._id = savedId
           targetProduct.id = savedId
           if (saved.sku) targetProduct.sku = saved.sku
-          generatedSerials.forEach(s => {
-            s.productId = savedId
-            if (saved.sku) s.sku = saved.sku
-          })
           saveState()
         }
       }
