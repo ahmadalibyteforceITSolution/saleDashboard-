@@ -141,9 +141,7 @@
             :class="{ 'subitem-active': route.path === '/sales' && route.query.type === 'return' }"
             @click="router.push('/sales?type=return'); uiStore.closeMobileSidebar()"
           >
-            <span class="flex items-center gap-1 min-w-0 flex-1 truncate whitespace-nowrap text-left">
-              <span class="truncate">Sale Returns & Cr.</span>
-            </span>
+            <span class="truncate min-w-0 flex-1 text-left">Sale Returns</span>
             <Plus :size="13" class="opacity-70 hover:opacity-100 cursor-pointer text-amber-400 p-0.5 rounded hover:bg-amber-950/60 shrink-0 ml-1" @click.stop.prevent="uiStore.openSaleReturnModal()" title="Process Sale Return" />
           </button>
           <button
@@ -174,10 +172,7 @@
             :class="{ 'subitem-active': route.path === '/sales' && (route.query.type === 'payment' || route.query.type === 'in') }"
             @click="router.push('/sales?type=payment'); uiStore.closeMobileSidebar()"
           >
-            <span class="flex items-center gap-1 min-w-0 flex-1 truncate whitespace-nowrap text-left">
-              <span class="truncate">Payment In & Out</span>
-              <span class="badge badge-success text-[7.5px] py-0 px-1 font-mono shrink-0">Receipt</span>
-            </span>
+            <span class="truncate min-w-0 flex-1 text-left">Payment In &amp; Out</span>
             <Plus :size="13" class="opacity-70 hover:opacity-100 cursor-pointer text-emerald-400 p-0.5 rounded hover:bg-emerald-950/60 shrink-0 ml-1" @click.stop.prevent="uiStore.openPaymentInModal()" title="Record Payment In" />
           </button>
           <button
@@ -215,10 +210,7 @@
             class="nav-subitem flex items-center justify-between w-full gap-1 flex-nowrap whitespace-nowrap overflow-hidden"
             @click="uiStore.openDeliveryChallanModal(); uiStore.closeMobileSidebar()"
           >
-            <span class="flex items-center gap-1 min-w-0 flex-1 truncate whitespace-nowrap text-left">
-              <span class="truncate">Delivery Challan</span>
-              <span class="badge badge-info text-[7.5px] py-0 px-1 font-mono shrink-0">Dispatch</span>
-            </span>
+            <span class="truncate min-w-0 flex-1 text-left">Delivery Challan</span>
             <Plus :size="13" class="opacity-70 hover:opacity-100 cursor-pointer text-teal-400 p-0.5 rounded hover:bg-teal-950/60 shrink-0 ml-1" @click.stop.prevent="uiStore.openDeliveryChallanModal()" title="Create Delivery Challan" />
           </button>
         </div>
@@ -267,10 +259,7 @@
             :class="{ 'subitem-active': route.path === '/payments' && route.query.type === 'out' }"
             @click="uiStore.openPaymentOutModal(); uiStore.closeMobileSidebar()"
           >
-            <span class="flex items-center gap-1 min-w-0 flex-1 truncate whitespace-nowrap text-left">
-              <span class="truncate">Payment Out</span>
-              <span class="badge badge-danger text-[7.5px] py-0 px-1 font-mono shrink-0">Disburse</span>
-            </span>
+            <span class="truncate min-w-0 flex-1 text-left">Payment Out</span>
             <Plus :size="13" class="opacity-70 hover:opacity-100 cursor-pointer text-rose-400 p-0.5 rounded hover:bg-rose-950/60 shrink-0 ml-1" @click.stop.prevent="uiStore.openPaymentOutModal()" title="Record Payment Out" />
           </button>
           <button
@@ -279,9 +268,7 @@
             :class="{ 'subitem-active': (route.path === '/purchasing' || route.path === '/purchases') && (route.query.type === 'return' || route.query.tab === 'returns') }"
             @click="router.push('/purchasing?type=return'); uiStore.closeMobileSidebar()"
           >
-            <span class="flex items-center gap-1 min-w-0 flex-1 truncate whitespace-nowrap text-left">
-              <span class="truncate">Purchase Return / Dr. Note</span>
-            </span>
+            <span class="truncate min-w-0 flex-1 text-left">Purchase Returns</span>
             <Plus :size="13" class="opacity-70 hover:opacity-100 cursor-pointer text-cyan-400 p-0.5 rounded hover:bg-cyan-950/60 shrink-0 ml-1" @click.stop.prevent="router.push('/purchasing?type=return&action=new'); uiStore.closeMobileSidebar()" title="Process Purchase Return" />
           </button>
         </div>

@@ -2184,7 +2184,7 @@ const itemTransactions = computed(() => {
       if (matchesSelected(it)) {
         txList.push({
           id: `po_${po.poNumber || po.id}_${itSku || 'it'}`,
-          type: 'Purchase Order',
+          type: 'Purchase',
           typeCategory: 'PURCHASE',
           partyName: po.supplierName || po.supplier || 'Supplier',
           date: po.orderDate || new Date().toISOString().substring(0, 10),
@@ -2211,7 +2211,7 @@ const itemTransactions = computed(() => {
       if ((pCodeUpper && itemSkus.has(pCodeUpper)) || (prodNameLower && pName.includes(prodNameLower))) {
         txList.push({
           id: `inw_${inw.inwardNo || inw.id}_${pCode || 'SP'}`,
-          type: 'Purchase (Inward Shipment)',
+          type: 'Purchase',
           typeCategory: 'PURCHASE',
           partyName: inw.supplier || 'China / Vendor',
           date: inw.receivingDate || new Date().toISOString().substring(0, 10),
@@ -2238,7 +2238,7 @@ const itemTransactions = computed(() => {
       if ((pCodeUpper && itemSkus.has(pCodeUpper)) || (prodNameLower && pName.includes(prodNameLower))) {
         txList.push({
           id: `job_${job.jobCardNo || job.id}_${pCode || 'SP'}`,
-          type: 'Workshop Sale / Machine Install',
+          type: 'Sale',
           typeCategory: 'SALE',
           partyName: job.customerName || 'Customer',
           date: job.receivedDate || new Date().toISOString().substring(0, 10),

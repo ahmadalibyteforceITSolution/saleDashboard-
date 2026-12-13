@@ -566,7 +566,11 @@
                     <tr class="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase font-bold text-[11px] select-none">
                       <th class="py-2.5 px-3 w-8"></th>
                       <th class="py-2.5 px-3 relative">
-                        <div class="flex items-center gap-1 cursor-pointer hover:text-teal-600 dark:hover:text-teal-400" @click="showTypeFilterDropdown = !showTypeFilterDropdown">
+                        <div
+                          ref="partyTypeFilterBtnRef"
+                          class="flex items-center gap-1 cursor-pointer hover:text-teal-600 dark:hover:text-teal-400"
+                          @click.stop="toggleTypeFilterDropdown($event)"
+                        >
                           <span>TYPE</span>
                           <span v-if="txTypeFilter !== 'ALL'" class="w-1.5 h-1.5 rounded-full bg-teal-500"></span>
                           <Filter :size="11" :class="txTypeFilter !== 'ALL' ? 'text-teal-500 opacity-100' : 'opacity-60'" />
@@ -574,42 +578,52 @@
                           <ArrowDown v-if="txSortKey === 'type' && txSortOrder === 'desc'" :size="11" class="text-teal-500" />
                         </div>
 
-                        <!-- Backdrop for Outside Click -->
-                        <div v-if="showTypeFilterDropdown" class="fixed inset-0" style="z-index: 999;" @click="showTypeFilterDropdown = false"></div>
-
-                        <!-- Dropdown for Type Filter -->
-                        <div
-                          v-if="showTypeFilterDropdown"
-                          class="absolute left-0 top-full mt-1 border border-slate-700 rounded-lg p-2 min-w-[160px] space-y-1 text-xs"
-                          style="background-color: #0b1329 !important; z-index: 1000; box-shadow: 0 20px 40px rgba(0,0,0,0.95); opacity: 1 !important;"
-                        >
-                          <div class="font-bold text-[10px] text-slate-400 uppercase px-2 py-0.5">Filter by Type</div>
-                          <button @click="setTxTypeFilter('ALL')" :class="['w-full text-left px-2.5 py-1.5 rounded text-xs font-semibold flex items-center justify-between', txTypeFilter === 'ALL' ? 'bg-teal-950/80 text-teal-400 font-bold' : 'hover:bg-slate-800 text-slate-200']">
-                            <span>All Types</span>
-                            <Check v-if="txTypeFilter === 'ALL'" :size="12" />
-                          </button>
-                          <button @click="setTxTypeFilter('SALE')" :class="['w-full text-left px-2.5 py-1.5 rounded text-xs font-semibold flex items-center justify-between', txTypeFilter === 'SALE' ? 'bg-teal-950/80 text-teal-400 font-bold' : 'hover:bg-slate-800 text-slate-200']">
-                            <span>Sale Invoices</span>
-                            <Check v-if="txTypeFilter === 'SALE'" :size="12" />
-                          </button>
-                          <button @click="setTxTypeFilter('PAYMENT')" :class="['w-full text-left px-2.5 py-1.5 rounded text-xs font-semibold flex items-center justify-between', txTypeFilter === 'PAYMENT' ? 'bg-teal-950/80 text-teal-400 font-bold' : 'hover:bg-slate-800 text-slate-200']">
-                            <span>Payments In</span>
-                            <Check v-if="txTypeFilter === 'PAYMENT'" :size="12" />
-                          </button>
-                          <button @click="setTxTypeFilter('PURCHASE')" :class="['w-full text-left px-2.5 py-1.5 rounded text-xs font-semibold flex items-center justify-between', txTypeFilter === 'PURCHASE' ? 'bg-teal-950/80 text-teal-400 font-bold' : 'hover:bg-slate-800 text-slate-200']">
-                            <span>Outflow / Purchase</span>
-                            <Check v-if="txTypeFilter === 'PURCHASE'" :size="12" />
-                          </button>
-                          <button @click="setTxTypeFilter('RETURN')" :class="['w-full text-left px-2.5 py-1.5 rounded text-xs font-semibold flex items-center justify-between', txTypeFilter === 'RETURN' ? 'bg-teal-950/80 text-teal-400 font-bold' : 'hover:bg-slate-800 text-slate-200']">
-                            <span>Sale Returns</span>
-                            <Check v-if="txTypeFilter === 'RETURN'" :size="12" />
-                          </button>
-                          <div class="border-t border-slate-800 pt-1 mt-1">
-                            <button @click="toggleTxSort('type'); showTypeFilterDropdown = false" class="w-full text-left px-2.5 py-1 rounded text-[11px] text-slate-400 hover:text-teal-400 flex items-center gap-1">
-                              <span>Sort A-Z / Z-A</span>
+                        <!-- Teleported Dropdown for Type Filter (never clipped by table overflow) -->
+                        <Teleport to="body">
+                          <div
+                            v-if="showTypeFilterDropdown"
+                            class="fixed inset-0"
+                            style="z-index: 9998;"
+                            @click="showTypeFilterDropdown = false"
+                          ></div>
+                          <div
+                            v-if="showTypeFilterDropdown"
+                            class="fixed bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-xl p-2 min-w-[175px] space-y-1 text-xs shadow-2xl"
+                            :style="{ top: partyTypeFilterPos.top + 'px', left: partyTypeFilterPos.left + 'px', zIndex: 9999 }"
+                            @click.stop
+                          >
+                            <div class="font-bold text-[10px] text-slate-400 uppercase px-2 py-0.5 tracking-wider">Filter by Type</div>
+                            <button type="button" @click="setTxTypeFilter('ALL')" :class="['w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between cursor-pointer', txTypeFilter === 'ALL' ? 'bg-teal-50 dark:bg-teal-950/80 text-teal-700 dark:text-teal-400 font-bold' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200']">
+                              <span>All Types</span>
+                              <Check v-if="txTypeFilter === 'ALL'" :size="12" />
                             </button>
+                            <button type="button" @click="setTxTypeFilter('SALE')" :class="['w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between cursor-pointer', txTypeFilter === 'SALE' ? 'bg-emerald-50 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-400 font-bold' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200']">
+                              <span>Sale</span>
+                              <Check v-if="txTypeFilter === 'SALE'" :size="12" />
+                            </button>
+                            <button type="button" @click="setTxTypeFilter('PURCHASE')" :class="['w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between cursor-pointer', txTypeFilter === 'PURCHASE' ? 'bg-rose-50 dark:bg-rose-950/80 text-rose-700 dark:text-rose-400 font-bold' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200']">
+                              <span>Purchase</span>
+                              <Check v-if="txTypeFilter === 'PURCHASE'" :size="12" />
+                            </button>
+                            <button type="button" @click="setTxTypeFilter('PAYMENT')" :class="['w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between cursor-pointer', txTypeFilter === 'PAYMENT' ? 'bg-teal-50 dark:bg-teal-950/80 text-teal-700 dark:text-teal-400 font-bold' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200']">
+                              <span>Payment In</span>
+                              <Check v-if="txTypeFilter === 'PAYMENT'" :size="12" />
+                            </button>
+                            <button type="button" @click="setTxTypeFilter('PAYMENT_OUT')" :class="['w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between cursor-pointer', txTypeFilter === 'PAYMENT_OUT' ? 'bg-amber-50 dark:bg-amber-950/80 text-amber-700 dark:text-amber-400 font-bold' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200']">
+                              <span>Payment Out</span>
+                              <Check v-if="txTypeFilter === 'PAYMENT_OUT'" :size="12" />
+                            </button>
+                            <button type="button" @click="setTxTypeFilter('RETURN')" :class="['w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between cursor-pointer', txTypeFilter === 'RETURN' ? 'bg-purple-50 dark:bg-purple-950/80 text-purple-700 dark:text-purple-400 font-bold' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200']">
+                              <span>Sale Returns</span>
+                              <Check v-if="txTypeFilter === 'RETURN'" :size="12" />
+                            </button>
+                            <div class="border-t border-slate-200 dark:border-slate-800 pt-1 mt-1">
+                              <button type="button" @click="toggleTxSort('type'); showTypeFilterDropdown = false" class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-teal-600 dark:hover:text-teal-400 flex items-center gap-1 cursor-pointer">
+                                <span>Sort A-Z / Z-A</span>
+                              </button>
+                            </div>
                           </div>
-                        </div>
+                        </Teleport>
                       </th>
                       <th class="py-2.5 px-3">
                         <div class="flex items-center gap-1 cursor-pointer hover:text-teal-600 dark:hover:text-teal-400" @click="toggleTxSort('number')">
@@ -1662,8 +1676,28 @@ const ledger = computed(() => {
 
 const txSortKey = ref('date')
 const txSortOrder = ref('desc')
-const txTypeFilter = ref('ALL') // 'ALL' | 'SALE' | 'PAYMENT' | 'RETURN' | 'PURCHASE'
+const txTypeFilter = ref('ALL') // 'ALL' | 'SALE' | 'PURCHASE' | 'PAYMENT' | 'PAYMENT_OUT' | 'RETURN'
 const showTypeFilterDropdown = ref(false)
+const partyTypeFilterBtnRef = ref(null)
+const partyTypeFilterPos = ref({ top: 0, left: 0 })
+
+function toggleTypeFilterDropdown(event) {
+  if (showTypeFilterDropdown.value) {
+    showTypeFilterDropdown.value = false
+    return
+  }
+  const el = partyTypeFilterBtnRef.value || event?.currentTarget
+  if (el && typeof el.getBoundingClientRect === 'function') {
+    const rect = el.getBoundingClientRect()
+    const dropdownWidth = 185
+    const maxLeft = Math.max(8, window.innerWidth - dropdownWidth - 8)
+    partyTypeFilterPos.value = {
+      top: Math.round(rect.bottom + 6),
+      left: Math.round(Math.min(rect.left, maxLeft))
+    }
+  }
+  showTypeFilterDropdown.value = true
+}
 
 // Transaction Paid/Unpaid & Date Range Filter States
 const txPaymentStatusFilter = ref('ALL') // 'ALL' | 'UNPAID' | 'PAID'
@@ -2297,7 +2331,7 @@ const partyTransactions = computed(() => {
   ;(ledger.value?.receipts || []).forEach(rcp => {
     txList.push({
       id: `rcp_${rcp.receiptNo}`,
-      type: 'Payment-In',
+      type: 'Payment In',
       typeCategory: 'PAYMENT',
       number: rcp.receiptNo,
       date: rcp.paymentDate || '2026-08-12',
@@ -2325,8 +2359,8 @@ const partyTransactions = computed(() => {
   ;(ledger.value?.paymentsOut || []).forEach(vou => {
     txList.push({
       id: `vou_${vou.voucherNo}`,
-      type: 'Payment-Out',
-      typeCategory: 'PURCHASE',
+      type: 'Payment Out',
+      typeCategory: 'PAYMENT_OUT',
       number: vou.voucherNo,
       date: vou.paymentDate || '2026-08-20',
       total: vou.amount || 0,
@@ -2396,7 +2430,7 @@ const partyTransactions = computed(() => {
 
     txList.push({
       id: `po_${po.poNumber || po.id || Date.now()}`,
-      type: 'Purchase Order',
+      type: 'Purchase',
       typeCategory: 'PURCHASE',
       number: po.poNumber || po.blNumber || 'PO-2026',
       date: po.orderDate || po.date || '2026-08-10',
@@ -2928,7 +2962,7 @@ async function confirmPartyImport() {
               })
             } catch (e) {}
           }
-        } else if (tx.type === 'Payment-In') {
+        } else if (tx.type === 'Payment In' || tx.type === 'Payment-In') {
           if (!dataStore.paymentReceipts.some(r => r.receiptNo === tx.invoiceNo && (r.customerName === p.name || r.customer === p.name))) {
             const rcpDoc = {
               id: `rcpt_imp_${Date.now()}_${tx.invoiceNo}`,
@@ -3053,6 +3087,10 @@ function openTransactionModal(tx) {
     } else {
       uiStore.openSaleReturnModal(tx.raw)
     }
+    return
+  }
+  if (tx.typeCategory === 'PAYMENT_OUT') {
+    uiStore.openPaymentOutModal()
     return
   }
   if (tx.typeCategory === 'PAYMENT') {
