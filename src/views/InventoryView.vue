@@ -476,7 +476,11 @@
                     <tr class="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase font-bold text-[11px] select-none">
                       <th class="py-2.5 px-3 w-8"></th>
                       <th class="py-2.5 px-3 relative">
-                        <div class="flex items-center gap-1 cursor-pointer hover:text-sky-600 dark:hover:text-sky-400" @click="showInvTypeFilterDropdown = !showInvTypeFilterDropdown">
+                        <div
+                          ref="invTypeFilterBtnRef"
+                          class="flex items-center gap-1 cursor-pointer hover:text-sky-600 dark:hover:text-sky-400"
+                          @click.stop="toggleInvTypeFilterDropdown($event)"
+                        >
                           <span>TYPE</span>
                           <span v-if="invTxTypeFilter !== 'ALL'" class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
                           <Filter :size="11" :class="invTxTypeFilter !== 'ALL' ? 'text-sky-500 opacity-100' : 'opacity-60'" />
@@ -484,34 +488,71 @@
                           <ArrowDown v-if="invTxSortKey === 'type' && invTxSortOrder === 'desc'" :size="11" class="text-sky-500" />
                         </div>
 
-                        <!-- Backdrop for Outside Click -->
-                        <div v-if="showInvTypeFilterDropdown" class="fixed inset-0" style="z-index: 999;" @click="showInvTypeFilterDropdown = false"></div>
-
-                        <!-- Dropdown Popover for Inventory Type Filter -->
-                        <div
-                          v-if="showInvTypeFilterDropdown"
-                          class="absolute left-0 top-full mt-1 border border-slate-700 rounded-lg p-2 min-w-[140px] space-y-1 text-xs"
-                          style="background-color: #0b1329 !important; z-index: 1000; box-shadow: 0 20px 40px rgba(0,0,0,0.95); opacity: 1 !important;"
-                        >
-                          <div class="font-bold text-[10px] text-slate-400 uppercase px-2 py-0.5">Filter Type</div>
-                          <button @click="setInvTxTypeFilter('ALL')" :class="['w-full text-left px-2.5 py-1.5 rounded text-xs font-semibold flex items-center justify-between', invTxTypeFilter === 'ALL' ? 'bg-sky-950/80 text-sky-400 font-bold' : 'hover:bg-slate-800 text-slate-200']">
-                            <span>All Types</span>
-                            <Check v-if="invTxTypeFilter === 'ALL'" :size="12" />
-                          </button>
-                          <button @click="setInvTxTypeFilter('SALE')" :class="['w-full text-left px-2.5 py-1.5 rounded text-xs font-semibold flex items-center justify-between', invTxTypeFilter === 'SALE' ? 'bg-sky-950/80 text-sky-400 font-bold' : 'hover:bg-slate-800 text-slate-200']">
-                            <span>Sale</span>
-                            <Check v-if="invTxTypeFilter === 'SALE'" :size="12" />
-                          </button>
-                          <button @click="setInvTxTypeFilter('PURCHASE')" :class="['w-full text-left px-2.5 py-1.5 rounded text-xs font-semibold flex items-center justify-between', invTxTypeFilter === 'PURCHASE' ? 'bg-sky-950/80 text-sky-400 font-bold' : 'hover:bg-slate-800 text-slate-200']">
-                            <span>Purchase</span>
-                            <Check v-if="invTxTypeFilter === 'PURCHASE'" :size="12" />
-                          </button>
-                          <div class="border-t border-slate-800 pt-1 mt-1">
-                            <button @click="toggleInvTxSort('type'); showInvTypeFilterDropdown = false" class="w-full text-left px-2.5 py-1 rounded text-[11px] text-slate-400 hover:text-sky-400 flex items-center gap-1">
-                              <span>Sort A-Z / Z-A</span>
+                        <!-- Teleported Dropdown Popover so overflow-x-auto never clips it -->
+                        <Teleport to="body">
+                          <div
+                            v-if="showInvTypeFilterDropdown"
+                            class="fixed inset-0"
+                            style="z-index: 9998;"
+                            @click="showInvTypeFilterDropdown = false"
+                          ></div>
+                          <div
+                            v-if="showInvTypeFilterDropdown"
+                            class="fixed bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-xl p-2 min-w-[165px] space-y-1 text-xs shadow-2xl"
+                            :style="{ top: invTypeFilterPos.top + 'px', left: invTypeFilterPos.left + 'px', zIndex: 9999 }"
+                            @click.stop
+                          >
+                            <div class="font-bold text-[10px] text-slate-400 uppercase px-2 py-0.5 tracking-wider">Filter Type</div>
+                            <button
+                              type="button"
+                              @click="setInvTxTypeFilter('ALL')"
+                              :class="[
+                                'w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between cursor-pointer transition-colors',
+                                invTxTypeFilter === 'ALL'
+                                  ? 'bg-sky-50 dark:bg-sky-950/80 text-sky-700 dark:text-sky-400 font-bold'
+                                  : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
+                              ]"
+                            >
+                              <span>All Types</span>
+                              <Check v-if="invTxTypeFilter === 'ALL'" :size="12" />
                             </button>
+                            <button
+                              type="button"
+                              @click="setInvTxTypeFilter('SALE')"
+                              :class="[
+                                'w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between cursor-pointer transition-colors',
+                                invTxTypeFilter === 'SALE'
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-400 font-bold'
+                                  : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
+                              ]"
+                            >
+                              <span>Sale</span>
+                              <Check v-if="invTxTypeFilter === 'SALE'" :size="12" />
+                            </button>
+                            <button
+                              type="button"
+                              @click="setInvTxTypeFilter('PURCHASE')"
+                              :class="[
+                                'w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between cursor-pointer transition-colors',
+                                invTxTypeFilter === 'PURCHASE'
+                                  ? 'bg-rose-50 dark:bg-rose-950/80 text-rose-700 dark:text-rose-400 font-bold'
+                                  : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
+                              ]"
+                            >
+                              <span>Purchase</span>
+                              <Check v-if="invTxTypeFilter === 'PURCHASE'" :size="12" />
+                            </button>
+                            <div class="border-t border-slate-200 dark:border-slate-800 pt-1 mt-1">
+                              <button
+                                type="button"
+                                @click="toggleInvTxSort('type'); showInvTypeFilterDropdown = false"
+                                class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-sky-600 dark:hover:text-sky-400 flex items-center gap-1 cursor-pointer transition-colors"
+                              >
+                                <span>Sort A-Z / Z-A</span>
+                              </button>
+                            </div>
                           </div>
-                        </div>
+                        </Teleport>
                       </th>
                       <th class="py-2.5 px-3">
                         <div class="flex items-center gap-1 cursor-pointer hover:text-sky-600 dark:hover:text-sky-400" @click="toggleInvTxSort('partyName')">
@@ -1720,6 +1761,26 @@ const invTxSortKey = ref('date')
 const invTxSortOrder = ref('desc')
 const invTxTypeFilter = ref('ALL') // 'ALL' | 'SALE' | 'PURCHASE'
 const showInvTypeFilterDropdown = ref(false)
+const invTypeFilterBtnRef = ref(null)
+const invTypeFilterPos = ref({ top: 0, left: 0 })
+
+function toggleInvTypeFilterDropdown(event) {
+  if (showInvTypeFilterDropdown.value) {
+    showInvTypeFilterDropdown.value = false
+    return
+  }
+  const el = invTypeFilterBtnRef.value || event?.currentTarget
+  if (el && typeof el.getBoundingClientRect === 'function') {
+    const rect = el.getBoundingClientRect()
+    const dropdownWidth = 175
+    const maxLeft = Math.max(8, window.innerWidth - dropdownWidth - 8)
+    invTypeFilterPos.value = {
+      top: Math.round(rect.bottom + 6),
+      left: Math.round(Math.min(rect.left, maxLeft))
+    }
+  }
+  showInvTypeFilterDropdown.value = true
+}
 
 function toggleInvTxSort(key) {
   if (invTxSortKey.value === key) {
