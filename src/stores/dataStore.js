@@ -6368,9 +6368,9 @@ export const useDataStore = defineStore('data', () => {
   })
 
   async function addReconciliationEntry(entryData, user) {
-    const uName = user?.name || 'Tariq Mahmood (Ahmad Son Accounts)'
+    const uName = user?.name || 'Accountant'
     const uRole = (user?.role || 'accountant').toLowerCase()
-    const entryNo = `REC-35M-${String(reconciliationRecords.value.length + 1).padStart(3, '0')}`
+    const entryNo = `REC-${String(reconciliationRecords.value.length + 1).padStart(3, '0')}`
 
     const formAmt = Number(entryData.formAmount || 0)
     const prodVal = Number(entryData.productSoldValue || formAmt)
@@ -6383,15 +6383,15 @@ export const useDataStore = defineStore('data', () => {
       entryNo,
       date: entryData.date || new Date().toISOString().substring(0, 10),
       accountantName: uName,
-      containerNo: entryData.containerNo || 'SENDNB2606060',
-      companyName: entryData.companyName || 'Ahmad Son company',
+      containerNo: entryData.containerNo || '',
+      companyName: entryData.companyName || '',
       formAmount: formAmt,
       productSoldValue: prodVal,
       cogsCostValue: cogsVal,
       paymentInflowCollected: inflow,
       variance,
-      destinationCity: entryData.destinationCity || 'Lahore & Multan',
-      description: entryData.description || 'Daily sales form entry submitted for SuperAdmin 35M cross-check',
+      destinationCity: entryData.destinationCity || '',
+      description: entryData.description || '',
       status: 'Pending Audit',
       verifiedBy: null,
       verifiedDate: null,

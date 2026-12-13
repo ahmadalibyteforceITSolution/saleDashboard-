@@ -1090,15 +1090,12 @@ const selectedContainerModal = ref(null)
 // Add Container Form
 const newContainerForm = ref({
   containerNo: '',
-  companyName: 'Ahmad Son company',
-  codePrefix: 'AN-',
+  companyName: '',
+  codePrefix: '',
   arrivalDate: new Date().toISOString().substring(0, 10),
   destinationCity: 'Peshawar',
   items: [
-    { name: 'Infant Radiant Warmer', sku: 'AN-WRM-02', quantity: 30, costPrice: 120000, sellingPrice: 185000 },
-    { name: 'Surgical Shadowless OT Light', sku: 'AN-LGT-02', quantity: 40, costPrice: 85000, sellingPrice: 140000 },
-    { name: 'Electric ICU Patient Bed', sku: 'AN-BED-02', quantity: 20, costPrice: 220000, sellingPrice: 320000 },
-    { name: 'Hydraulic Doctor Stools', sku: 'AN-STL-02', quantity: 50, costPrice: 25000, sellingPrice: 42000 }
+    { name: '', sku: '', quantity: 1, costPrice: 0, sellingPrice: 0 }
   ]
 })
 
@@ -1188,15 +1185,15 @@ function flagProductForSuperAdmin(prod) {
   })
 }
 
-// 35M Daily Reconcile Form
+// Daily Reconcile Form
 const reconcileForm = ref({
-  containerNo: 'SENDNB2606060',
-  companyName: 'Ahmad Son company',
+  containerNo: '',
+  companyName: '',
   date: new Date().toISOString().substring(0, 10),
-  destinationCity: 'Lahore Hub',
-  formAmount: 4500000,
-  productSoldValue: 4500000,
-  description: 'Container SENDNB2606060 batch delivery to regional health complexes'
+  destinationCity: '',
+  formAmount: 0,
+  productSoldValue: 0,
+  description: ''
 })
 
 async function handleSaveReconcileEntry() {
