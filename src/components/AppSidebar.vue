@@ -94,7 +94,7 @@
       <div class="nav-group">
         <div
           class="nav-item flex items-center justify-between cursor-pointer"
-          :class="{ 'active': route.path === '/sales' && (!route.query.type || route.query.type === 'invoice') }"
+          :class="{ 'active': route.path === '/sales' }"
           @click="toggleSaleMenu"
         >
           <div class="flex items-center gap-3">
@@ -138,13 +138,77 @@
           <button
             type="button"
             class="nav-subitem flex items-center justify-between w-full gap-1 flex-nowrap whitespace-nowrap overflow-hidden"
-            @click="uiStore.openPaymentInModal(); uiStore.closeMobileSidebar()"
+            :class="{ 'subitem-active': route.path === '/sales' && route.query.type === 'return' }"
+            @click="router.push('/sales?type=return'); uiStore.closeMobileSidebar()"
           >
             <span class="flex items-center gap-1 min-w-0 flex-1 truncate whitespace-nowrap text-left">
-              <span class="truncate">Payment In</span>
+              <span class="truncate">Sale Returns & Cr.</span>
+            </span>
+            <Plus :size="13" class="opacity-70 hover:opacity-100 cursor-pointer text-amber-400 p-0.5 rounded hover:bg-amber-950/60 shrink-0 ml-1" @click.stop.prevent="uiStore.openSaleReturnModal()" title="Process Sale Return" />
+          </button>
+          <button
+            type="button"
+            class="nav-subitem flex items-center justify-between w-full gap-1 flex-nowrap whitespace-nowrap overflow-hidden"
+            :class="{ 'subitem-active': route.path === '/sales' && (route.query.type === 'paid_machines' || route.query.type === 'paid') }"
+            @click="router.push('/sales?type=paid_machines'); uiStore.closeMobileSidebar()"
+          >
+            <span class="truncate min-w-0 flex-1 text-left">Paid Machines</span>
+            <span v-if="badgePaidMachinesCount > 0" class="badge badge-success text-[9px] py-0 px-1 font-mono shrink-0">
+              {{ badgePaidMachinesCount }}
+            </span>
+          </button>
+          <button
+            type="button"
+            class="nav-subitem flex items-center justify-between w-full gap-1 flex-nowrap whitespace-nowrap overflow-hidden"
+            :class="{ 'subitem-active': route.path === '/sales' && (route.query.type === 'unpaid_machines' || route.query.type === 'unpaid' || route.query.type === 'product_wise') }"
+            @click="router.push('/sales?type=unpaid_machines'); uiStore.closeMobileSidebar()"
+          >
+            <span class="truncate min-w-0 flex-1 text-left">Unpaid Machines</span>
+            <span v-if="badgeUnpaidMachinesCount > 0" class="badge badge-warning text-[9px] py-0 px-1 font-mono shrink-0">
+              {{ badgeUnpaidMachinesCount }}
+            </span>
+          </button>
+          <button
+            type="button"
+            class="nav-subitem flex items-center justify-between w-full gap-1 flex-nowrap whitespace-nowrap overflow-hidden"
+            :class="{ 'subitem-active': route.path === '/sales' && (route.query.type === 'payment' || route.query.type === 'in') }"
+            @click="router.push('/sales?type=payment'); uiStore.closeMobileSidebar()"
+          >
+            <span class="flex items-center gap-1 min-w-0 flex-1 truncate whitespace-nowrap text-left">
+              <span class="truncate">Payment In & Out</span>
               <span class="badge badge-success text-[7.5px] py-0 px-1 font-mono shrink-0">Receipt</span>
             </span>
             <Plus :size="13" class="opacity-70 hover:opacity-100 cursor-pointer text-emerald-400 p-0.5 rounded hover:bg-emerald-950/60 shrink-0 ml-1" @click.stop.prevent="uiStore.openPaymentInModal()" title="Record Payment In" />
+          </button>
+          <button
+            type="button"
+            class="nav-subitem flex items-center justify-between w-full gap-1 flex-nowrap whitespace-nowrap overflow-hidden"
+            :class="{ 'subitem-active': route.path === '/sales' && route.query.type === 'reminders' }"
+            @click="router.push('/sales?type=reminders'); uiStore.closeMobileSidebar()"
+          >
+            <span class="truncate min-w-0 flex-1 text-left">30-Day Reminders</span>
+            <span v-if="badgeOverdueInvoicesCount > 0" class="badge badge-warning text-[9px] py-0 px-1 font-mono shrink-0">
+              {{ badgeOverdueInvoicesCount }}
+            </span>
+          </button>
+          <button
+            type="button"
+            class="nav-subitem flex items-center justify-between w-full gap-1 flex-nowrap whitespace-nowrap overflow-hidden"
+            :class="{ 'subitem-active': route.path === '/sales' && route.query.type === 'credit' }"
+            @click="router.push('/sales?type=credit'); uiStore.closeMobileSidebar()"
+          >
+            <span class="truncate min-w-0 flex-1 text-left">Credit Control & Locks</span>
+            <span v-if="badgeLockedCustomersCount > 0" class="badge badge-danger text-[9px] py-0 px-1 font-mono shrink-0">
+              {{ badgeLockedCustomersCount }}
+            </span>
+          </button>
+          <button
+            type="button"
+            class="nav-subitem flex items-center justify-between w-full gap-1 flex-nowrap whitespace-nowrap overflow-hidden"
+            :class="{ 'subitem-active': route.path === '/sales' && route.query.type === 'bl_closing' }"
+            @click="router.push('/sales?type=bl_closing'); uiStore.closeMobileSidebar()"
+          >
+            <span class="truncate min-w-0 flex-1 text-left">BL Closing (17-Col)</span>
           </button>
           <button
             type="button"
@@ -156,17 +220,6 @@
               <span class="badge badge-info text-[7.5px] py-0 px-1 font-mono shrink-0">Dispatch</span>
             </span>
             <Plus :size="13" class="opacity-70 hover:opacity-100 cursor-pointer text-teal-400 p-0.5 rounded hover:bg-teal-950/60 shrink-0 ml-1" @click.stop.prevent="uiStore.openDeliveryChallanModal()" title="Create Delivery Challan" />
-          </button>
-          <button
-            type="button"
-            class="nav-subitem flex items-center justify-between w-full gap-1 flex-nowrap whitespace-nowrap overflow-hidden"
-            :class="{ 'subitem-active': route.path === '/sales' && route.query.type === 'return' }"
-            @click="uiStore.openSaleReturnModal(); uiStore.closeMobileSidebar()"
-          >
-            <span class="flex items-center gap-1 min-w-0 flex-1 truncate whitespace-nowrap text-left">
-              <span class="truncate">Sale Returns & Cr.</span>
-            </span>
-            <Plus :size="13" class="opacity-70 hover:opacity-100 cursor-pointer text-amber-400 p-0.5 rounded hover:bg-amber-950/60 shrink-0 ml-1" @click.stop.prevent="uiStore.openSaleReturnModal()" title="Process Sale Return" />
           </button>
         </div>
       </div>
@@ -773,6 +826,26 @@ const badgeExpenseToursCount = computed(() => {
 
 const badgeSalesInvoicesCount = computed(() => {
   return (dataStore.salesInvoices || []).filter(s => matchesSidebarBranch(s.branch)).length
+})
+
+const badgePaidMachinesCount = computed(() => {
+  return (dataStore.productWisePayments || []).filter(
+    item => matchesSidebarBranch(item.branch) && item.paymentStatus === 'Paid'
+  ).length
+})
+
+const badgeUnpaidMachinesCount = computed(() => {
+  return (dataStore.productWisePayments || []).filter(
+    item => matchesSidebarBranch(item.branch) && item.paymentStatus !== 'Paid'
+  ).length
+})
+
+const badgeOverdueInvoicesCount = computed(() => {
+  return (dataStore.overdueInvoices || []).filter(inv => matchesSidebarBranch(inv.branch)).length
+})
+
+const badgeLockedCustomersCount = computed(() => {
+  return (dataStore.customers || []).filter(c => matchesSidebarBranch(c.branch) && c.creditLock).length
 })
 
 const badgePaymentReceiptsCount = computed(() => {
