@@ -8,6 +8,10 @@ export const ROLE_HIERARCHY = {
 
 export const MASTER_PASSWORDS = []
 
+export const SESSION_DURATION_MS = 24 * 60 * 60 * 1000 // 1 day (24 hours)
+const SESSION_STORAGE_KEY = 'nexis_active_session'
+const SESSION_EXPIRES_KEY = 'nexis_session_expires_at'
+
 export function getDefaultHomeForRole(role) {
   const r = (role || '').toLowerCase()
   if (r === 'superadmin') return '/superadmin'
@@ -129,29 +133,70 @@ export const useAuthStore = defineStore('auth', () => {
     }
   ])
 
-  // Restore active user session from browser storage if present
+  function clearStoredSession() {
+    try {
+      localStorage.removeItem(SESSION_STORAGE_KEY)
+      localStorage.removeItem(SESSION_EXPIRES_KEY)
+      localStorage.removeItem('nexis_user')
+      sessionStorage.removeItem(SESSION_STORAGE_KEY)
+      sessionStorage.removeItem(SESSION_EXPIRES_KEY)
+      sessionStorage.removeItem('nexis_balance_visible')
+    } catch (e) {}
+  }
+
+  // Restore active user session from browser storage if present and not expired (1-day TTL)
   let initialUser = null
   let initialAuth = false
+  let initialExpiresAt = null
   try {
-    const saved = localStorage.getItem('nexis_active_session') || sessionStorage.getItem('nexis_active_session')
+    const saved = localStorage.getItem(SESSION_STORAGE_KEY) || sessionStorage.getItem(SESSION_STORAGE_KEY)
+    const savedExpiryRaw = localStorage.getItem(SESSION_EXPIRES_KEY) || sessionStorage.getItem(SESSION_EXPIRES_KEY)
+    const savedExpiry = savedExpiryRaw ? Number(savedExpiryRaw) : 0
     if (saved) {
-      initialUser = JSON.parse(saved)
-      initialAuth = Boolean(initialUser && initialUser.email)
+      if (!savedExpiry || Number.isNaN(savedExpiry) || Date.now() >= savedExpiry) {
+        clearStoredSession()
+      } else {
+        const parsed = JSON.parse(saved)
+        if (parsed && parsed.email) {
+          initialUser = parsed
+          initialAuth = true
+          initialExpiresAt = savedExpiry
+        } else {
+          clearStoredSession()
+        }
+      }
     }
-  } catch (e) {}
+  } catch (e) {
+    clearStoredSession()
+  }
 
   // Pure Pinia Store State
   const user = ref(initialUser)
   const isAuthenticated = ref(initialAuth)
+  const sessionExpiresAt = ref(initialExpiresAt)
   const theme = ref(localStorage.getItem('nexis_theme') || 'light')
 
-  function saveSession(userData) {
+  function saveSession(userData, { preserveExpiry = false } = {}) {
     user.value = userData
     isAuthenticated.value = true
+    const expiresAt = (preserveExpiry && sessionExpiresAt.value && Date.now() < sessionExpiresAt.value)
+      ? sessionExpiresAt.value
+      : Date.now() + SESSION_DURATION_MS
+    sessionExpiresAt.value = expiresAt
     try {
-      localStorage.setItem('nexis_active_session', JSON.stringify(userData))
-      sessionStorage.setItem('nexis_active_session', JSON.stringify(userData))
+      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(userData))
+      localStorage.setItem(SESSION_EXPIRES_KEY, String(expiresAt))
+      sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(userData))
+      sessionStorage.setItem(SESSION_EXPIRES_KEY, String(expiresAt))
     } catch (e) {}
+  }
+
+  function isSessionExpired() {
+    if (!isAuthenticated.value) return false
+    const storedExpiryRaw = localStorage.getItem(SESSION_EXPIRES_KEY) || sessionStorage.getItem(SESSION_EXPIRES_KEY)
+    const effectiveExpiry = sessionExpiresAt.value || (storedExpiryRaw ? Number(storedExpiryRaw) : 0)
+    if (!effectiveExpiry || Number.isNaN(effectiveExpiry)) return true
+    return Date.now() >= effectiveExpiry
   }
 
   // Hierarchy Levels:
@@ -418,7 +463,7 @@ export const useAuthStore = defineStore('auth', () => {
       if (res.ok) {
         const data = await res.json()
         if (data.user) {
-          saveSession(data.user)
+          saveSession(data.user, { preserveExpiry: true })
 
           const demoIdx = demoUsers.value.findIndex(u => u.email.toLowerCase() === data.user.email.toLowerCase())
           if (demoIdx !== -1) {
@@ -441,7 +486,7 @@ export const useAuthStore = defineStore('auth', () => {
         title: profileData.title || user.value?.title,
         avatar: profileData.avatar || user.value?.avatar
       }
-      saveSession(updated)
+      saveSession(updated, { preserveExpiry: true })
 
       const demoIdx = demoUsers.value.findIndex(u => u.email.toLowerCase() === user.value.email.toLowerCase())
       if (demoIdx !== -1) {
@@ -469,12 +514,8 @@ export const useAuthStore = defineStore('auth', () => {
 
     user.value = null
     isAuthenticated.value = false
-    try {
-      localStorage.removeItem('nexis_active_session')
-      localStorage.removeItem('nexis_user')
-      sessionStorage.removeItem('nexis_active_session')
-      sessionStorage.removeItem('nexis_balance_visible')
-    } catch (e) {}
+    sessionExpiresAt.value = null
+    clearStoredSession()
   }
 
   function toggleTheme() {
@@ -491,6 +532,8 @@ export const useAuthStore = defineStore('auth', () => {
     user,
     demoUsers,
     isAuthenticated,
+    sessionExpiresAt,
+    isSessionExpired,
     theme,
     roleLevel,
     userBranch,

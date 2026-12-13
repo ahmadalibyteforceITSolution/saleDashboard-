@@ -50,8 +50,18 @@ const router = createRouter({
   routes
 })
 
-router.beforeEach((to, from, next) => {
+router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore()
+
+  // 0. Automatically expire and log out sessions older than 1 day (24 hours)
+  if (authStore.isAuthenticated && authStore.isSessionExpired()) {
+    await authStore.logout()
+    try {
+      const uiStore = useUiStore()
+      uiStore.showToast('Your 1-day session has expired. Please sign in again.', 'warning')
+    } catch (e) {}
+    return next('/login')
+  }
 
   // 1. Unauthenticated users cannot view protected routes
   if (!to.meta.public && !authStore.isAuthenticated) {

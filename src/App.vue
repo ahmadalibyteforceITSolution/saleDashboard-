@@ -43,8 +43,9 @@
 </template>
 
 <script setup>
-import { computed, watchEffect } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, watchEffect, onMounted, onBeforeUnmount } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/authStore'
 import { useDataStore } from '@/stores/dataStore'
 import { useUiStore } from '@/stores/uiStore'
 import { setDynamicTitle, setDynamicFavicon } from '@/utils/dynamicTitleManager'
@@ -58,10 +59,67 @@ import GlobalApiLoader from '@/components/GlobalApiLoader.vue'
 import ShortcutsSidebar from '@/components/ShortcutsSidebar.vue'
 
 const route = useRoute()
+const router = useRouter()
+const authStore = useAuthStore()
 const dataStore = useDataStore()
 const uiStore = useUiStore()
 
 const isLoginPage = computed(() => route.name === 'Login')
+
+let sessionCheckInterval = null
+let isHandlingExpiry = false
+
+async function enforceSessionExpiry() {
+  if (isHandlingExpiry) return
+  if (authStore.isAuthenticated && authStore.isSessionExpired()) {
+    isHandlingExpiry = true
+    try {
+      await authStore.logout()
+      uiStore.showToast('Your 1-day session has expired. Please sign in again.', 'warning')
+      if (route.path !== '/login') {
+        await router.replace('/login')
+      }
+    } finally {
+      isHandlingExpiry = false
+    }
+  }
+}
+
+function handleVisibilityOrFocus() {
+  if (document.visibilityState !== 'hidden') {
+    enforceSessionExpiry()
+  }
+}
+
+function handleStorageSync(e) {
+  if (e.key === 'nexis_active_session' && !e.newValue && authStore.isAuthenticated) {
+    authStore.logout().then(() => {
+      if (route.path !== '/login') {
+        router.replace('/login')
+      }
+    })
+  } else if (e.key === 'nexis_session_expires_at') {
+    enforceSessionExpiry()
+  }
+}
+
+onMounted(() => {
+  enforceSessionExpiry()
+  sessionCheckInterval = window.setInterval(enforceSessionExpiry, 60 * 1000)
+  window.addEventListener('focus', handleVisibilityOrFocus)
+  document.addEventListener('visibilitychange', handleVisibilityOrFocus)
+  window.addEventListener('storage', handleStorageSync)
+})
+
+onBeforeUnmount(() => {
+  if (sessionCheckInterval) {
+    window.clearInterval(sessionCheckInterval)
+    sessionCheckInterval = null
+  }
+  window.removeEventListener('focus', handleVisibilityOrFocus)
+  document.removeEventListener('visibilitychange', handleVisibilityOrFocus)
+  window.removeEventListener('storage', handleStorageSync)
+})
 
 watchEffect(() => {
   const pageTitle = route.meta?.title || route.name || 'Executive Dashboard'
