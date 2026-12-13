@@ -308,15 +308,41 @@
                           </div>
                         </div>
                       </td>
+                      <!-- SERIAL NUM & MACHINE CODE Column (Matching Sale & Purchase Modals) -->
                       <td class="py-2.5 px-3 text-center">
                         <div class="space-y-1">
                           <span class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold uppercase block">Serial Numbers</span>
-                          <input
-                            v-model="row.serials"
-                            type="text"
-                            placeholder="MC-101 | SN-1001"
-                            class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 focus:border-teal-500 focus:outline-none text-xs font-mono font-bold text-slate-900 dark:text-white placeholder:text-slate-400 min-h-[38px] text-center"
-                          />
+                          <button
+                            type="button"
+                            @click="openDcSerialModal(idx)"
+                            class="px-2 py-1.5 rounded-lg border flex items-center justify-center gap-1 font-mono text-xs font-bold transition-all w-full cursor-pointer min-h-[38px]"
+                            :class="[
+                              (row.serials || []).length >= (row.qty || 1) && (row.qty || 1) > 0
+                                ? 'bg-emerald-100 dark:bg-emerald-950/80 border-emerald-300 dark:border-emerald-500/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200 dark:hover:bg-emerald-900'
+                                : 'bg-slate-50 dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-teal-700 dark:text-teal-400 hover:border-teal-500 hover:text-teal-600'
+                            ]"
+                          >
+                            <span class="flex items-center gap-0.5 text-[10px] tracking-tighter opacity-80">
+                              <span>1</span><span>2</span><span>3</span><span class="font-sans">≡</span>
+                            </span>
+                            <span>{{ (row.serials || []).length }} / {{ row.qty || 1 }} Serials</span>
+                          </button>
+
+                          <!-- In-Row Preview (Max 2 units) -->
+                          <div v-if="row.serials && row.serials.length > 0" class="flex flex-col gap-1 items-center max-w-[220px] mx-auto pt-0.5">
+                            <div
+                              v-for="(s, sIdx) in row.serials.slice(0, 2)"
+                              :key="sIdx"
+                              :title="`Machine Code: ${s.machineCode || '-'} | Serial No: ${s.serialCode}`"
+                              class="w-full text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/70 text-slate-700 dark:text-slate-300 flex items-center justify-between gap-1 shadow-2xs truncate"
+                            >
+                              <span class="text-purple-600 dark:text-purple-400 font-bold truncate">MC: {{ s.machineCode || '-' }}</span>
+                              <span class="text-teal-600 dark:text-teal-400 font-bold truncate">SN: {{ s.serialCode }}</span>
+                            </div>
+                            <span v-if="row.serials.length > 2" class="text-[9px] font-mono text-slate-500 dark:text-slate-400 font-bold">
+                              +{{ row.serials.length - 2 }} more units
+                            </span>
+                          </div>
                         </div>
                       </td>
                       <td class="py-2.5 px-2 text-center">
@@ -441,6 +467,128 @@
             </div>
           </div>
         </form>
+      </div>
+
+      <!-- Dedicated Delivery Challan Item Serial Identification Modal (Matching Sale & Purchase) -->
+      <div v-if="showDcSerialModal" class="modal-backdrop z-[999999] flex items-center justify-center p-3" @click.self="closeDcSerialModal">
+        <div class="w-full rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden flex flex-col max-h-[88vh] bg-white dark:bg-[#0f172a] text-slate-800 dark:text-slate-100" style="width: 92% !important; max-width: 540px !important;">
+          <div class="px-6 py-4 bg-slate-50 dark:bg-[#090d16] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+            <div>
+              <h3 class="text-base font-black text-slate-900 dark:text-white leading-tight">Delivery Challan Item - SERIAL NUM</h3>
+              <p class="text-xs text-teal-600 dark:text-teal-400 font-bold mt-0.5 uppercase tracking-wide truncate max-w-xs">
+                {{ activeDcSerialRow?.itemDescription || 'Medical Equipment' }}
+              </p>
+            </div>
+            <button type="button" @click="closeDcSerialModal" class="text-slate-400 hover:text-slate-600 dark:hover:text-white text-lg font-bold cursor-pointer">✕</button>
+          </div>
+
+          <div class="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4 text-xs bg-white dark:bg-[#0f172a] custom-scrollbar">
+            <!-- 1. Enter Unit Identification -->
+            <div class="p-3 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+              <div class="flex items-center justify-between font-bold text-slate-700 dark:text-slate-300">
+                <span class="flex items-center gap-1.5">
+                  <span>Enter Unit Identification</span>
+                  <span class="text-[10px] text-teal-600 dark:text-teal-400 font-mono font-normal">(Machine Code &amp; Serial #)</span>
+                </span>
+                <span class="font-mono text-emerald-600 dark:text-emerald-300 font-black">
+                  {{ (activeDcSerialRow?.serials || []).length }}/{{ activeDcSerialRow?.qty || 1 }} Entered
+                </span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                <div class="sm:col-span-5">
+                  <div class="flex items-center justify-between mb-0.5">
+                    <label class="text-[10px] text-slate-600 dark:text-slate-400 font-bold">Machine Code</label>
+                    <span class="text-[9px] text-teal-600 dark:text-teal-400 font-mono font-bold">Optional</span>
+                  </div>
+                  <input
+                    v-model="dcNewMachineCode"
+                    type="text"
+                    placeholder="Enter machine code..."
+                    @keyup.enter="commitDcSerial"
+                    class="w-full rounded-lg px-3 py-2 bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white font-mono font-bold text-xs border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-teal-500"
+                  />
+                </div>
+                <div class="sm:col-span-7">
+                  <label class="text-[10px] text-slate-600 dark:text-slate-400 font-bold block mb-0.5">Serial Number</label>
+                  <div class="flex items-center gap-1.5">
+                    <input
+                      v-model="dcNewSerialCode"
+                      type="text"
+                      placeholder="Enter / Scan Serial #"
+                      @keyup.enter="commitDcSerial"
+                      class="flex-1 rounded-lg px-3 py-2 bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white font-mono font-bold text-xs border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-teal-500"
+                    />
+                    <button
+                      type="button"
+                      @click="commitDcSerial"
+                      class="w-9 h-8 bg-teal-600 hover:bg-teal-500 text-white rounded-lg flex items-center justify-center font-bold shadow-md cursor-pointer shrink-0"
+                      title="Add Unit"
+                    >
+                      <Check :size="16" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Available In-Stock Serials (Click to Select) -->
+            <div v-if="availableSerialsForActiveDcRow.length > 0" class="p-3 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+              <div class="flex items-center justify-between text-[11px] font-bold">
+                <span class="text-slate-700 dark:text-slate-300">Available Serials in {{ dcForm.branch || authStore.userBranch || 'Stock' }} (Click to Select)</span>
+                <span class="text-[10px] font-mono text-teal-600 dark:text-teal-400">{{ availableSerialsForActiveDcRow.length }} units</span>
+              </div>
+              <div class="max-h-48 overflow-y-auto space-y-1.5 pr-1 custom-scrollbar">
+                <div
+                  v-for="unit in availableSerialsForActiveDcRow"
+                  :key="unit.serialCode"
+                  @click="toggleDcSerialUnit(unit)"
+                  class="flex items-center justify-between p-2 rounded-lg border cursor-pointer transition-colors"
+                  :class="isDcSerialSelected(unit) ? 'bg-teal-50 dark:bg-teal-950/60 border-teal-500 text-teal-800 dark:text-teal-200 font-bold' : 'bg-white dark:bg-[#1e293b] border-slate-200 dark:border-slate-800 hover:border-slate-400 text-slate-700 dark:text-slate-300'"
+                >
+                  <div class="flex items-center gap-2 min-w-0">
+                    <input type="checkbox" :checked="isDcSerialSelected(unit)" class="rounded text-teal-600 pointer-events-none shrink-0" />
+                    <span class="font-mono font-bold truncate">SN: {{ unit.serialCode }}</span>
+                    <span class="font-mono text-purple-600 dark:text-purple-400 truncate" v-if="unit.machineCode">MC: {{ unit.machineCode }}</span>
+                  </div>
+                  <span class="text-[10px] font-bold shrink-0 ml-2" :class="isDcSerialSelected(unit) ? 'text-teal-600 dark:text-teal-400' : 'text-slate-400'">
+                    {{ isDcSerialSelected(unit) ? 'Selected' : '+ Select' }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. Assigned Units for Dispatch -->
+            <div class="space-y-1.5">
+              <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center justify-between">
+                <span>Assigned Units for Dispatch</span>
+                <span class="font-mono text-emerald-600 dark:text-emerald-400 font-bold">{{ (activeDcSerialRow?.serials || []).length }} assigned</span>
+              </div>
+              <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1 custom-scrollbar">
+                <div
+                  v-for="(s, sIdx) in (activeDcSerialRow?.serials || [])"
+                  :key="sIdx"
+                  class="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1e293b]"
+                >
+                  <div class="flex items-center gap-3 min-w-0">
+                    <span class="w-5 h-5 rounded-full bg-teal-100 dark:bg-teal-950 text-teal-700 dark:text-teal-300 text-[10px] font-mono font-bold flex items-center justify-center shrink-0">{{ sIdx + 1 }}</span>
+                    <span class="font-mono font-bold text-slate-900 dark:text-white truncate">SN: {{ s.serialCode }}</span>
+                    <span class="font-mono text-purple-600 dark:text-purple-400 truncate" v-if="s.machineCode">MC: {{ s.machineCode }}</span>
+                  </div>
+                  <button type="button" @click="removeDcSerial(sIdx)" class="text-slate-400 hover:text-rose-500 p-1 cursor-pointer shrink-0">✕</button>
+                </div>
+                <div v-if="!activeDcSerialRow?.serials || activeDcSerialRow.serials.length === 0" class="p-3 text-center text-slate-400 italic">
+                  No serial numbers assigned yet. Enter above or select from available stock.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="px-6 py-3.5 bg-slate-50 dark:bg-[#090d16] border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0">
+            <button type="button" @click="closeDcSerialModal" class="btn btn-secondary text-xs px-4 py-2 cursor-pointer">Close</button>
+            <button type="button" @click="closeDcSerialModal" class="btn bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs px-5 py-2 rounded-lg cursor-pointer">Save</button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -2209,13 +2357,157 @@ function createBlankDcRow() {
     productObj: null,
     supplierName: '',
     itemDescription: '',
-    serials: '',
+    serials: [],
+    availableSerialsList: [],
     qty: 1,
     vehicleNo: ''
   }
 }
 
 const dcRows = ref([createBlankDcRow()])
+
+const showDcSerialModal = ref(false)
+const activeDcSerialRowIndex = ref(0)
+const dcNewMachineCode = ref('')
+const dcNewSerialCode = ref('')
+
+const activeDcSerialRow = computed(() => dcRows.value[activeDcSerialRowIndex.value] || null)
+
+function normalizeDcSerialEntry(s) {
+  if (!s) return null
+  if (typeof s === 'string') {
+    const trimmed = s.trim()
+    if (!trimmed) return null
+    if (trimmed.includes('|')) {
+      const parts = trimmed.split('|').map(x => x.trim())
+      return { machineCode: parts[0] || '', serialCode: parts[1] || parts[0] }
+    }
+    return { serialCode: trimmed, machineCode: '' }
+  }
+  if (typeof s === 'object') {
+    const code = String(s.serialCode || s.code || s.serialNumber || '').trim()
+    const mCode = String(s.machineCode || '').trim()
+    if (!code && !mCode) return null
+    return { serialCode: code || mCode, machineCode: mCode }
+  }
+  return null
+}
+
+function formatDcRowSerialsText(row) {
+  if (!row) return ''
+  if (typeof row.serials === 'string') return row.serials
+  if (!Array.isArray(row.serials) || row.serials.length === 0) return ''
+  return row.serials.map(s => {
+    const obj = normalizeDcSerialEntry(s)
+    if (!obj) return ''
+    return obj.machineCode && obj.machineCode !== obj.serialCode
+      ? `${obj.machineCode} | ${obj.serialCode}`
+      : obj.serialCode
+  }).filter(Boolean).join(', ')
+}
+
+const availableSerialsForActiveDcRow = computed(() => {
+  const row = activeDcSerialRow.value
+  if (!row) return []
+  const map = new Map()
+  const addUnit = (u) => {
+    const norm = normalizeDcSerialEntry(u)
+    if (!norm || !norm.serialCode) return
+    const key = norm.serialCode.toLowerCase()
+    if (!map.has(key)) {
+      map.set(key, norm)
+    } else if (norm.machineCode && !map.get(key).machineCode) {
+      map.set(key, norm)
+    }
+  }
+  ;(row.availableSerialsList || []).forEach(addUnit)
+  const prod = row.productObj
+  const branch = dcForm.value.branch || authStore.userBranch || ''
+  ;(dataStore.serials || []).forEach(s => {
+    if (!s || s.status === 'Sold') return
+    const matchesProd =
+      (row.productId && s.productId === row.productId) ||
+      (prod?.sku && s.sku && String(s.sku).toLowerCase() === String(prod.sku).toLowerCase()) ||
+      (row.itemDescription && s.productName && String(s.productName).toLowerCase() === String(row.itemDescription).toLowerCase())
+    if (!matchesProd) return
+    if (branch && branch !== 'All' && !dataStore.matchesBranch(s.allocationCity || s.branch, branch)) return
+    addUnit(s)
+  })
+  return Array.from(map.values())
+})
+
+function openDcSerialModal(idx) {
+  activeDcSerialRowIndex.value = idx
+  const row = dcRows.value[idx]
+  if (row && !Array.isArray(row.serials)) {
+    const parsed = typeof row.serials === 'string' && row.serials.trim()
+      ? row.serials.split(',').map(normalizeDcSerialEntry).filter(Boolean)
+      : []
+    row.serials = parsed
+  }
+  dcNewMachineCode.value = ''
+  dcNewSerialCode.value = ''
+  showDcSerialModal.value = true
+}
+
+function closeDcSerialModal() {
+  showDcSerialModal.value = false
+}
+
+function commitDcSerial() {
+  const code = dcNewSerialCode.value.trim()
+  const m = dcNewMachineCode.value.trim()
+  if (!code && !m) return
+  if (!activeDcSerialRow.value) return
+  if (!Array.isArray(activeDcSerialRow.value.serials)) activeDcSerialRow.value.serials = []
+  const finalCode = code || m
+  const exists = activeDcSerialRow.value.serials.some(
+    s => String(s.serialCode || '').toLowerCase() === finalCode.toLowerCase()
+  )
+  if (!exists) {
+    activeDcSerialRow.value.serials.push({
+      serialCode: finalCode,
+      machineCode: m || ''
+    })
+  }
+  if (activeDcSerialRow.value.serials.length > (Number(activeDcSerialRow.value.qty) || 0)) {
+    activeDcSerialRow.value.qty = activeDcSerialRow.value.serials.length
+  }
+  dcNewSerialCode.value = ''
+  dcNewMachineCode.value = ''
+}
+
+function removeDcSerial(sIdx) {
+  if (activeDcSerialRow.value && Array.isArray(activeDcSerialRow.value.serials)) {
+    activeDcSerialRow.value.serials.splice(sIdx, 1)
+  }
+}
+
+function isDcSerialSelected(unit) {
+  if (!activeDcSerialRow.value || !Array.isArray(activeDcSerialRow.value.serials)) return false
+  return activeDcSerialRow.value.serials.some(
+    s => String(s.serialCode || '').toLowerCase() === String(unit.serialCode || '').toLowerCase()
+  )
+}
+
+function toggleDcSerialUnit(unit) {
+  if (!activeDcSerialRow.value) return
+  if (!Array.isArray(activeDcSerialRow.value.serials)) activeDcSerialRow.value.serials = []
+  const idx = activeDcSerialRow.value.serials.findIndex(
+    s => String(s.serialCode || '').toLowerCase() === String(unit.serialCode || '').toLowerCase()
+  )
+  if (idx !== -1) {
+    activeDcSerialRow.value.serials.splice(idx, 1)
+  } else {
+    activeDcSerialRow.value.serials.push({
+      serialCode: unit.serialCode,
+      machineCode: unit.machineCode || ''
+    })
+    if (activeDcSerialRow.value.serials.length > (Number(activeDcSerialRow.value.qty) || 0)) {
+      activeDcSerialRow.value.qty = activeDcSerialRow.value.serials.length
+    }
+  }
+}
 
 const allDcSuppliers = computed(() => {
   const map = new Map()
@@ -2265,7 +2557,8 @@ function clearDcProductRow(row, idx) {
   row.productObj = null
   row.itemDescription = ''
   row.supplierName = ''
-  row.serials = ''
+  row.serials = []
+  row.availableSerialsList = []
   row.qty = 1
   row.vehicleNo = ''
   activeDcComboboxIndex.value = null
@@ -2367,11 +2660,10 @@ function onSelectDcProductItem(row, p) {
   const availSerials = (dataStore.serials || []).filter(s =>
     (s.productId === p.id || (s.sku && p.sku && s.sku === p.sku)) && s.status !== 'Sold'
   )
-  if (availSerials.length > 0 && !row.serials) {
-    row.serials = availSerials.slice(0, 1).map(s => {
-      const code = s.serialCode || s.code || ''
-      return s.machineCode ? `${s.machineCode} | ${code}` : code
-    }).join(', ')
+  row.availableSerialsList = availSerials.map(normalizeDcSerialEntry).filter(Boolean)
+  if (!Array.isArray(row.serials)) row.serials = []
+  if (row.availableSerialsList.length > 0 && row.serials.length === 0) {
+    row.serials = row.availableSerialsList.slice(0, 1).map(u => ({ ...u }))
   }
 }
 
@@ -2415,25 +2707,16 @@ function applyBlDataToDcModal(bl, forcePopulateRows = false) {
       const pName = prod?.name || it.name || it.productName || ''
       if (!pName) return
       const prodWithStock = prod ? { ...prod, stockQty: dataStore.getProductBranchStock(prod, branch) } : null
-      const serialStrings = []
-      const sArr = it.serials || it.serialNumbers || []
-      sArr.forEach(s => {
-        if (!s) return
-        if (typeof s === 'string') serialStrings.push(s)
-        else if (typeof s === 'object') {
-          const code = s.serialCode || s.code || s.serialNumber || ''
-          const mCode = s.machineCode || ''
-          if (code) serialStrings.push(mCode ? `${mCode} | ${code}` : code)
-        }
-      })
+      const serialObjs = (it.serials || it.serialNumbers || []).map(normalizeDcSerialEntry).filter(Boolean)
       resolvedRows.push({
         id: `dc_row_bl_${Date.now()}_${idx}`,
         productId: prod?.id || it.productId || '',
         productObj: prodWithStock,
         supplierName: (it.supplierName || suppName || '').trim(),
         itemDescription: pName,
-        serials: serialStrings.join(', '),
-        qty: Number(it.qty || it.quantity || 1),
+        serials: serialObjs,
+        availableSerialsList: serialObjs.map(u => ({ ...u })),
+        qty: Number(it.qty || it.quantity || serialObjs.length || 1),
         vehicleNo: ''
       })
     })
@@ -2601,22 +2884,12 @@ function onDcCustomerChange() {
       dcRows.value = saleItems.map((it, idx) => {
         const prod = (dataStore.products || []).find(p => p.id === it.productId || p.sku === it.sku || p.name === it.productName)
         const prodWithStock = prod ? { ...prod, stockQty: dataStore.getProductBranchStock(prod, branch) } : null
-        const serialStrings = []
-        const sArr = it.serials || it.serialNumbers || []
-        sArr.forEach(s => {
-          if (!s) return
-          if (typeof s === 'string') {
-            serialStrings.push(s)
-          } else if (typeof s === 'object') {
-            const code = s.serialCode || s.code || s.serialNumber || ''
-            const mCode = s.machineCode || ''
-            if (code) serialStrings.push(mCode ? `${mCode} | ${code}` : code)
-          }
-        })
-        if (serialStrings.length === 0 && prod) {
+        const serialObjs = (it.serials || it.serialNumbers || []).map(normalizeDcSerialEntry).filter(Boolean)
+        if (serialObjs.length === 0 && prod) {
           const matchedSerials = (dataStore.serials || []).filter(s => (s.productId === prod.id || s.sku === prod.sku))
           matchedSerials.slice(0, Number(it.qty || 1)).forEach(s => {
-            serialStrings.push(s.machineCode ? `${s.machineCode} | ${s.serialCode}` : s.serialCode)
+            const norm = normalizeDcSerialEntry(s)
+            if (norm) serialObjs.push(norm)
           })
         }
         return {
@@ -2625,15 +2898,16 @@ function onDcCustomerChange() {
           productObj: prodWithStock,
           supplierName: (it.supplierName || dcForm.value.supplierName || '').trim(),
           itemDescription: it.productName || it.name || it.description || (prod ? prod.name : ''),
-          serials: serialStrings.join(', '),
-          qty: Number(it.qty || it.quantity || 1),
+          serials: serialObjs,
+          availableSerialsList: serialObjs.map(u => ({ ...u })),
+          qty: Number(it.qty || it.quantity || serialObjs.length || 1),
           vehicleNo: lastSale.vehicleNo || it.vehicleNo || dcForm.value.vehicleNo || ''
         }
       })
 
       const firstRow = dcRows.value[0]
       dcForm.value.itemDescription = firstRow.itemDescription
-      dcForm.value.serials = firstRow.serials
+      dcForm.value.serials = formatDcRowSerialsText(firstRow)
       dcForm.value.qty = firstRow.qty
       if (firstRow.vehicleNo) dcForm.value.vehicleNo = firstRow.vehicleNo
     }
@@ -2669,7 +2943,7 @@ function handlePrintDeliveryChallan() {
     <tr>
       <td style="text-align: center;">${idx + 1}</td>
       <td><strong>${row.itemDescription || 'Equipment'}</strong></td>
-      <td><code>${row.serials || 'N/A'}</code></td>
+      <td><code>${formatDcRowSerialsText(row) || 'N/A'}</code></td>
       <td style="text-align: center; font-weight: bold;">${row.qty || 1}</td>
       <td>${row.vehicleNo || dcForm.value.vehicleNo || 'Self Dispatch'}</td>
     </tr>
