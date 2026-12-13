@@ -2000,7 +2000,7 @@
                   :key="(p.partCode || '') + '_' + (p.partName || '')"
                   :value="p.partName"
                 >
-                  [{{ p.badgeType }}] {{ p.partCode }} • {{ p.partName }} • {{ p.availableStock }} in Stock ({{ p.locationRack }})
+                  [{{ p.badgeType }}] {{ getPartDisplayCode(p) ? getPartDisplayCode(p) + ' • ' : '' }}{{ p.partName }} • {{ p.availableStock }} in Stock ({{ p.locationRack }})
                 </option>
               </datalist>
 
@@ -2114,8 +2114,8 @@
                               </div>
                               <div class="flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400 mt-1">
                                 <div class="flex items-center gap-1.5 min-w-0">
-                                  <span class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1 py-0.2 rounded border border-teal-200 dark:border-teal-800/40 shrink-0">
-                                    {{ item.partCode }}
+                                  <span v-if="getPartDisplayCode(item)" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1 py-0.2 rounded border border-teal-200 dark:border-teal-800/40 shrink-0">
+                                    {{ getPartDisplayCode(item) }}
                                   </span>
                                   <span class="text-slate-400 font-mono truncate">{{ item.itemCategory || item.category || 'General' }}</span>
                                 </div>
@@ -2127,9 +2127,9 @@
                             </div>
                           </div>
 
-                          <div v-if="p.partCode || p.brand || p.model" class="mt-1 flex items-center gap-1.5 flex-wrap text-[10px]">
-                            <span v-if="p.partCode" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">
-                              {{ p.partCode }}
+                          <div v-if="getPartDisplayCode(p) || p.badgeType || p.brand || p.model" class="mt-1 flex items-center gap-1.5 flex-wrap text-[10px]">
+                            <span v-if="getPartDisplayCode(p)" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">
+                              {{ getPartDisplayCode(p) }}
                             </span>
                             <span v-if="p.badgeType" :class="['font-mono text-[9px] px-1 py-0.2 rounded font-bold', p.badgeType === 'Part' ? 'bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300' : 'bg-sky-100 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300']">
                               {{ p.badgeType }}
@@ -2991,7 +2991,7 @@
                       :key="(p.partCode || '') + '_' + (p.partName || '')"
                       :value="p.partName"
                     >
-                      [{{ p.badgeType }}] {{ p.partCode }} • {{ p.partName }} • {{ p.availableStock }} in Stock ({{ p.locationRack }})
+                      [{{ p.badgeType }}] {{ getPartDisplayCode(p) ? getPartDisplayCode(p) + ' • ' : '' }}{{ p.partName }} • {{ p.availableStock }} in Stock ({{ p.locationRack }})
                     </option>
                   </datalist>
                 </div>
@@ -3008,9 +3008,9 @@
                     placeholder="e.g. High Voltage Power Board"
                     class="form-input text-xs font-bold w-full"
                   />
-                  <div v-if="issuePartForm.partCode || issuePartForm.purchasePrice" class="mt-1 flex items-center gap-2 text-[10px]">
-                    <span v-if="issuePartForm.partCode" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.5 rounded border border-teal-200 dark:border-teal-800/40">
-                      Code: {{ issuePartForm.partCode }}
+                  <div v-if="getPartDisplayCode(issuePartForm) || issuePartForm.purchasePrice" class="mt-1 flex items-center gap-2 text-[10px]">
+                    <span v-if="getPartDisplayCode(issuePartForm)" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.5 rounded border border-teal-200 dark:border-teal-800/40">
+                      Code: {{ getPartDisplayCode(issuePartForm) }}
                     </span>
                     <span v-if="issuePartForm.purchasePrice" class="text-slate-500 dark:text-slate-400 font-mono">
                       Buy Cost: PKR {{ issuePartForm.purchasePrice.toLocaleString() }}
@@ -3162,8 +3162,8 @@
                         class="form-input text-xs font-bold w-full"
                       />
                       <div class="flex items-center gap-1.5 flex-wrap text-[10px] mt-1">
-                        <span v-if="p.partCode" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">
-                          {{ p.partCode }}
+                        <span v-if="getPartDisplayCode(p)" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">
+                          {{ getPartDisplayCode(p) }}
                         </span>
                         <span v-if="p.brand || p.model" class="text-slate-400 font-mono">
                           {{ p.brand }} {{ p.model }}
@@ -4608,8 +4608,8 @@
                               </div>
                               <div class="flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400 mt-1">
                                 <div class="flex items-center gap-1.5 min-w-0">
-                                  <span class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1 py-0.2 rounded border border-teal-200 dark:border-teal-800/40 shrink-0">
-                                    {{ item.partCode }}
+                                  <span v-if="getPartDisplayCode(item)" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1 py-0.2 rounded border border-teal-200 dark:border-teal-800/40 shrink-0">
+                                    {{ getPartDisplayCode(item) }}
                                   </span>
                                   <span class="text-slate-400 font-mono truncate">{{ item.itemCategory || item.category || 'General' }}</span>
                                 </div>
@@ -4621,9 +4621,9 @@
                             </div>
                           </div>
 
-                          <div v-if="row.partCode || row.brand || row.model" class="flex items-center gap-1.5 flex-wrap text-[10px] mt-1">
-                            <span v-if="row.partCode" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">
-                              {{ row.partCode }}
+                          <div v-if="getPartDisplayCode(row) || row.badgeType || row.brand || row.model" class="flex items-center gap-1.5 flex-wrap text-[10px] mt-1">
+                            <span v-if="getPartDisplayCode(row)" class="font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">
+                              {{ getPartDisplayCode(row) }}
                             </span>
                             <span v-if="row.badgeType" :class="['font-mono text-[9px] px-1 py-0.2 rounded font-bold', row.badgeType === 'Part' ? 'bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300' : 'bg-sky-100 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300']">
                               {{ row.badgeType }}
@@ -5197,7 +5197,7 @@
                         <div class="min-w-0">
                           <div class="font-bold text-slate-900 dark:text-white text-xs truncate">{{ item.partName }}</div>
                           <div class="flex items-center gap-1.5 text-[10px] text-slate-400 font-mono mt-0.5 flex-wrap">
-                            <span class="text-teal-600 dark:text-teal-400 font-bold bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">[{{ item.partCode }}]</span>
+                            <span v-if="getPartDisplayCode(item)" class="text-teal-600 dark:text-teal-400 font-bold bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.2 rounded border border-teal-200 dark:border-teal-800/40">[{{ getPartDisplayCode(item) }}]</span>
                             <span v-if="item.brand" class="truncate">{{ item.brand }} {{ item.model }}</span>
                             <span v-if="item.supplier || item.supplierName" class="text-amber-600 dark:text-amber-400 truncate">• {{ item.supplier || item.supplierName }}</span>
                           </div>
@@ -5527,6 +5527,7 @@ import { useDataStore } from '@/stores/dataStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useUiStore } from '@/stores/uiStore'
 import { exportPrint, exportXLSX } from '@/utils/reportExporter'
+import { getCustomCode, getCustomItemCode } from '@/utils/itemDisplay'
 import PaginationBar from '@/components/ui/PaginationBar.vue'
 
 import {
@@ -6030,6 +6031,14 @@ function addJobSparePartLine() {
   })
 }
 
+function getPartDisplayCode(item) {
+  if (!item) return ''
+  const name = item.partName || item.name || ''
+  const customItem = getCustomItemCode(item, name)
+  if (customItem) return customItem
+  return getCustomCode(item.partCode, name)
+}
+
 // Unified Spare Parts & Inventory Items Catalog: strictly branch-scoped and only in-stock (> 0)
 const allUnifiedPartsAndItems = computed(() => {
   const branch = dataStore.currentActiveBranch || authStore.userBranch || 'All'
@@ -6056,9 +6065,11 @@ const allUnifiedPartsAndItems = computed(() => {
   const products = (dataStore.products || [])
     .map(p => ({
       partCode: p.sku || p.machineCode || ('SKU-' + p.id),
+      sku: p.sku || '',
+      machineCode: p.machineCode || '',
       partName: p.name || 'Equipment Item',
       brand: p.brand || p.category || '',
-      model: p.model || p.machineCode || '',
+      model: p.model || getCustomCode(p.machineCode, p.name) || '',
       availableStock: dataStore.getProductBranchStock(p, branch),
       locationRack: p.location || 'Warehouse Depot',
       purchasePrice: Number(p.costPrice ?? 0),
@@ -6188,6 +6199,8 @@ function getFilteredUnifiedParts(query = '') {
 function selectUnifiedPart(row, item) {
   row.partName = item.partName
   row.partCode = item.partCode
+  row.sku = item.sku || ''
+  row.machineCode = item.machineCode || ''
   row.badgeType = item.badgeType
   row.brand = item.brand
   row.model = item.model
@@ -6202,6 +6215,8 @@ function selectUnifiedPart(row, item) {
 function selectInvoiceUnifiedPart(row, item) {
   row.partName = item.partName
   row.partCode = item.partCode
+  row.sku = item.sku || ''
+  row.machineCode = item.machineCode || ''
   row.badgeType = item.badgeType
   row.brand = item.brand
   row.model = item.model

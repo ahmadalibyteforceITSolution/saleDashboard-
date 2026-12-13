@@ -78,7 +78,7 @@
               <span>{{ errorMessage }}</span>
             </p>
             <p v-else class="text-[11px] text-slate-400 mt-1">
-              Demo access: Enter your account password or 'admin123' / 'superadmin123'.
+              Enter your registered account password to reveal financial balances.
             </p>
           </div>
         </div>

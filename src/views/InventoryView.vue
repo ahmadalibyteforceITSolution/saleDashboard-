@@ -560,7 +560,9 @@
                     <tr
                       v-for="tx in paginatedItemTransactions"
                       :key="tx.id"
-                      class="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
+                      @dblclick="openItemTransactionModal(tx)"
+                      class="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
+                      title="Double-click row to open Sale / Purchase modal"
                     >
                       <!-- Status Dot (Red for Purchase, Green for Sale) -->
                       <td class="py-3 px-3 text-center">
@@ -615,9 +617,9 @@
                       <td class="py-3 px-3 text-center">
                         <button
                           type="button"
-                          @click="uiStore.showToast(`Transaction details: ${tx.type} • ${tx.partyName}`, 'info')"
-                          class="p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                          title="Actions"
+                          @click.stop="openItemTransactionModal(tx)"
+                          class="p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                          title="View Details"
                         >
                           <MoreVertical :size="14" />
                         </button>
@@ -2071,7 +2073,8 @@ const itemTransactions = computed(() => {
           date: inv.saleDate || '22/08/2025',
           qty: it.qty || 1,
           unitPrice: it.unitPrice || it.sellingPrice || selectedItem.value.sellingPrice || 0,
-          status: inv.paymentStatus === 'Paid' ? 'Paid' : 'Unpaid'
+          status: inv.paymentStatus === 'Paid' ? 'Paid' : 'Unpaid',
+          raw: inv
         })
       }
     }
@@ -2098,7 +2101,8 @@ const itemTransactions = computed(() => {
           date: cnt.arrivalDate || cnt.blDate || new Date().toISOString().substring(0, 10),
           qty: it.quantity || it.qty || 1,
           unitPrice: it.costPrice || it.unitCost || selectedItem.value.costPrice || 0,
-          status: 'Cleared'
+          status: 'Cleared',
+          raw: cnt
         })
       }
     }
@@ -2125,7 +2129,8 @@ const itemTransactions = computed(() => {
           date: po.orderDate || new Date().toISOString().substring(0, 10),
           qty: it.qty || it.quantity || 1,
           unitPrice: it.unitPrice || it.unitCost || selectedItem.value.costPrice || 0,
-          status: po.status || 'Received'
+          status: po.status || 'Received',
+          raw: po
         })
       }
     }
@@ -2151,7 +2156,8 @@ const itemTransactions = computed(() => {
           date: inw.receivingDate || new Date().toISOString().substring(0, 10),
           qty: p.quantityReceived || p.quantity || 1,
           unitPrice: p.unitCost || selectedItem.value.costPrice || 0,
-          status: 'Received in Rack'
+          status: 'Received in Rack',
+          raw: inw
         })
       }
     }
@@ -2177,7 +2183,8 @@ const itemTransactions = computed(() => {
           date: job.receivedDate || new Date().toISOString().substring(0, 10),
           qty: p.quantity || 1,
           unitPrice: p.unitPrice || selectedItem.value.sellingPrice || 0,
-          status: p.isWarranty ? 'Warranty (Free)' : 'Billed in Job Card'
+          status: p.isWarranty ? 'Warranty (Free)' : 'Billed in Job Card',
+          raw: job
         })
       }
     }
@@ -2185,6 +2192,64 @@ const itemTransactions = computed(() => {
 
   return txList
 })
+
+function openItemTransactionModal(tx) {
+  if (!tx) return
+  const txId = String(tx.id || '')
+
+  if (txId.startsWith('sale_') && tx.raw) {
+    uiStore.openSaleModal(tx.raw)
+    return
+  }
+
+  if (txId.startsWith('pur_') && tx.raw) {
+    uiStore.openPurchaseModal(tx.raw)
+    return
+  }
+
+  if (txId.startsWith('po_') && tx.raw) {
+    const po = tx.raw
+    const poSupp = (po.supplier || po.supplierName || '').trim().toLowerCase()
+    const linkedBl = (dataStore.blList || []).find(b =>
+      ((po.blNumber && b.blNumber === po.blNumber) || b.poNumber === po.poNumber) &&
+      (!poSupp || (b.supplierName || b.supplier || '').trim().toLowerCase() === poSupp)
+    )
+    if (linkedBl) {
+      uiStore.openPurchaseModal(linkedBl)
+    } else {
+      uiStore.openPurchaseModal({
+        ...po,
+        blNumber: po.blNumber || po.poNumber,
+        supplierName: po.supplier || po.supplierName || '',
+        blDate: po.orderDate || po.date,
+        purchaseCost: po.totalAmount || po.totalCost || 0
+      })
+    }
+    return
+  }
+
+  if (txId.startsWith('inw_') && tx.raw) {
+    const inw = tx.raw
+    uiStore.showModal(
+      `Workshop Inward • ${inw.inwardNo || inw.id || ''}`,
+      `Supplier: ${tx.partyName}\nDate: ${tx.date}\nQuantity: ${tx.qty}\nUnit Cost: Rs ${formatNumber(tx.unitPrice)}\nStatus: ${tx.status}`,
+      'info'
+    )
+    return
+  }
+
+  if (txId.startsWith('job_') && tx.raw) {
+    const job = tx.raw
+    uiStore.showModal(
+      `Workshop Job Card • ${job.jobCardNo || job.id || ''}`,
+      `Customer: ${tx.partyName}\nDate: ${tx.date}\nQuantity: ${tx.qty}\nUnit Price: Rs ${formatNumber(tx.unitPrice)}\nStatus: ${tx.status}`,
+      'info'
+    )
+    return
+  }
+
+  uiStore.showToast(`Transaction details: ${tx.type} • ${tx.partyName}`, 'info')
+}
 
 const filteredItemTransactions = computed(() => {
   let list = [...itemTransactions.value]

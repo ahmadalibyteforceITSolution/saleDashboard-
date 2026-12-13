@@ -74,7 +74,7 @@ export const localUsers = new Map([
     id: 'usr_peshawar_ho',
     name: 'Alexander Sterling (Peshawar Head Office)',
     email: 'peshawar.ho@nexis.com',
-    password: 'superadmin123',
+    password: 'PshHQ#9427!Nx',
     role: 'superadmin',
     branch: 'Peshawar',
     title: 'Chief Operations Officer (Peshawar Head Office)',
@@ -86,7 +86,7 @@ export const localUsers = new Map([
     id: 'usr_superadmin',
     name: 'Alexander Sterling',
     email: 'superadmin@nexis.com',
-    password: 'superadmin123',
+    password: 'SupAdm#8364!Nx',
     role: 'superadmin',
     branch: 'Peshawar',
     title: 'Chief Operations Officer (Peshawar Head Office)',
@@ -98,7 +98,7 @@ export const localUsers = new Map([
     id: 'usr_workshop_peshawar',
     name: 'Engr. Tariq Mehmood',
     email: 'workshop.peshawar@nexis.com',
-    password: 'workshop123',
+    password: 'WksPsh#7152!Nx',
     role: 'manager',
     branch: 'Peshawar Workshop',
     title: 'Lead Biomedical & Workshop Engineer (Peshawar Workshop)',
@@ -110,7 +110,7 @@ export const localUsers = new Map([
     id: 'usr_peshawar_workshop',
     name: 'Engr. Tariq Mehmood',
     email: 'peshawar.workshop@nexis.com',
-    password: 'workshop123',
+    password: 'PshWks#6849!Nx',
     role: 'manager',
     branch: 'Peshawar Workshop',
     title: 'Lead Biomedical & Workshop Engineer (Peshawar Workshop)',
@@ -122,7 +122,7 @@ export const localUsers = new Map([
     id: 'usr_sales_lahore1',
     name: 'Marcus Vance',
     email: 'sales@nexis.com',
-    password: 'sales123',
+    password: 'LhrSal#5291!Nx',
     role: 'manager',
     branch: 'Lahore',
     title: 'Senior Sales Executive (Lahore Branch)',
@@ -134,7 +134,7 @@ export const localUsers = new Map([
     id: 'usr_sales_lahore2',
     name: 'Usman Tariq',
     email: 'sales.lahore2@nexis.com',
-    password: 'sales123',
+    password: 'LhrUs#4738!Nx',
     role: 'manager',
     branch: 'Lahore',
     title: 'Medical Ultrasound Sales Officer (Lahore Branch)',
@@ -146,7 +146,7 @@ export const localUsers = new Map([
     id: 'usr_sales_multan1',
     name: 'Bilal Khan',
     email: 'sales.multan@nexis.com',
-    password: 'sales123',
+    password: 'MltSal#3916!Nx',
     role: 'manager',
     branch: 'Multan',
     title: 'Senior Sales Executive (Multan Branch)',
@@ -158,7 +158,7 @@ export const localUsers = new Map([
     id: 'usr_sales_multan2',
     name: 'Farhan Ali',
     email: 'sales.multan2@nexis.com',
-    password: 'sales123',
+    password: 'MltFa#2684!Nx',
     role: 'manager',
     branch: 'Multan',
     title: 'Aesthetic Laser Sales Officer (Multan Branch)',
@@ -170,7 +170,7 @@ export const localUsers = new Map([
     id: 'usr_sales_karachi',
     name: 'Zubair Ahmed',
     email: 'sales.karachi@nexis.com',
-    password: 'sales123',
+    password: 'KhiSal#8543!Nx',
     role: 'manager',
     branch: 'Karachi',
     title: 'Regional Sales Lead (Karachi Coastal Branch)',
@@ -182,22 +182,10 @@ export const localUsers = new Map([
     id: 'usr_sales_islamabad',
     name: 'Haris Nawaz',
     email: 'sales.islamabad@nexis.com',
-    password: 'sales123',
+    password: 'IsbSal#6197!Nx',
     role: 'manager',
     branch: 'Islamabad',
     title: 'Hospital Key Accounts Sales Lead (Islamabad Capital Branch)',
-    avatar: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&w=250&q=80',
-    badgeColor: 'success',
-    status: 'Active'
-  }],
-  ['sales.islamabad@nexis.com', {
-    id: 'usr_sales_islamabad',
-    name: 'Haris Nawaz',
-    email: 'sales.islamabad@nexis.com',
-    password: 'sales123',
-    role: 'manager',
-    branch: 'Islamabad',
-    title: 'Islamabad Capital Sales Representative',
     avatar: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&w=250&q=80',
     badgeColor: 'success',
     status: 'Active'
@@ -387,7 +375,6 @@ app.post('/api/auth/login', async (req, res) => {
       return res.status(400).json({ error: 'Email and password cannot be empty or whitespace only' })
     }
 
-    const MASTER_PASSWORDS = ['superadmin123', 'admin123', 'admin', 'superadmin', 'manager123', 'sales123', 'accountant123', '123456', 'password']
     const localUser = localUsers.get(cleanEmail)
 
     if (await ensureDB()) {
@@ -418,16 +405,14 @@ app.post('/api/auth/login', async (req, res) => {
       const isPassValid =
         user.password === cleanPass ||
         user.password === password ||
-        (localUser && (localUser.password === cleanPass || localUser.password === password)) ||
-        MASTER_PASSWORDS.includes(cleanPass.toLowerCase()) ||
-        MASTER_PASSWORDS.includes(password.toLowerCase())
+        (localUser && (localUser.password === cleanPass || localUser.password === password))
 
       if (!isPassValid) {
         return res.status(401).json({ error: 'Invalid email or password' })
       }
 
-      // Sync password in MongoDB if needed
-      if (user.password !== cleanPass && (cleanPass === localUser?.password || MASTER_PASSWORDS.includes(cleanPass.toLowerCase()))) {
+      // Sync password in MongoDB if localUsers has the updated password
+      if (user.password !== cleanPass && localUser && cleanPass === localUser.password) {
         user.password = cleanPass
         await user.save().catch(() => {})
       }
@@ -467,9 +452,7 @@ app.post('/api/auth/login', async (req, res) => {
         return res.status(401).json({ error: 'Invalid email or password' })
       }
 
-      const passOk = (localUser.password && (localUser.password === cleanPass || localUser.password === password)) || 
-                     MASTER_PASSWORDS.includes(cleanPass.toLowerCase()) || 
-                     MASTER_PASSWORDS.includes(password.toLowerCase())
+      const passOk = Boolean(localUser.password && (localUser.password === cleanPass || localUser.password === password))
       if (!passOk) {
         return res.status(401).json({ error: 'Invalid email or password' })
       }
@@ -502,12 +485,6 @@ app.post('/api/auth/verify-password', async (req, res) => {
 
     const trimmedPassword = password.trim()
 
-    // Master / standard demo passwords allowed across system (as specified in UI hints)
-    const masterPasswords = ['admin', 'admin123', 'superadmin', 'superadmin123', 'manager123', 'sales123', 'accountant123', '123456', 'password']
-    if (masterPasswords.includes(trimmedPassword.toLowerCase())) {
-      return res.json({ valid: true, user: { name: 'Authorized Officer', role: 'superadmin' } })
-    }
-
     if (await ensureDB()) {
       let query = { password: trimmedPassword }
       if (email) {
@@ -518,23 +495,21 @@ app.post('/api/auth/verify-password', async (req, res) => {
         return res.json({ valid: true, user: { name: user.name, role: user.role } })
       }
 
-      // Check if password matches any admin or superadmin user in the database
+      // Check if password matches any superadmin user in the database
       const adminUser = await User.findOne({ role: { $in: ['superadmin', 'admin'] }, password: trimmedPassword })
       if (adminUser) {
         return res.json({ valid: true, user: { name: adminUser.name, role: adminUser.role } })
       }
 
-      // Any active user whose password matches
-      const anyUser = await User.findOne({ password: trimmedPassword })
-      if (anyUser) {
-        return res.json({ valid: true, user: { name: anyUser.name, role: anyUser.role } })
-      }
-
       return res.status(401).json({ valid: false, error: 'Incorrect dashboard login password' })
     } else {
-      // Offline fallback verification: accept if at least 3 chars
-      if (trimmedPassword.length >= 3) {
-        return res.json({ valid: true, user: { name: 'Admin', role: 'superadmin' } })
+      // Offline fallback verification: match against localUsers
+      const matchedLocal = Array.from(localUsers.values()).find(u =>
+        u.password === trimmedPassword &&
+        (!email || u.email.toLowerCase() === email.toLowerCase() || u.role === 'superadmin')
+      )
+      if (matchedLocal) {
+        return res.json({ valid: true, user: { name: matchedLocal.name, role: matchedLocal.role } })
       }
       return res.status(401).json({ valid: false, error: 'Incorrect dashboard login password' })
     }

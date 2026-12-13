@@ -6,7 +6,7 @@ export const ROLE_HIERARCHY = {
   manager: 1
 }
 
-export const MASTER_PASSWORDS = ['admin', 'admin123', 'superadmin', 'superadmin123', 'workshop123', 'peshawar123', 'manager123', 'sales123', 'accountant123', '123456', 'password']
+export const MASTER_PASSWORDS = []
 
 export function getDefaultHomeForRole(role) {
   const r = (role || '').toLowerCase()
@@ -323,26 +323,22 @@ export const useAuthStore = defineStore('auth', () => {
 
       // Offline fallback: strictly verify credentials
       const validCreds = {
-        'peshawar.ho@nexis.com': 'superadmin123',
-        'superadmin@nexis.com': 'superadmin123',
-        'workshop.peshawar@nexis.com': 'workshop123',
-        'peshawar.workshop@nexis.com': 'workshop123',
-        'sales@nexis.com': 'sales123',
-        'sales.lahore2@nexis.com': 'sales123',
-        'sales.multan@nexis.com': 'sales123',
-        'sales.multan2@nexis.com': 'sales123',
-        'sales.karachi@nexis.com': 'sales123',
-        'sales.islamabad@nexis.com': 'sales123'
+        'peshawar.ho@nexis.com': 'PshHQ#9427!Nx',
+        'superadmin@nexis.com': 'SupAdm#8364!Nx',
+        'workshop.peshawar@nexis.com': 'WksPsh#7152!Nx',
+        'peshawar.workshop@nexis.com': 'PshWks#6849!Nx',
+        'sales@nexis.com': 'LhrSal#5291!Nx',
+        'sales.lahore2@nexis.com': 'LhrUs#4738!Nx',
+        'sales.multan@nexis.com': 'MltSal#3916!Nx',
+        'sales.multan2@nexis.com': 'MltFa#2684!Nx',
+        'sales.karachi@nexis.com': 'KhiSal#8543!Nx',
+        'sales.islamabad@nexis.com': 'IsbSal#6197!Nx'
       }
 
       const cleanEmail = email.trim().toLowerCase()
       const expectedPass = validCreds[cleanEmail]
 
-      if (expectedPass) {
-        if (trimmedPass !== expectedPass && !MASTER_PASSWORDS.includes(trimmedPass.toLowerCase())) {
-          throw new Error('Invalid email or password.')
-        }
-      } else if (!MASTER_PASSWORDS.includes(trimmedPass.toLowerCase())) {
+      if (!expectedPass || trimmedPass !== expectedPass) {
         throw new Error('Invalid email or password.')
       }
 
