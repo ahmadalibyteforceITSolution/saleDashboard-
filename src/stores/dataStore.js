@@ -5333,8 +5333,14 @@ export const useDataStore = defineStore('data', () => {
 
     if (returnData.serials && returnData.serials.length > 0) {
       returnData.serials.forEach(item => {
-        const sCode = typeof item === 'string' ? item : item.serialCode
-        const serialObj = serials.value.find(s => s.serialCode === sCode)
+        const sCode = String(typeof item === 'string' ? item : (item.serialCode || '')).trim()
+        if (!sCode) return
+        const cleanCode = sCode.toLowerCase().replace(/^sn-/i, '')
+        const serialObj = serials.value.find(s => {
+          const cand = String(s.serialCode || '').trim().toLowerCase().replace(/^sn-/i, '')
+          const mCode = String(s.machineCode || '').trim().toLowerCase()
+          return (cand && cand === cleanCode) || (mCode && mCode === sCode.toLowerCase())
+        })
         if (serialObj) {
           serialObj.status = 'Available'
           serialObj.customer = null
@@ -5354,9 +5360,20 @@ export const useDataStore = defineStore('data', () => {
 
           returnedSerialsList.push({
             serialCode: serialObj.serialCode,
-            machineCode: serialObj.machineCode,
-            productName: parentProd ? parentProd.name : serialObj.sku,
-            sku: serialObj.sku,
+            machineCode: serialObj.machineCode || item.machineCode || '',
+            productId: serialObj.productId || (parentProd ? (parentProd.id || parentProd._id) : ''),
+            productName: parentProd ? parentProd.name : (serialObj.productName || serialObj.sku || ''),
+            sku: serialObj.sku || '',
+            refundAmount: refundAmt
+          })
+        } else {
+          const refundAmt = Number(typeof item === 'object' ? (item.refundAmount || 0) : 0)
+          totalRefund += refundAmt
+          returnedSerialsList.push({
+            serialCode: sCode,
+            machineCode: typeof item === 'object' ? (item.machineCode || '') : '',
+            productName: typeof item === 'object' ? (item.productName || '') : '',
+            sku: typeof item === 'object' ? (item.sku || '') : '',
             refundAmount: refundAmt
           })
         }
@@ -5366,9 +5383,11 @@ export const useDataStore = defineStore('data', () => {
     const newReturn = {
       returnNo,
       invoiceNo: returnData.invoiceNo || 'DIRECT-RET',
+      blNumber: returnData.blNumber || '',
       customer: returnData.customer,
       branch: returnData.branch || 'Peshawar',
       returnDate: returnData.returnDate || new Date().toISOString().substring(0, 10),
+      items: Array.isArray(returnData.items) ? returnData.items : [],
       returnedSerials: returnedSerialsList,
       totalRefundAmount: Number(returnData.totalRefundAmount || totalRefund || 0),
       reason: returnData.reason || 'Customer Equipment Return',

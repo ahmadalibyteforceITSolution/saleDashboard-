@@ -1481,7 +1481,7 @@
 
         <!-- Scrollable Form Body -->
         <form @submit.prevent="submitJobCardForm('save')" @keydown.enter="$event.target.tagName === 'TEXTAREA' ? null : $event.preventDefault()" class="flex flex-col flex-1 overflow-hidden m-0">
-          <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4 text-xs bg-slate-50/50 dark:bg-transparent">
+          <div @click="isSerialDropdownOpen = false" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4 text-xs bg-slate-50/50 dark:bg-transparent">
             
             <!-- Interactive Job Lifecycle Pipeline Stepper (Visible when managing / editing an existing job card) -->
             <div v-if="editingJobCard" class="p-3.5 sm:p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm space-y-3">
@@ -1589,41 +1589,106 @@
             </div>
             
             <!-- 1. Unified Machine Serial Number & Auto-Lookup Banner -->
-            <div class="p-3.5 bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/40 rounded-xl space-y-2.5">
+            <div class="p-3.5 bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/40 rounded-xl space-y-2.5" @click.stop>
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <label class="font-black text-sky-800 dark:text-sky-300 text-xs uppercase flex items-center gap-1.5">
                   <Search :size="14" />
                   <span>Machine Serial Number * (Auto-Lookup & Verification)</span>
                 </label>
-                <span class="text-[11px] text-slate-500 dark:text-slate-400">Type serial to automatically pull customer invoice and machine specs</span>
+                <span class="text-[11px] text-slate-500 dark:text-slate-400">Select or type serial to automatically fetch customer, invoice, warranty & machine specs</span>
               </div>
-              <div class="flex gap-2">
-                <input
-                  v-model="newJobForm.serialNumber"
-                  list="registered-serials-list"
-                  @input="onSerialSearchInput"
-                  @change="triggerSerialLookup"
-                  type="text"
-                  required
-                  placeholder="Enter Serial Number (e.g. SN-456 or 456) or Machine Code..."
-                  class="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-mono font-bold text-xs focus:border-sky-500 focus:outline-none min-h-[38px]"
-                />
-                <datalist id="registered-serials-list">
-                  <option v-for="s in (dataStore.serials || [])" :key="s.id || s.serialCode" :value="s.serialCode">
-                    {{ s.productName }} • Code: {{ s.machineCode || 'N/A' }} • Cust: {{ s.customer || 'Walk-in' }}
-                  </option>
-                </datalist>
+              <div class="flex gap-2 relative">
+                <div class="relative flex-1 min-w-0">
+                  <div class="flex items-center w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1 gap-2 focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20 transition-all min-h-[38px]">
+                    <Search :size="14" class="text-slate-400 shrink-0 pointer-events-none" />
+                    <input
+                      v-model="newJobForm.serialNumber"
+                      @focus="isSerialDropdownOpen = true"
+                      @click="isSerialDropdownOpen = true"
+                      @input="onSerialSearchInput"
+                      @change="triggerSerialLookup"
+                      @keydown.enter.prevent="triggerSerialLookup(true)"
+                      @keydown.escape="isSerialDropdownOpen = false"
+                      type="text"
+                      required
+                      autocomplete="off"
+                      placeholder="Select or enter Serial Number (e.g. SN-456 or 456) or Machine Code..."
+                      style="border:none!important;outline:none!important;box-shadow:none!important;background:transparent!important;padding:0!important;min-height:auto!important;height:auto!important;font-size:12px!important;"
+                      class="flex-1 bg-transparent text-slate-900 dark:text-white font-mono font-bold focus:outline-none min-w-0"
+                    />
+                    <button
+                      v-if="newJobForm.serialNumber"
+                      type="button"
+                      @mousedown.prevent="clearIntakeSerial"
+                      class="text-slate-400 hover:text-rose-500 text-xs p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                      title="Clear serial number"
+                    >✕</button>
+                    <button
+                      type="button"
+                      @mousedown.prevent="isSerialDropdownOpen = !isSerialDropdownOpen"
+                      class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                      title="Show registered serials"
+                    >
+                      <ChevronDown :size="14" :class="{ 'rotate-180': isSerialDropdownOpen }" class="transition-transform" />
+                    </button>
+                  </div>
+
+                  <!-- Searchable Serial Dropdown -->
+                  <div
+                    v-if="isSerialDropdownOpen"
+                    class="absolute left-0 top-full mt-1.5 z-[99999] bg-white dark:bg-[#0f172a] border-2 border-sky-500 rounded-xl shadow-2xl max-h-64 overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800 w-full"
+                    style="box-shadow:0 25px 50px -12px rgba(0,0,0,0.45);"
+                  >
+                    <div
+                      v-for="entry in filteredIntakeSerials"
+                      :key="entry.serialCode"
+                      @mousedown.prevent="selectIntakeSerial(entry)"
+                      class="p-2.5 cursor-pointer bg-white hover:bg-sky-50 dark:bg-[#0f172a] dark:hover:bg-sky-950/60 flex items-center justify-between gap-2 text-xs transition-colors"
+                    >
+                      <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <span class="font-mono font-black text-sky-700 dark:text-sky-300">{{ entry.serialCode }}</span>
+                          <span v-if="entry.machineCode" class="px-1.5 py-0.5 rounded bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/40 font-mono text-[10px] font-bold">
+                            MC: {{ entry.machineCode }}
+                          </span>
+                          <span class="font-bold text-slate-800 dark:text-slate-100 truncate">{{ entry.productName || 'Medical Equipment' }}</span>
+                        </div>
+                        <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-2 flex-wrap">
+                          <span>Customer: <strong class="text-slate-700 dark:text-slate-200">{{ entry.customer || 'In Stock / Walk-in' }}</strong></span>
+                          <span v-if="entry.invoiceNo" class="font-mono text-blue-600 dark:text-blue-400">• {{ entry.invoiceNo }}</span>
+                          <span v-if="entry.branch" class="font-mono">• {{ entry.branch }}</span>
+                        </div>
+                      </div>
+                      <span
+                        class="text-[10px] font-mono font-bold px-2 py-0.5 rounded shrink-0"
+                        :class="entry.status === 'Sold'
+                          ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'"
+                      >
+                        {{ entry.status || 'Registered' }}
+                      </span>
+                    </div>
+                    <div v-if="filteredIntakeSerials.length === 0" class="p-3 text-center text-xs text-slate-500 dark:text-slate-400 italic">
+                      No matching registered serial found. You can still type a custom serial number.
+                    </div>
+                  </div>
+                </div>
                 <button
                   type="button"
-                  @click="triggerSerialLookup"
+                  @click="triggerSerialLookup(true)"
                   class="btn btn-primary text-xs font-bold px-4 shrink-0 shadow-sm"
                 >
                   Auto-Lookup
                 </button>
               </div>
-              <div v-if="serialLookupMatch" class="p-2.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800/50 rounded-lg flex items-center justify-between gap-2 text-emerald-800 dark:text-emerald-300 text-xs font-semibold">
-                <div>✓ Verified Serial Match: <strong>{{ serialLookupMatch.productName }}</strong> (Code: <strong>{{ serialLookupMatch.machineCode || 'N/A' }}</strong> • Original Customer: <strong>{{ serialLookupMatch.customer || 'Walk-in' }}</strong>)</div>
-                <div class="font-mono text-[11px]">{{ serialLookupMatch.warrantyExpires ? 'Warranty: ' + serialLookupMatch.warrantyExpires : 'Out of Factory Warranty' }}</div>
+              <div v-if="serialLookupMatch" class="p-2.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800/50 rounded-lg flex flex-wrap items-center justify-between gap-2 text-emerald-800 dark:text-emerald-300 text-xs font-semibold">
+                <div>
+                  ✓ Verified Serial Match: <strong>{{ serialLookupMatch.productName || 'Equipment Unit' }}</strong>
+                  (Code: <strong>{{ serialLookupMatch.machineCode || 'N/A' }}</strong> • Customer: <strong>{{ serialLookupMatch.customer || 'Walk-in' }}</strong><span v-if="serialLookupMatch.invoiceNo"> • Invoice: <strong>{{ serialLookupMatch.invoiceNo }}</strong></span>)
+                </div>
+                <div class="font-mono text-[11px]">
+                  {{ serialLookupMatch.warrantyExpires ? `Warranty: ${serialLookupMatch.warrantyExpires} (${serialLookupMatch.isInWarranty ? 'Active' : 'Expired'})` : (serialLookupMatch.isInWarranty ? 'In Warranty' : 'Out of Factory Warranty') }}
+                </div>
               </div>
             </div>
 
@@ -4160,7 +4225,7 @@
 
         <!-- Scrollable Form Body -->
         <form @submit.prevent="submitDispatch(false)" class="flex flex-col flex-1 overflow-hidden m-0">
-          <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4 text-xs bg-slate-50/50 dark:bg-transparent">
+          <div @click="isSerialDropdownOpen = false" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4 text-xs bg-slate-50/50 dark:bg-transparent">
             
             <!-- Machine & Consignee Summary Banner -->
             <div class="p-4 bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/40 rounded-xl grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
@@ -5905,6 +5970,7 @@ const filteredWarranties = computed(() => {
 const showNewJobCardModal = ref(false)
 const editingJobCard = ref(null)
 const serialLookupMatch = ref(null)
+const isSerialDropdownOpen = ref(false)
 
 const commonComplaintsList = [
   'No Power / Dead',
@@ -6547,6 +6613,7 @@ function openNewJobCardModal() {
   editingJobCard.value = null
   selectedJob.value = null
   serialLookupMatch.value = null
+  isSerialDropdownOpen.value = false
   serialSearchQuery.value = ''
   showIssuePartSection.value = false
   newJobForm.value = {
@@ -6600,6 +6667,7 @@ function openEditJobCardModal(job) {
   editingJobCard.value = job
   selectedJob.value = job
   serialLookupMatch.value = null
+  isSerialDropdownOpen.value = false
   serialSearchQuery.value = job.serialNumber || job.machineCode || ''
   showIssuePartSection.value = false
   const remaining = Math.max(0, Number(job.totalInvoiceAmount || 0) - Number(job.paidAmount || 0))
@@ -6652,41 +6720,329 @@ function openEditJobCardModal(job) {
   }
   showNewJobCardModal.value = true
   if (newJobForm.value.serialNumber) {
-    triggerSerialLookup()
+    triggerSerialLookup(true, true)
   }
 }
 
-function onSerialSearchInput() {
-  triggerSerialLookup()
+function normalizeSerialKey(val) {
+  return String(val || '').trim().toLowerCase().replace(/^sn-/i, '')
 }
 
-function triggerSerialLookup() {
-  const raw = (newJobForm.value.serialNumber || serialSearchQuery.value || '').trim()
-  const q = raw.toLowerCase().replace(/^sn-/i, '')
-  if (!q) {
+function resolveSerialFullContext(rawSerialOrEntry) {
+  const rawCode = typeof rawSerialOrEntry === 'string'
+    ? rawSerialOrEntry.trim()
+    : String(rawSerialOrEntry?.serialCode || rawSerialOrEntry?.machineCode || '').trim()
+  const q = normalizeSerialKey(rawCode)
+  const rawLower = rawCode.toLowerCase()
+  if (!q) return null
+
+  const allSerials = dataStore.serials || []
+  const allProducts = dataStore.products || []
+  const allInvoices = dataStore.salesInvoices || []
+  const allWarrantiesList = dataStore.warranties || []
+  const allCustomers = [...(dataStore.customers || []), ...(dataStore.parties || [])]
+  const allJobs = dataStore.workshopJobCards || []
+
+  // 1. Match in dataStore.serials
+  const serialRec = allSerials.find(s => {
+    const sCode = normalizeSerialKey(s.serialCode)
+    const mCode = String(s.machineCode || '').trim().toLowerCase()
+    const barcode = String(s.barcode || '').trim().toLowerCase()
+    return (sCode && sCode === q) || (mCode && mCode === rawLower) || (barcode && barcode === rawLower)
+  }) || null
+
+  const resolvedSerialCode = serialRec?.serialCode || rawCode
+  const resolvedKey = normalizeSerialKey(resolvedSerialCode)
+
+  // 2. Match in dataStore.warranties
+  const warrantyRec = allWarrantiesList.find(w => {
+    const wCode = normalizeSerialKey(w.serialCode)
+    const wmCode = String(w.machineCode || '').trim().toLowerCase()
+    return (wCode && wCode === resolvedKey) || (wmCode && wmCode === rawLower)
+  }) || null
+
+  // 3. Match in dataStore.salesInvoices (by invoiceNo or by serial inside items)
+  let saleInv = null
+  let saleItem = null
+  if (serialRec?.invoiceNo) {
+    const targetInvNo = String(serialRec.invoiceNo).trim().toLowerCase()
+    saleInv = allInvoices.find(inv => String(inv.invoiceNo || '').trim().toLowerCase() === targetInvNo) || null
+    if (saleInv && Array.isArray(saleInv.items)) {
+      saleItem = saleInv.items.find(it =>
+        (Array.isArray(it.serials) && it.serials.some(sn => normalizeSerialKey(typeof sn === 'string' ? sn : sn?.serialCode) === resolvedKey)) ||
+        (serialRec.productId && it.productId === serialRec.productId) ||
+        (serialRec.sku && it.sku && String(it.sku).trim().toLowerCase() === String(serialRec.sku).trim().toLowerCase())
+      ) || saleInv.items[0] || null
+    }
+  }
+  if (!saleInv) {
+    for (const inv of allInvoices) {
+      if (!Array.isArray(inv.items)) continue
+      const foundItem = inv.items.find(it =>
+        Array.isArray(it.serials) && it.serials.some(sn => normalizeSerialKey(typeof sn === 'string' ? sn : sn?.serialCode) === resolvedKey)
+      )
+      if (foundItem) {
+        saleInv = inv
+        saleItem = foundItem
+        break
+      }
+    }
+  }
+
+  // 4. Match previous workshop job card for this serial (useful fallback for brand/model/phone)
+  const prevJob = allJobs.find(j => normalizeSerialKey(j.serialNumber) === resolvedKey) || null
+
+  if (!serialRec && !warrantyRec && !saleInv && !prevJob) {
+    return null
+  }
+
+  // 5. Match parent product in dataStore.products
+  const prod = allProducts.find(p => {
+    const pId = String(p.id || p._id || '').trim()
+    const pSku = String(p.sku || '').trim().toLowerCase()
+    const pName = String(p.name || '').trim().toLowerCase()
+    if (serialRec?.productId && pId && pId === String(serialRec.productId).trim()) return true
+    if (saleItem?.productId && pId && pId === String(saleItem.productId).trim()) return true
+    if (serialRec?.sku && pSku && pSku === String(serialRec.sku).trim().toLowerCase()) return true
+    if (saleItem?.sku && pSku && pSku === String(saleItem.sku).trim().toLowerCase()) return true
+    const targetName = String(serialRec?.productName || warrantyRec?.productName || saleItem?.productName || '').trim().toLowerCase()
+    if (targetName && pName && pName === targetName) return true
+    return false
+  }) || null
+
+  // 6. Resolve customer name & match customer/party record
+  const customerName = String(
+    serialRec?.customer ||
+    warrantyRec?.customer ||
+    saleInv?.customer ||
+    saleInv?.customerName ||
+    prevJob?.customerName ||
+    ''
+  ).trim()
+
+  const custRec = customerName
+    ? allCustomers.find(c => String(c.name || '').trim().toLowerCase() === customerName.toLowerCase()) || null
+    : null
+
+  // Resolve machine details
+  const machineName = String(
+    serialRec?.productName ||
+    warrantyRec?.productName ||
+    prod?.name ||
+    saleItem?.productName ||
+    prevJob?.machineName ||
+    ''
+  ).trim()
+
+  const itemSerialIndex = (saleItem && Array.isArray(saleItem.serials))
+    ? saleItem.serials.findIndex(sn => normalizeSerialKey(typeof sn === 'string' ? sn : sn?.serialCode) === resolvedKey)
+    : -1
+
+  const machineCode = String(
+    serialRec?.machineCode ||
+    warrantyRec?.machineCode ||
+    (itemSerialIndex >= 0 && Array.isArray(saleItem?.machineCodes) ? saleItem.machineCodes[itemSerialIndex] : '') ||
+    (Array.isArray(saleItem?.machineCodes) ? saleItem.machineCodes[0] : '') ||
+    prod?.sku ||
+    serialRec?.sku ||
+    prevJob?.machineCode ||
+    ''
+  ).trim()
+
+  const brand = String(
+    serialRec?.brand ||
+    prod?.brand ||
+    prod?.manufacturer ||
+    prod?.companyName ||
+    serialRec?.companyName ||
+    prevJob?.brand ||
+    ''
+  ).trim()
+
+  const model = String(
+    serialRec?.model ||
+    prod?.model ||
+    prod?.modelNo ||
+    prod?.category ||
+    prevJob?.model ||
+    ''
+  ).trim()
+
+  const customerPhone = String(
+    serialRec?.customerPhone ||
+    custRec?.phone ||
+    custRec?.contact ||
+    custRec?.mobile ||
+    saleInv?.customerPhone ||
+    prevJob?.customerPhone ||
+    ''
+  ).trim()
+
+  // Resolve customer category to match the select options
+  const rawCustCat = String(custRec?.category || custRec?.type || prevJob?.customerType || '').trim().toLowerCase()
+  let customerType = 'Existing Company Customer'
+  if (rawCustCat.includes('dealer')) customerType = 'Dealer'
+  else if (rawCustCat.includes('walk')) customerType = 'Walk-in Customer'
+  else if (rawCustCat.includes('out')) customerType = 'Out Customer'
+  else if (rawCustCat.includes('non-warranty') || rawCustCat.includes('non warranty')) customerType = 'Non-Warranty Customer'
+  else if (rawCustCat.includes('warranty')) customerType = 'Warranty Customer'
+  else if (!customerName) customerType = 'Walk-in Customer'
+
+  // Resolve warranty expiry & status
+  const warrantyExpires = serialRec?.warrantyExpires || warrantyRec?.warrantyExpires || ''
+  const isInWarranty = warrantyExpires
+    ? isWarrantyValid(warrantyExpires)
+    : (serialRec?.status === 'Under Warranty' || warrantyRec?.status === 'Active')
+
+  const invoiceNo = serialRec?.invoiceNo || warrantyRec?.invoiceNo || saleInv?.invoiceNo || ''
+  const branch = custRec?.city || custRec?.branch || saleInv?.branch || serialRec?.allocationCity || prevJob?.receivingOrigin || ''
+  const trackingNo = serialRec?.containerNo || serialRec?.blNumber || saleInv?.blNumber || ''
+
+  return {
+    serialCode: resolvedSerialCode,
+    machineCode,
+    productName: machineName,
+    brand,
+    model,
+    customer: customerName,
+    customerPhone,
+    customerType,
+    invoiceNo,
+    branch,
+    trackingNo,
+    warrantyExpires,
+    isInWarranty,
+    status: serialRec?.status || (saleInv ? 'Sold' : 'Registered'),
+    rawSerial: serialRec
+  }
+}
+
+const intakeSerialEntries = computed(() => {
+  const map = new Map()
+  const products = dataStore.products || []
+
+  ;(dataStore.serials || []).forEach(s => {
+    const code = String(s.serialCode || '').trim()
+    if (!code) return
+    const key = normalizeSerialKey(code)
+    const prod = products.find(p =>
+      (s.productId && (p.id === s.productId || p._id === s.productId)) ||
+      (s.sku && p.sku && String(p.sku).toLowerCase() === String(s.sku).toLowerCase())
+    )
+    map.set(key, {
+      serialCode: code,
+      machineCode: s.machineCode || '',
+      productName: s.productName || prod?.name || s.sku || 'Equipment Unit',
+      customer: s.customer || '',
+      invoiceNo: s.invoiceNo || '',
+      branch: s.allocationCity || s.branch || '',
+      status: s.status || 'Registered'
+    })
+  })
+
+  ;(dataStore.salesInvoices || []).forEach(inv => {
+    ;(inv.items || []).forEach(it => {
+      ;(it.serials || []).forEach((sn, idx) => {
+        const code = String(typeof sn === 'string' ? sn : (sn?.serialCode || '')).trim()
+        if (!code) return
+        const key = normalizeSerialKey(code)
+        if (!map.has(key)) {
+          map.set(key, {
+            serialCode: code,
+            machineCode: (Array.isArray(it.machineCodes) ? it.machineCodes[idx] : '') || '',
+            productName: it.productName || it.sku || 'Equipment Unit',
+            customer: inv.customer || inv.customerName || '',
+            invoiceNo: inv.invoiceNo || '',
+            branch: inv.branch || '',
+            status: 'Sold'
+          })
+        } else {
+          const existing = map.get(key)
+          if (!existing.customer && (inv.customer || inv.customerName)) existing.customer = inv.customer || inv.customerName
+          if (!existing.invoiceNo && inv.invoiceNo) existing.invoiceNo = inv.invoiceNo
+          if ((!existing.productName || existing.productName === 'Equipment Unit') && it.productName) existing.productName = it.productName
+        }
+      })
+    })
+  })
+
+  return Array.from(map.values())
+})
+
+const filteredIntakeSerials = computed(() => {
+  const raw = String(newJobForm.value.serialNumber || '').trim().toLowerCase()
+  const cleanQ = raw.replace(/^sn-/i, '')
+  const list = intakeSerialEntries.value
+  if (!raw) return list.slice(0, 50)
+  return list
+    .filter(e =>
+      e.serialCode.toLowerCase().includes(raw) ||
+      normalizeSerialKey(e.serialCode).includes(cleanQ) ||
+      (e.machineCode || '').toLowerCase().includes(raw) ||
+      (e.productName || '').toLowerCase().includes(raw) ||
+      (e.customer || '').toLowerCase().includes(raw) ||
+      (e.invoiceNo || '').toLowerCase().includes(raw)
+    )
+    .slice(0, 50)
+})
+
+function applyResolvedSerialToJobForm(ctx, preserveExisting = false) {
+  if (!ctx) {
     serialLookupMatch.value = null
     return
   }
-  const match = (dataStore.serials || []).find(s => {
-    const sCode = (s.serialCode || '').toLowerCase().replace(/^sn-/i, '')
-    const mCode = (s.machineCode || '').toLowerCase()
-    const pName = (s.productName || '').toLowerCase()
-    return sCode === q || mCode === q || pName === q
-  })
+  serialLookupMatch.value = ctx
+  if (!preserveExisting || !newJobForm.value.serialNumber) newJobForm.value.serialNumber = ctx.serialCode
+  if (!preserveExisting || !newJobForm.value.machineCode) newJobForm.value.machineCode = ctx.machineCode || ''
+  if (!preserveExisting || !newJobForm.value.machineName) newJobForm.value.machineName = ctx.productName || ''
+  if (!preserveExisting || !newJobForm.value.brand) newJobForm.value.brand = ctx.brand || ''
+  if (!preserveExisting || !newJobForm.value.model) newJobForm.value.model = ctx.model || ''
+  if (!preserveExisting || !newJobForm.value.customerName) newJobForm.value.customerName = ctx.customer || ''
+  if (!preserveExisting || !newJobForm.value.customerPhone) newJobForm.value.customerPhone = ctx.customerPhone || ''
+  if (!preserveExisting || !newJobForm.value.customerType) newJobForm.value.customerType = ctx.customerType || 'Existing Company Customer'
+  if (!preserveExisting) newJobForm.value.warrantyStatus = ctx.isInWarranty ? 'In Warranty' : 'Out of Warranty'
+  if (ctx.branch && (!preserveExisting || !newJobForm.value.receivingOrigin)) {
+    newJobForm.value.receivingOrigin = ctx.branch
+  }
+  if (ctx.trackingNo && (!preserveExisting || !newJobForm.value.receivingTrackingNo)) {
+    newJobForm.value.receivingTrackingNo = ctx.trackingNo
+    newJobForm.value.receivedVia = 'Container / Shipping Freight'
+  }
+}
 
-  if (match) {
-    serialLookupMatch.value = match
-    newJobForm.value.serialNumber = match.serialCode || raw
-    if (match.machineCode) newJobForm.value.machineCode = match.machineCode
-    if (match.customer) newJobForm.value.customerName = match.customer
-    if (match.customerPhone) newJobForm.value.customerPhone = match.customerPhone
-    if (match.productName) newJobForm.value.machineName = match.productName
-    if (match.brand) newJobForm.value.brand = match.brand
-    if (match.model) newJobForm.value.model = match.model
-    newJobForm.value.warrantyStatus = match.warrantyExpires ? 'In Warranty' : (match.status === 'Under Warranty' ? 'In Warranty' : 'Out of Warranty')
-    if (match.containerNo || match.blNumber) {
-      newJobForm.value.receivingTrackingNo = match.containerNo || match.blNumber
-      newJobForm.value.receivedVia = 'Container / Shipping Freight'
+function selectIntakeSerial(entry) {
+  if (!entry) return
+  newJobForm.value.serialNumber = entry.serialCode
+  isSerialDropdownOpen.value = false
+  const ctx = resolveSerialFullContext(entry)
+  applyResolvedSerialToJobForm(ctx, false)
+}
+
+function clearIntakeSerial() {
+  newJobForm.value.serialNumber = ''
+  serialLookupMatch.value = null
+  isSerialDropdownOpen.value = false
+}
+
+function onSerialSearchInput() {
+  isSerialDropdownOpen.value = true
+  triggerSerialLookup(false, false)
+}
+
+function triggerSerialLookup(closeDropdown = false, preserveExisting = false) {
+  if (closeDropdown) {
+    isSerialDropdownOpen.value = false
+  }
+  const raw = (newJobForm.value.serialNumber || serialSearchQuery.value || '').trim()
+  if (!raw) {
+    serialLookupMatch.value = null
+    return
+  }
+  const ctx = resolveSerialFullContext(raw)
+  if (ctx) {
+    applyResolvedSerialToJobForm(ctx, preserveExisting)
+    if (closeDropdown) {
+      isSerialDropdownOpen.value = false
     }
   } else {
     serialLookupMatch.value = null

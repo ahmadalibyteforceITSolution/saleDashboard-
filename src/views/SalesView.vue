@@ -716,9 +716,18 @@
               <td class="font-bold text-white">{{ ret.customer }}</td>
               <td><span class="badge badge-purple text-xs">{{ ret.branch }}</span></td>
               <td>
-                <span class="font-mono text-purple-300">{{ (ret.selectedSerials || []).join(', ') || 'N/A' }}</span>
+                <div v-if="getReturnSerials(ret).length > 0" class="flex flex-wrap gap-1">
+                  <span
+                    v-for="(s, sIdx) in getReturnSerials(ret)"
+                    :key="sIdx"
+                    class="px-1.5 py-0.5 rounded bg-purple-500/15 border border-purple-500/30 font-mono text-[11px] font-bold text-purple-600 dark:text-purple-300"
+                  >
+                    {{ s }}
+                  </span>
+                </div>
+                <span v-else class="font-mono text-slate-400">N/A</span>
               </td>
-              <td class="font-mono font-bold text-red-400">{{ formatBalance(ret.refundAmount) }}</td>
+              <td class="font-mono font-bold text-red-400">{{ formatBalance(ret.totalRefundAmount ?? ret.refundAmount ?? 0) }}</td>
               <td class="text-slate-300">{{ ret.reason || 'Customer Equipment Return' }}</td>
               <td>
                 <span class="badge badge-success text-[10px] font-mono">RESTOCKED</span>
@@ -5627,6 +5636,36 @@ const eligibleReturnSerials = computed(() => {
 
 function openReturnModal(inv = null) {
   uiStore.openSaleReturnModal(inv)
+}
+
+function getReturnSerials(ret) {
+  if (!ret) return []
+  const seen = new Set()
+  const result = []
+  const addCode = (raw) => {
+    if (!raw) return
+    const code = typeof raw === 'string'
+      ? raw.trim()
+      : String(raw.serialCode || raw.code || raw.machineCode || '').trim()
+    if (!code) return
+    const key = code.toLowerCase()
+    if (!seen.has(key)) {
+      seen.add(key)
+      result.push(code)
+    }
+  }
+  if (Array.isArray(ret.returnedSerials)) {
+    ret.returnedSerials.forEach(addCode)
+  }
+  if (Array.isArray(ret.selectedSerials)) {
+    ret.selectedSerials.forEach(addCode)
+  }
+  if (Array.isArray(ret.items)) {
+    ret.items.forEach(it => {
+      if (Array.isArray(it?.serials)) it.serials.forEach(addCode)
+    })
+  }
+  return result
 }
 
 function onReturnInvoiceSelect() {
