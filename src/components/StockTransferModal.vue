@@ -50,7 +50,7 @@
           <div class="grid grid-cols-2 gap-4">
             <div class="form-group">
               <label class="form-label text-xs font-bold">From Branch *</label>
-              <select v-model="transferForm.fromBranch" required class="form-select font-bold text-xs">
+              <select v-model="transferForm.fromBranch" :disabled="!authStore.isSuperAdmin" required class="form-select font-bold text-xs disabled:opacity-75">
                 <option value="Peshawar">Peshawar HO</option>
                 <option value="Peshawar Workshop">Peshawar Workshop</option>
                 <option value="Lahore">Lahore Branch</option>
@@ -437,11 +437,25 @@ const currentPage = ref(1)
 const pageSize = ref(100)
 
 const transferForm = ref({
-  fromBranch: 'Peshawar',
+  fromBranch: authStore.isSuperAdmin
+    ? (dataStore.currentActiveBranch && dataStore.currentActiveBranch !== 'All' ? dataStore.currentActiveBranch : (authStore.userBranch || 'Peshawar'))
+    : (authStore.userBranch || 'Peshawar'),
   toBranch: 'Multan',
   selectedSerials: [],
   notes: ''
 })
+
+watch(() => props.show, (isOpen) => {
+  if (isOpen) {
+    const defaultFrom = authStore.isSuperAdmin
+      ? (dataStore.currentActiveBranch && dataStore.currentActiveBranch !== 'All' ? dataStore.currentActiveBranch : (authStore.userBranch || 'Peshawar'))
+      : (authStore.userBranch || 'Peshawar')
+    transferForm.value.fromBranch = defaultFrom
+    if (transferForm.value.toBranch === defaultFrom) {
+      transferForm.value.toBranch = defaultFrom === 'Peshawar' ? 'Lahore' : 'Peshawar'
+    }
+  }
+}, { immediate: true })
 
 // O(1) Product lookup map for maximum speed when handling 1000s of units
 const productsMap = computed(() => {
@@ -491,7 +505,7 @@ function getSerialSalePrice(s) {
 
 const availableSerialsForTransfer = computed(() => {
   return (dataStore.serials || []).filter(s => 
-    (s.allocationCity || 'Peshawar') === transferForm.value.fromBranch && 
+    dataStore.matchesBranch(s.allocationCity || 'Peshawar', transferForm.value.fromBranch) && 
     s.status === 'Available'
   )
 })

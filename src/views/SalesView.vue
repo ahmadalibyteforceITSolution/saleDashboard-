@@ -2967,7 +2967,7 @@
             </FormField>
 
             <FormField label="Branch" input-id="retBranch" :required="true">
-              <SelectInput id="retBranch" v-model="returnForm.branch" :options="['Peshawar', 'Peshawar Workshop', 'Lahore', 'Multan', 'Islamabad', 'Karachi']" class="font-bold" />
+              <SelectInput id="retBranch" v-model="returnForm.branch" :disabled="!authStore.isSuperAdmin" :options="['Peshawar', 'Peshawar Workshop', 'Lahore', 'Multan', 'Islamabad', 'Karachi']" class="font-bold" />
             </FormField>
           </div>
 

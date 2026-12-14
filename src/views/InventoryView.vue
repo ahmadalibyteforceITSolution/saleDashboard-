@@ -700,7 +700,7 @@
                     <div>
                       <div class="font-mono font-bold text-sky-600 dark:text-sky-400">{{ (s.serialCode || '').replace(/^SN-/i, '') }}</div>
                       <div class="text-[10px] text-purple-600 dark:text-purple-400 font-bold" v-if="s.machineCode">{{ s.machineCode }}</div>
-                      <div class="text-[10px] text-slate-400">📍 {{ s.allocationCity || s.branch || 'Lahore Depot' }}</div>
+                      <div class="text-[10px] text-slate-400">📍 {{ s.allocationCity || s.branch || 'Peshawar' }}</div>
                     </div>
                   </div>
 
@@ -2392,7 +2392,7 @@ function getAvailableSerials(item) {
       sku: item.sku,
       machineCode: item.machineCode || item.sku,
       status: 'Available',
-      city: item.allocationCity || 'Lahore Depot',
+      city: item.allocationCity || 'Peshawar',
       condition: 'Brand New (Sealed)',
       warrantyExpiry: '2027-12-31'
     }))
@@ -2456,8 +2456,12 @@ async function handleCreateItem() {
     stockQty: qtyVal,
     hsnCode: newItemForm.value.hsnCode || '',
     minStock: 2,
-    allocationCity: authStore.userBranch || 'Lahore',
-    allocationCities: [authStore.userBranch || 'Lahore']
+    allocationCity: authStore.isSuperAdmin
+      ? (dataStore.currentActiveBranch && dataStore.currentActiveBranch !== 'All' ? dataStore.currentActiveBranch : (authStore.userBranch || 'Peshawar'))
+      : (authStore.userBranch || 'Peshawar'),
+    allocationCities: [authStore.isSuperAdmin
+      ? (dataStore.currentActiveBranch && dataStore.currentActiveBranch !== 'All' ? dataStore.currentActiveBranch : (authStore.userBranch || 'Peshawar'))
+      : (authStore.userBranch || 'Peshawar')]
   }
 
   await dataStore.addProduct(item, authStore.user)

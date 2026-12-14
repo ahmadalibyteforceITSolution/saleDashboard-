@@ -1187,7 +1187,7 @@
                   <div v-if="!authStore.isSuperAdmin" class="w-full rounded-lg px-3.5 py-2.5 bg-slate-100 dark:bg-[#1e293b] text-teal-600 dark:text-teal-400 font-bold text-xs border border-slate-300 dark:border-slate-700 flex items-center justify-between min-h-[38px]">
                     <span class="flex items-center gap-1.5">
                       <span>📍</span>
-                      <span>{{ authStore.userBranch || form.branch || 'Karachi' }}</span>
+                      <span>{{ authStore.userBranch || form.branch || 'Peshawar' }}</span>
                     </span>
                     <span class="text-[10px] text-slate-400 font-normal">(Locked)</span>
                   </div>
@@ -1626,8 +1626,8 @@ async function handleSaveNewProduct() {
   }
   const name = newProductObj.value.name.trim()
   const targetBranch = !authStore.isSuperAdmin
-    ? (form.value.branch || authStore.userBranch || 'Karachi')
-    : (form.value.branch || 'Karachi')
+    ? (authStore.userBranch || form.value.branch || 'Peshawar')
+    : (form.value.branch || getDefaultPurchaseBranch())
 
   const createdProd = await dataStore.addProduct({
     id: `prod_${Date.now()}`,
@@ -1655,6 +1655,15 @@ async function handleSaveNewProduct() {
   uiStore.showToast(`Equipment "${name}" registered for ${targetBranch}!`, 'success')
 }
 
+function getDefaultPurchaseBranch() {
+  if (authStore.isSuperAdmin) {
+    return (dataStore.currentActiveBranch && dataStore.currentActiveBranch !== 'All')
+      ? dataStore.currentActiveBranch
+      : (authStore.userBranch || 'Peshawar')
+  }
+  return authStore.userBranch || 'Peshawar'
+}
+
 // ── Header & Consignment Form State ──
 const form = ref({
   blNumber: '',
@@ -1663,7 +1672,7 @@ const form = ref({
   supplier: '',
   principal: '',
   shipmentDetails: 'Vessel MAERSK 40ft HQ / Karachi Port',
-  branch: 'Karachi',
+  branch: getDefaultPurchaseBranch(),
   paymentTerms: 'Due on Receipt',
   paymentType: 'Cash Payment',
   description: '',
@@ -1843,7 +1852,9 @@ watch(() => uiStore.showGlobalPurchaseModal, (isOpen) => {
       form.value.supplier = edit.supplierName || edit.supplier || edit.companyName || ''
       form.value.principal = edit.principal || ''
       form.value.shipmentDetails = edit.shipmentDetails || 'Vessel MAERSK 40ft HQ / Karachi Port'
-      form.value.branch = edit.branch || edit.destinationCity || authStore.userBranch || 'Karachi'
+      form.value.branch = !authStore.isSuperAdmin
+        ? (authStore.userBranch || edit.branch || edit.destinationCity || 'Peshawar')
+        : (edit.branch || edit.destinationCity || getDefaultPurchaseBranch())
       form.value.paymentTerms = edit.paymentTerms || 'Due on Receipt'
       form.value.paymentType = edit.paymentType || 'Cash Payment'
       form.value.description = edit.description || edit.notes || ''
@@ -2095,7 +2106,7 @@ watch(() => uiStore.showGlobalPurchaseModal, (isOpen) => {
         }]
       }
     } else {
-      const currentBranch = authStore.userBranch || (dataStore.activeBranchFilter && dataStore.activeBranchFilter !== 'All' ? dataStore.activeBranchFilter : 'Karachi')
+      const currentBranch = getDefaultPurchaseBranch()
       const blCount = (dataStore.blList?.length || 0) + 1
       form.value.blNumber = `BL-MED-2026-${String(blCount).padStart(2, '0')}`
       form.value.invoiceNumber = `INV-PUR-2026-${String(blCount).padStart(2, '0')}`
@@ -2193,9 +2204,9 @@ async function handleSaveNewSupplier() {
     return
   }
   const sName = newSupplierObj.value.name.trim()
-  const partyBranch = !authStore.isSuperAdmin 
-    ? (form.value.branch || authStore.userBranch || 'Karachi') 
-    : (newSupplierObj.value.branch || form.value.branch || 'Karachi')
+  const partyBranch = !authStore.isSuperAdmin
+    ? (authStore.userBranch || form.value.branch || 'Peshawar')
+    : (newSupplierObj.value.branch || form.value.branch || getDefaultPurchaseBranch())
 
   const partyDoc = {
     id: `sup_${Date.now()}`,
@@ -2270,7 +2281,9 @@ async function autoEnsureSupplierExists(rawName) {
     return existing
   }
 
-  const partyBranch = form.value.branch || authStore.userBranch || 'Karachi'
+  const partyBranch = !authStore.isSuperAdmin
+    ? (authStore.userBranch || form.value.branch || 'Peshawar')
+    : (form.value.branch || getDefaultPurchaseBranch())
   const partyDoc = {
     id: `supp_${Date.now()}`,
     name: sName,
@@ -2352,12 +2365,12 @@ const allRowCustomers = computed(() => {
 
 function getPurchaseBranchStock(product) {
   if (!product) return 0
-  const branch = form.value.branch || authStore.userBranch || 'Karachi'
+  const branch = form.value.branch || getDefaultPurchaseBranch()
   return dataStore.getProductBranchStock(product, branch)
 }
 
 const allAvailableProducts = computed(() => {
-  const branch = form.value.branch || authStore.userBranch || 'Karachi'
+  const branch = form.value.branch || getDefaultPurchaseBranch()
   const prods = (dataStore.products || [])
     .map(p => ({ ...p, stockQty: dataStore.getProductBranchStock(p, branch) }))
     .filter(p => p.stockQty > 0)
@@ -3241,7 +3254,7 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
           name: rowCust,
           type: 'Customer (Debtor)',
           category: 'REGULAR',
-          branch: form.value.branch || authStore.userBranch || 'Karachi',
+          branch: !authStore.isSuperAdmin ? (authStore.userBranch || 'Peshawar') : (form.value.branch || getDefaultPurchaseBranch()),
           baseCreditLimit: 2000000,
           creditLimit: 2000000,
           balance: 0,
@@ -3272,7 +3285,7 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
         name: cName,
         type: 'Supplier / Exporter (Creditor)',
         category: 'SUPPLIER',
-        branch: form.value.branch || authStore.userBranch || 'Karachi',
+        branch: !authStore.isSuperAdmin ? (authStore.userBranch || 'Peshawar') : (form.value.branch || getDefaultPurchaseBranch()),
         baseCreditLimit: 2000000,
         creditLimit: 2000000,
         balance: 0,
@@ -3297,7 +3310,9 @@ async function handleCreateBL(openWhatsAppAfterSave = false) {
     const containerItems = []
     const blNo = form.value.blNumber.trim().toUpperCase()
     const partyName = form.value.supplier.trim()
-    const branchName = form.value.branch || 'Karachi'
+    const branchName = !authStore.isSuperAdmin
+      ? (authStore.userBranch || 'Peshawar')
+      : (form.value.branch || getDefaultPurchaseBranch())
     const blDate = form.value.blDate || new Date().toISOString().substring(0, 10)
 
     const touchedProducts = new Set()

@@ -194,6 +194,7 @@ export const useDataStore = defineStore('data', () => {
       return [
         'All Branches (Consolidated)',
         'Peshawar (Head Office)',
+        'Peshawar Workshop',
         'Multan',
         'Lahore',
         'Islamabad',

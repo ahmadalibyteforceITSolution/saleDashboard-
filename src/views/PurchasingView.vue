@@ -1053,7 +1053,7 @@
           <div class="grid grid-cols-3 gap-3">
             <div class="form-group">
               <label class="form-label text-slate-700 dark:text-slate-300">Branch / Depot *</label>
-              <select v-model="editBLForm.branch" class="form-select font-bold bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700">
+              <select v-model="editBLForm.branch" :disabled="!authStore.isSuperAdmin" class="form-select font-bold bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700 disabled:opacity-75">
                 <option value="Peshawar">Peshawar HO</option>
                 <option value="Peshawar Workshop">Peshawar Workshop</option>
                 <option value="Multan">Multan Branch</option>
@@ -1117,7 +1117,7 @@
                 >
                   <span class="flex items-center gap-1.5 text-slate-200">
                     <span>📍</span>
-                    <span>{{ form.allocationCity || authStore.userBranch || 'Karachi' }} Depot</span>
+                    <span>{{ form.allocationCity || authStore.userBranch || 'Peshawar' }} Depot</span>
                   </span>
                   <span class="badge badge-success text-[10px] py-0 px-1.5 font-mono">Assigned</span>
                 </div>
@@ -2736,7 +2736,9 @@ const newBLForm = ref({
 })
 
 function openNewBLModal() {
-  const currentBranch = authStore.userBranch || (dataStore.activeBranchFilter && dataStore.activeBranchFilter !== 'All' ? dataStore.activeBranchFilter : (authStore.isSuperAdmin ? 'Peshawar' : 'Lahore'))
+  const currentBranch = authStore.isSuperAdmin
+    ? (dataStore.currentActiveBranch && dataStore.currentActiveBranch !== 'All' ? dataStore.currentActiveBranch : (authStore.userBranch || 'Peshawar'))
+    : (authStore.userBranch || 'Peshawar')
   newBLForm.value = {
     blNumber: `BL-MED-2026-${String((dataStore.blList?.length || 0) + 1).padStart(2, '0')}`,
     blDate: new Date().toISOString().substring(0, 10),
@@ -2906,11 +2908,13 @@ const bulkSerialsRawText = ref('')
 
 const form = ref({
   supplier: 'Mindray Global Imports',
-  allocationCity: authStore.userBranch || 'Karachi'
+  allocationCity: authStore.userBranch || 'Peshawar'
 })
 
 function openNewPOModal() {
-  const currentBranch = authStore.userBranch || (dataStore.activeBranchFilter && dataStore.activeBranchFilter !== 'All' ? dataStore.activeBranchFilter : 'Karachi')
+  const currentBranch = authStore.isSuperAdmin
+    ? (dataStore.currentActiveBranch && dataStore.currentActiveBranch !== 'All' ? dataStore.currentActiveBranch : (authStore.userBranch || 'Peshawar'))
+    : (authStore.userBranch || 'Peshawar')
   form.value = {
     supplier: 'Mindray Global Imports',
     allocationCity: currentBranch
@@ -3089,7 +3093,7 @@ function openEditPOModal(po) {
     poNumber: po.poNumber,
     supplier: po.supplier || '',
     orderDate: formatToInputDate(po.orderDate) || new Date().toISOString().substring(0, 10),
-    allocationCity: po.allocationCity || po.branch || 'Karachi',
+    allocationCity: po.allocationCity || po.branch || authStore.userBranch || 'Peshawar',
     totalAmount: Number(po.totalAmount || 0),
     remarks: po.remarks || ''
   }

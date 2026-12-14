@@ -634,7 +634,7 @@
           <div class="grid grid-cols-2 gap-3">
             <div class="form-group">
               <label class="form-label block font-bold mb-1">Branch *</label>
-              <select v-model="newAccountForm.branch" class="form-select w-full p-2 bg-slate-950 border border-slate-700 rounded font-bold">
+              <select v-model="newAccountForm.branch" :disabled="!authStore.isSuperAdmin" class="form-select w-full p-2 bg-slate-950 border border-slate-700 rounded font-bold disabled:opacity-75">
                 <option value="Peshawar">Peshawar HO</option>
                 <option value="Peshawar Workshop">Peshawar Workshop</option>
                 <option value="Lahore">Lahore</option>

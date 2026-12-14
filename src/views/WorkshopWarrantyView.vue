@@ -3485,7 +3485,7 @@
           <div class="flex items-center gap-3">
             <div class="flex items-center gap-2 bg-slate-200 dark:bg-slate-950 px-3 py-1 rounded-lg border border-slate-300 dark:border-slate-800 text-xs">
               <span class="text-slate-600 dark:text-slate-400 font-medium">Destination:</span>
-              <select v-model="inwardForm.branch" class="bg-transparent text-amber-600 dark:text-amber-400 font-bold focus:outline-none cursor-pointer">
+              <select v-model="inwardForm.branch" :disabled="!authStore.isSuperAdmin" class="bg-transparent text-amber-600 dark:text-amber-400 font-bold focus:outline-none cursor-pointer disabled:opacity-75">
                 <option v-for="b in dataStore.branches" :key="b" :value="b" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">{{ b }}</option>
               </select>
             </div>
@@ -4423,7 +4423,7 @@
             <!-- Branch Selector -->
             <div class="flex items-center gap-1.5 sm:gap-2 bg-slate-200 dark:bg-slate-950 px-2 sm:px-3 py-1 rounded-lg border border-slate-300 dark:border-slate-800 text-[11px] sm:text-xs">
               <span class="text-slate-600 dark:text-slate-400 font-medium hidden sm:inline">Branch:</span>
-              <select v-model="activeBranchFilter" class="bg-transparent text-emerald-700 dark:text-emerald-300 font-bold focus:outline-none cursor-pointer">
+              <select v-model="activeBranchFilter" :disabled="!authStore.isSuperAdmin" class="bg-transparent text-emerald-700 dark:text-emerald-300 font-bold focus:outline-none cursor-pointer disabled:opacity-75">
                 <option value="Peshawar" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Peshawar (HO)</option>
                 <option value="Peshawar Workshop" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Peshawar Workshop</option>
                 <option value="Lahore" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Lahore Branch</option>

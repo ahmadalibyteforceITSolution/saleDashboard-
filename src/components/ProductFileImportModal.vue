@@ -107,7 +107,7 @@
                     <input v-model.number="p.stockQty" type="number" min="1" class="form-input font-mono text-xs py-1 px-2 min-w-[50px] font-bold" />
                   </td>
                   <td>
-                    <select v-model="p.allocationCity" class="form-select text-xs py-1 px-2">
+                    <select v-model="p.allocationCity" :disabled="!authStore.isSuperAdmin" class="form-select text-xs py-1 px-2 disabled:opacity-75">
                       <option value="Peshawar">Peshawar HO</option>
                       <option value="Peshawar Workshop">Peshawar Workshop</option>
                       <option value="Lahore">Lahore Branch</option>
@@ -189,7 +189,13 @@ async function processFile(file) {
   parsing.value = true
   try {
     const results = await parseProductFile(file)
-    parsedProducts.value = results
+    const defaultBranch = authStore.isSuperAdmin
+      ? (dataStore.currentActiveBranch && dataStore.currentActiveBranch !== 'All' ? dataStore.currentActiveBranch : (authStore.userBranch || 'Peshawar'))
+      : (authStore.userBranch || 'Peshawar')
+    parsedProducts.value = results.map(r => ({
+      ...r,
+      allocationCity: authStore.isSuperAdmin ? (r.allocationCity || defaultBranch) : defaultBranch
+    }))
     if (results.length === 0) {
       uiStore.showModal('Empty Results', 'No valid product rows could be detected in this file.', 'warning')
     }

@@ -959,8 +959,8 @@ app.post('/api/containers', async (req, res) => {
       codePrefix: codePrefix,
       arrivalDate: arrivalDate,
       receivingDate: req.body.receivingDate || arrivalDate,
-      destinationCity: req.body.destinationCity || req.body.branch || 'Lahore',
-      branch: req.body.branch || req.body.destinationCity || 'Lahore',
+      destinationCity: req.body.destinationCity || req.body.branch || 'Peshawar',
+      branch: req.body.branch || req.body.destinationCity || 'Peshawar',
       createdBy: req.body.createdBy || 'Admin',
       items: sanitizedItems,
       serialNumbers: sanitizedSerialNumbers
@@ -1323,8 +1323,8 @@ app.post('/api/purchases', async (req, res) => {
       grandTotal: totalAmount,
       status: req.body.status || 'Received',
       createdBy: req.body.createdBy || 'Admin',
-      destinationCity: req.body.destinationCity || req.body.branch || 'Lahore',
-      branch: req.body.branch || req.body.destinationCity || 'Lahore'
+      destinationCity: req.body.destinationCity || req.body.branch || 'Peshawar',
+      branch: req.body.branch || req.body.destinationCity || 'Peshawar'
     }
 
     if (!poDoc._id || !mongoose.isValidObjectId(poDoc._id)) {
@@ -1527,7 +1527,7 @@ app.post('/api/sales', async (req, res) => {
       ...req.body,
       invoiceNo: invoiceNo,
       customer: req.body.customer || 'General Customer',
-      branch: req.body.branch || 'Lahore',
+      branch: req.body.branch || 'Peshawar',
       saleDate: saleDate,
       deliveryDate: req.body.deliveryDate || saleDate,
       paymentMethod: req.body.paymentMethod || req.body.paymentType || 'Cash Payment',
@@ -1608,7 +1608,7 @@ app.post('/api/sales', async (req, res) => {
                   sku: prod ? prod.sku : itSku,
                   productName: prod ? prod.name : itName,
                   status: 'Sold',
-                  allocationCity: invoiceDoc.branch || 'Lahore',
+                  allocationCity: invoiceDoc.branch || 'Peshawar',
                   registeredDate: saleDate,
                   soldDate: saleDate,
                   deliveryDate: invoiceDoc.deliveryDate || saleDate,

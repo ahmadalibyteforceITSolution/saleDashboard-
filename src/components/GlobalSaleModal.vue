@@ -2341,7 +2341,9 @@ watch(() => uiStore.showGlobalSaleModal, (isOpen) => {
         ]
       }
     } else {
-      const currentBranch = authStore.userBranch || (dataStore.activeBranchFilter && dataStore.activeBranchFilter !== 'All' ? dataStore.activeBranchFilter : (authStore.isSuperAdmin ? 'Peshawar' : 'Lahore'))
+      const currentBranch = authStore.isSuperAdmin
+        ? (dataStore.currentActiveBranch && dataStore.currentActiveBranch !== 'All' ? dataStore.currentActiveBranch : (authStore.userBranch || 'Peshawar'))
+        : (authStore.userBranch || 'Peshawar')
       posForm.value.invoiceNo = ''
       posForm.value.branch = currentBranch
       posForm.value.deliveryDate = new Date().toISOString().substring(0, 10)

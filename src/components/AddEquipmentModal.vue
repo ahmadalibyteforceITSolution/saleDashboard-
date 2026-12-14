@@ -224,9 +224,9 @@ const newProductForm = ref({
 })
 
 watch(() => props.show, (isOpen) => {
-  if (isOpen && !newProductForm.value.allocationCity) {
+  if (isOpen) {
     newProductForm.value.allocationCity = authStore.isSuperAdmin
-      ? (dataStore.currentActiveBranch && dataStore.currentActiveBranch !== 'All' ? dataStore.currentActiveBranch : 'Peshawar')
+      ? (dataStore.currentActiveBranch && dataStore.currentActiveBranch !== 'All' ? dataStore.currentActiveBranch : (authStore.userBranch || 'Peshawar'))
       : (authStore.userBranch || 'Peshawar')
   }
 }, { immediate: true })
@@ -280,8 +280,10 @@ async function handleCreateProduct() {
 
   const qty = Number(newProductForm.value.stockQty) || 0
 
-  const targetBranch = newProductForm.value.allocationCity
-    || (dataStore.currentActiveBranch && dataStore.currentActiveBranch !== 'All' ? dataStore.currentActiveBranch : (authStore.userBranch || 'Peshawar'))
+  const targetBranch = !authStore.isSuperAdmin
+    ? (authStore.userBranch || 'Peshawar')
+    : (newProductForm.value.allocationCity
+      || (dataStore.currentActiveBranch && dataStore.currentActiveBranch !== 'All' ? dataStore.currentActiveBranch : (authStore.userBranch || 'Peshawar')))
   const newProd = {
     id: `prd_${Date.now()}`,
     name: cleanName,
